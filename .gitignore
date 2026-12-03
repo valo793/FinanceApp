@@ -12,3 +12,5 @@ artifacts/
 node_modules/
 .env
 secrets.json
+deploy/secrets/
+deploy/.env.production

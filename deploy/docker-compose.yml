@@ -1,30 +1,116 @@
-version: "3.9"
+name: financeapp
+
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: local
+    options:
+      max-size: 10m
+      max-file: "5"
 
 services:
-  postgres:
-    image: postgres:17
-    container_name: financeapp-postgres
-    restart: unless-stopped
+  api:
+    <<: *service-defaults
+    image: financeapp-api:${FINANCEAPP_IMAGE_TAG:?set FINANCEAPP_IMAGE_TAG to a commit SHA}
+    build:
+      context: ..
+      dockerfile: src/FinanceApp.Api/Dockerfile
+      args:
+        SDK_IMAGE: ${DOTNET_SDK_IMAGE:?use an immutable digest}
+        RUNTIME_IMAGE: ${DOTNET_ASPNET_IMAGE:?use an immutable digest}
     environment:
-      POSTGRES_DB: financeapp
-      POSTGRES_USER: financeapp
-      POSTGRES_PASSWORD: financeapp
+      ASPNETCORE_URLS: http://+:8080
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnectionFile: /run/secrets/db_connection
+      Jwt__SigningKeyFile: /run/secrets/jwt_signing_key
+      Jwt__Issuer: ${JWT_ISSUER:?set JWT_ISSUER}
+      Jwt__Audience: ${JWT_AUDIENCE:?set JWT_AUDIENCE}
+      Jwt__AccessTokenSeconds: "900"
+    secrets: [db_connection, jwt_signing_key]
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${FINANCEAPP_LOOPBACK_PORT:-18081}:8080"
+    networks: [egress, backend]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    mem_limit: ${API_MEMORY_LIMIT:-512m}
+    cpus: ${API_CPU_LIMIT:-1.0}
+    pids_limit: ${API_PIDS_LIMIT:-256}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://127.0.0.1:8080/health]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  worker:
+    <<: *service-defaults
+    image: financeapp-worker:${FINANCEAPP_IMAGE_TAG:?set FINANCEAPP_IMAGE_TAG to a commit SHA}
+    build:
+      context: ..
+      dockerfile: src/FinanceApp.Worker/Dockerfile
+      args:
+        SDK_IMAGE: ${DOTNET_SDK_IMAGE:?use an immutable digest}
+        RUNTIME_IMAGE: ${DOTNET_RUNTIME_IMAGE:?use an immutable digest}
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnectionFile: /run/secrets/db_connection
+    secrets: [db_connection]
+    networks: [egress, backend]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    mem_limit: ${WORKER_MEMORY_LIMIT:-384m}
+    cpus: ${WORKER_CPU_LIMIT:-0.75}
+    pids_limit: ${WORKER_PIDS_LIMIT:-192}
+
+  postgres:
+    image: ${POSTGRES_IMAGE:?use postgres by immutable digest}
+    restart: unless-stopped
+    networks: [backend]
+    # Deliberately no ports: PostgreSQL is unreachable from host/LAN.
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-financeapp}
+      POSTGRES_USER: ${POSTGRES_USER:-financeapp}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: ${POSTGRES_MEMORY_LIMIT:-1g}
+    cpus: ${POSTGRES_CPU_LIMIT:-1.5}
+    pids_limit: ${POSTGRES_PIDS_LIMIT:-256}
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "5"
 
-  pgadmin:
-    image: dpage/pgadmin4:9
-    container_name: financeapp-pgadmin
-    restart: unless-stopped
-    environment:
-      PGADMIN_DEFAULT_EMAIL: admin@financeapp.dev
-      PGADMIN_DEFAULT_PASSWORD: admin
-    ports:
-      - "5050:80"
-    depends_on:
-      - postgres
+networks:
+  egress: {}
+  backend:
+    internal: true
 
 volumes:
-  postgres_data:
+  postgres_data: {}
+
+secrets:
+  db_connection:
+    file: ${DB_CONNECTION_SECRET_FILE:?set DB_CONNECTION_SECRET_FILE}
+  jwt_signing_key:
+    file: ${JWT_SIGNING_KEY_SECRET_FILE:?set JWT_SIGNING_KEY_SECRET_FILE}
+  postgres_password:
+    file: ${POSTGRES_PASSWORD_SECRET_FILE:?set POSTGRES_PASSWORD_SECRET_FILE}

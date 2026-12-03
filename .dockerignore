@@ -1,0 +1,11 @@
+**/bin
+**/obj
+.git
+.github
+.vs
+.vscode
+*.log
+api_logs.txt
+build_attempts.txt
+history.txt
+deploy/secrets
