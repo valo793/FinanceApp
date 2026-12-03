@@ -9,14 +9,25 @@ blocking item below is open.
 
 | Gate | Status | Evidence |
 | --- | --- | --- |
-| Secrets outside Git | Implemented locally | API/worker accept absolute `*File` paths; Compose mounts files from ignored `deploy/secrets/`. |
+| Secrets outside Git | Pass in staging | API/worker read mounted files generated inside the VM; host user cannot read them. |
 | JWT fallback removed | Pass | Missing/short keys throw; issuer and audience are mandatory; tests cover failure cases. |
-| Database exposure | Pass in candidate | PostgreSQL has no `ports`; API publishes only `127.0.0.1:18081`. Runtime validation still requires CP02. |
+| Database exposure | Pass in staging | PostgreSQL has no host listener; API publishes only `127.0.0.1:18081` and the LAN-IP probe fails. |
 | User isolation | Partial / blocker | Negative account list/get tests pass. Equivalent API-level coverage is still required for transactions, categories, wallets, recurring items, investments and preferences. |
 | Vulnerable packages | Pass | NuGet audit on 2026-12-03 reports no vulnerable package for the API. |
 | Windows solution build | Pass | Release build completes with warnings only on .NET SDK 10.0.404. |
-| Linux backend CI | Candidate | Workflow now builds API/worker and runs tests on `ubuntu-latest`; it has not run remotely yet. |
-| Runtime container gate | Blocker | Requires CP02 Docker build, immutable base image digests and health/firewall tests on the VM. |
+| Linux backend CI | Partial | Unit tests passed in an immutable Linux SDK container; the GitHub workflow has not run remotely yet. |
+| Runtime container gate | Pass in staging | Images use immutable base digests; migrations and health passed; resources/logging are bounded. |
+| External HTTPS | Blocker | Caddy site, internal DNS/hosts and Windows CA trust are deliberately not enabled. |
+
+## Staging evidence
+
+- Deployed commit: `b11e019de1908e503bc7899fc2cae265d639e794`.
+- Health endpoint: `200 Healthy` over loopback.
+- Protected endpoint without JWT: `401`.
+- OpenAPI in Production: `404`.
+- Release promotion occurs only after an independent SSH acceptance gate.
+- Current staging is not reachable directly from the LAN and is not a
+  production publication.
 
 ## Required secret files
 
