@@ -13,16 +13,67 @@ x-service-defaults: &service-defaults
       max-size: 10m
       max-file: "5"
 
+x-api-build: &api-build
+  context: ..
+  dockerfile: src/FinanceApp.Api/Dockerfile
+  args:
+    SDK_IMAGE: ${DOTNET_SDK_IMAGE:?use an immutable digest}
+    RUNTIME_IMAGE: ${DOTNET_ASPNET_IMAGE:?use an immutable digest}
+
 services:
+  postgres:
+    image: ${POSTGRES_IMAGE:?use postgres by immutable digest}
+    restart: unless-stopped
+    networks: [backend]
+    # Deliberately no ports: PostgreSQL is unreachable from host/LAN.
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-financeapp}
+      POSTGRES_USER: ${POSTGRES_USER:-financeapp}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: ${POSTGRES_MEMORY_LIMIT:-1g}
+    cpus: ${POSTGRES_CPU_LIMIT:-1.5}
+    pids_limit: ${POSTGRES_PIDS_LIMIT:-256}
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "5"
+
+  migrate:
+    <<: *service-defaults
+    restart: "no"
+    image: financeapp-api:${FINANCEAPP_IMAGE_TAG:?set FINANCEAPP_IMAGE_TAG to a commit SHA}
+    build: *api-build
+    command: [--migrate]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnectionFile: /run/secrets/db_connection
+      Jwt__SigningKeyFile: /run/secrets/jwt_signing_key
+      Jwt__Issuer: ${JWT_ISSUER:?set JWT_ISSUER}
+      Jwt__Audience: ${JWT_AUDIENCE:?set JWT_AUDIENCE}
+    secrets: [db_connection, jwt_signing_key]
+    networks: [backend]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+
   api:
     <<: *service-defaults
     image: financeapp-api:${FINANCEAPP_IMAGE_TAG:?set FINANCEAPP_IMAGE_TAG to a commit SHA}
-    build:
-      context: ..
-      dockerfile: src/FinanceApp.Api/Dockerfile
-      args:
-        SDK_IMAGE: ${DOTNET_SDK_IMAGE:?use an immutable digest}
-        RUNTIME_IMAGE: ${DOTNET_ASPNET_IMAGE:?use an immutable digest}
+    build: *api-build
     environment:
       ASPNETCORE_URLS: http://+:8080
       ASPNETCORE_ENVIRONMENT: Production
@@ -36,8 +87,8 @@ services:
       - "127.0.0.1:${FINANCEAPP_LOOPBACK_PORT:-18081}:8080"
     networks: [egress, backend]
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
     mem_limit: ${API_MEMORY_LIMIT:-512m}
@@ -65,39 +116,13 @@ services:
     secrets: [db_connection]
     networks: [egress, backend]
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
     mem_limit: ${WORKER_MEMORY_LIMIT:-384m}
     cpus: ${WORKER_CPU_LIMIT:-0.75}
     pids_limit: ${WORKER_PIDS_LIMIT:-192}
-
-  postgres:
-    image: ${POSTGRES_IMAGE:?use postgres by immutable digest}
-    restart: unless-stopped
-    networks: [backend]
-    # Deliberately no ports: PostgreSQL is unreachable from host/LAN.
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-financeapp}
-      POSTGRES_USER: ${POSTGRES_USER:-financeapp}
-      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
-    secrets: [postgres_password]
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: [CMD-SHELL, "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-    mem_limit: ${POSTGRES_MEMORY_LIMIT:-1g}
-    cpus: ${POSTGRES_CPU_LIMIT:-1.5}
-    pids_limit: ${POSTGRES_PIDS_LIMIT:-256}
-    logging:
-      driver: local
-      options:
-        max-size: 10m
-        max-file: "5"
 
 networks:
   egress: {}

@@ -7,7 +7,9 @@ using FinanceApp.Infrastructure.Configuration;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using FinanceApp.Infrastructure.Persistence;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -106,6 +108,14 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
+
+if (args.Contains("--migrate", StringComparer.Ordinal))
+{
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<FinanceDbContext>();
+    dbContext.Database.Migrate();
+    return;
+}
 
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
