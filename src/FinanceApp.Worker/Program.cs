@@ -1,8 +1,11 @@
 using FinanceApp.Infrastructure;
+using FinanceApp.Infrastructure.Configuration;
 using FinanceApp.Worker;
 using Serilog;
 
 var builder = Host.CreateApplicationBuilder(args);
+
+builder.Configuration.LoadFileSecret("ConnectionStrings:DefaultConnection");
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddHostedService<RecurringMaterializationWorker>();

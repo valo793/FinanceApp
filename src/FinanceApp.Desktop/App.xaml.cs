@@ -23,7 +23,7 @@ public partial class App : Application
         })
         .Build();
 
-    private Window? _window;
+    public static Window? MainWindow { get; private set; }
 
     public App()
     {
@@ -33,7 +33,7 @@ public partial class App : Application
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         await Host.StartAsync();
-        _window = new MainWindow();
-        _window.Activate();
+        MainWindow = new MainWindow();
+        MainWindow.Activate();
     }
 }

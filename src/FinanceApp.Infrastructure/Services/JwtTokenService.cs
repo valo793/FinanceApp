@@ -12,9 +12,9 @@ public sealed class JwtTokenService(IConfiguration configuration) : ITokenServic
 {
     public LoginResponse IssueTokens(Guid userId, string email, string fullName, string theme, bool mfaEnabled = false)
     {
-        var key = configuration["Jwt:SigningKey"] ?? "CHANGE_ME_SUPER_SECRET_32_CHARS_MINIMUM";
-        var issuer = configuration["Jwt:Issuer"] ?? "FinanceApp";
-        var audience = configuration["Jwt:Audience"] ?? "FinanceApp.Desktop";
+        var key = GetRequiredSetting("Jwt:SigningKey");
+        var issuer = GetRequiredSetting("Jwt:Issuer");
+        var audience = GetRequiredSetting("Jwt:Audience");
         var expiresIn = int.TryParse(configuration["Jwt:AccessTokenSeconds"], out var seconds) ? seconds : 900;
 
         var tokenHandler = new JwtSecurityTokenHandler();
@@ -56,9 +56,9 @@ public sealed class JwtTokenService(IConfiguration configuration) : ITokenServic
 
     public string IssueChallengeToken(Guid userId, string email)
     {
-        var key = configuration["Jwt:SigningKey"] ?? "CHANGE_ME_SUPER_SECRET_32_CHARS_MINIMUM";
-        var issuer = configuration["Jwt:Issuer"] ?? "FinanceApp";
-        var audience = configuration["Jwt:Audience"] ?? "FinanceApp.Desktop";
+        var key = GetRequiredSetting("Jwt:SigningKey");
+        var issuer = GetRequiredSetting("Jwt:Issuer");
+        var audience = GetRequiredSetting("Jwt:Audience");
 
         var tokenHandler = new JwtSecurityTokenHandler();
         var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key));
@@ -84,9 +84,9 @@ public sealed class JwtTokenService(IConfiguration configuration) : ITokenServic
 
     public ClaimsPrincipal? ValidateChallengeToken(string token)
     {
-        var key = configuration["Jwt:SigningKey"] ?? "CHANGE_ME_SUPER_SECRET_32_CHARS_MINIMUM";
-        var issuer = configuration["Jwt:Issuer"] ?? "FinanceApp";
-        var audience = configuration["Jwt:Audience"] ?? "FinanceApp.Desktop";
+        var key = GetRequiredSetting("Jwt:SigningKey");
+        var issuer = GetRequiredSetting("Jwt:Issuer");
+        var audience = GetRequiredSetting("Jwt:Audience");
 
         var tokenHandler = new JwtSecurityTokenHandler();
         try
@@ -110,5 +110,21 @@ public sealed class JwtTokenService(IConfiguration configuration) : ITokenServic
             // Invalid token
         }
         return null;
+    }
+
+    private string GetRequiredSetting(string key)
+    {
+        var value = configuration[key];
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new InvalidOperationException($"Required JWT configuration '{key}' is missing.");
+        }
+
+        if (key == "Jwt:SigningKey" && Encoding.UTF8.GetByteCount(value) < 32)
+        {
+            throw new InvalidOperationException("JWT signing key must contain at least 32 UTF-8 bytes.");
+        }
+
+        return value;
     }
 }

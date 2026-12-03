@@ -3,6 +3,7 @@ using Asp.Versioning;
 using FinanceApp.Api.Middleware;
 using FinanceApp.Application.Validation;
 using FinanceApp.Infrastructure;
+using FinanceApp.Infrastructure.Configuration;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
@@ -13,6 +14,9 @@ using OpenTelemetry.Trace;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Configuration.LoadFileSecret("ConnectionStrings:DefaultConnection");
+builder.Configuration.LoadFileSecret("Jwt:SigningKey");
 
 builder.Host.UseSerilog((context, configuration) =>
 {
@@ -38,7 +42,13 @@ builder.Services.AddScoped<IValidator<FinanceApp.Contracts.Auth.LoginRequest>, L
 builder.Services.AddScoped<IValidator<FinanceApp.Contracts.Accounts.CreateAccountRequest>, CreateAccountRequestValidator>();
 builder.Services.AddScoped<IValidator<FinanceApp.Contracts.Transactions.UpsertTransactionRequest>, UpsertTransactionRequestValidator>();
 
-var key = builder.Configuration["Jwt:SigningKey"] ?? throw new InvalidOperationException("JWT signing key not configured.");
+var key = RequireSetting(builder.Configuration, "Jwt:SigningKey");
+var issuer = RequireSetting(builder.Configuration, "Jwt:Issuer");
+var audience = RequireSetting(builder.Configuration, "Jwt:Audience");
+if (Encoding.UTF8.GetByteCount(key) < 32)
+{
+    throw new InvalidOperationException("JWT signing key must contain at least 32 UTF-8 bytes.");
+}
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -51,10 +61,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateAudience = true,
             ValidateIssuerSigningKey = true,
             ValidateLifetime = true,
-            ValidIssuer = builder.Configuration["Jwt:Issuer"],
-            ValidAudience = builder.Configuration["Jwt:Audience"],
+            ValidIssuer = issuer,
+            ValidAudience = audience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)),
-            NameClaimType = "sub"
+            NameClaimType = "sub",
+            ClockSkew = TimeSpan.FromSeconds(30)
         };
     });
 
@@ -99,7 +110,10 @@ var app = builder.Build();
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.MapOpenApi();
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
 
 if (!app.Environment.IsDevelopment())
 {
@@ -111,3 +125,14 @@ app.MapControllers();
 app.MapHealthChecks("/health");
 
 app.Run();
+
+static string RequireSetting(IConfiguration configuration, string key)
+{
+    var value = configuration[key];
+    if (string.IsNullOrWhiteSpace(value))
+    {
+        throw new InvalidOperationException($"Required configuration '{key}' is missing.");
+    }
+
+    return value;
+}

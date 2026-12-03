@@ -13,15 +13,13 @@ using FinanceApp.Contracts.Investments;
 using FinanceApp.Contracts.UserPreferences;
 using FinanceApp.Contracts.Projections;
 using FinanceApp.Desktop.Exceptions;
+using Microsoft.Extensions.Configuration;
 
 namespace FinanceApp.Desktop.Services;
 
 public sealed class ApiClient
 {
-    private readonly HttpClient _httpClient = new()
-    {
-        BaseAddress = new Uri("http://localhost:5000/")
-    };
+    private readonly HttpClient _httpClient;
 
     private readonly SessionStorage _sessionStorage = new();
     private string? _refreshToken;
@@ -29,6 +27,22 @@ public sealed class ApiClient
     public string? AccessToken { get; private set; }
     public bool IsAuthenticated => !string.IsNullOrWhiteSpace(AccessToken);
     public bool MfaEnabled { get; private set; }
+
+    public ApiClient(IConfiguration configuration)
+    {
+        var configuredBaseUrl = configuration["Api:BaseUrl"];
+        if (!Uri.TryCreate(configuredBaseUrl, UriKind.Absolute, out var baseUri))
+        {
+            throw new InvalidOperationException("Api:BaseUrl must be configured as an absolute URI.");
+        }
+
+        if (baseUri.Scheme != Uri.UriSchemeHttps && !baseUri.IsLoopback)
+        {
+            throw new InvalidOperationException("Api:BaseUrl must use HTTPS unless it targets loopback.");
+        }
+
+        _httpClient = new HttpClient { BaseAddress = baseUri };
+    }
 
     // ── Session Restore ──────────────────────────────────────────
     /// <summary>

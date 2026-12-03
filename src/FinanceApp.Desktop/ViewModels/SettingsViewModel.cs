@@ -6,6 +6,7 @@ using FinanceApp.Contracts.UserPreferences;
 using FinanceApp.Contracts.Auth;
 using FinanceApp.Desktop.Exceptions;
 using FinanceApp.Desktop.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FinanceApp.Desktop.ViewModels;
 
