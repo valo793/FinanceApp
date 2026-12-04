@@ -45,9 +45,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "sdk=mcr.microsoft.com/dotnet/sdk@$(docker buildx imagetools inspect mcr.microsoft.com/dotnet/sdk:10.0 --format '{{.Digest}}')" >> "$GITHUB_OUTPUT"
-          echo "aspnet=mcr.microsoft.com/dotnet/aspnet@$(docker buildx imagetools inspect mcr.microsoft.com/dotnet/aspnet:10.0 --format '{{.Digest}}')" >> "$GITHUB_OUTPUT"
-          echo "runtime=mcr.microsoft.com/dotnet/runtime@$(docker buildx imagetools inspect mcr.microsoft.com/dotnet/runtime:10.0 --format '{{.Digest}}')" >> "$GITHUB_OUTPUT"
+          resolve_digest() {
+            local repository="$1" headers digest
+            headers="$(curl --fail --silent --show-error --head --max-time 20 \
+              -H 'Accept: application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.index.v1+json' \
+              "https://mcr.microsoft.com/v2/dotnet/${repository}/manifests/10.0")"
+            digest="$(printf '%s\n' "$headers" | awk 'tolower($1)=="docker-content-digest:" {gsub("\r", "", $2); print $2}' | tail -n 1)"
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "Missing base digest for ${repository}" >&2; return 1; }
+            printf '%s' "$digest"
+          }
+          echo "sdk=mcr.microsoft.com/dotnet/sdk@$(resolve_digest sdk)" >> "$GITHUB_OUTPUT"
+          echo "aspnet=mcr.microsoft.com/dotnet/aspnet@$(resolve_digest aspnet)" >> "$GITHUB_OUTPUT"
+          echo "runtime=mcr.microsoft.com/dotnet/runtime@$(resolve_digest runtime)" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
         id: api
         with:
