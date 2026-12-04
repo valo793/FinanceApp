@@ -1,0 +1,135 @@
+name: FinanceApp release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore tests/FinanceApp.UnitTests/FinanceApp.UnitTests.csproj
+      - run: dotnet build src/FinanceApp.Api/FinanceApp.Api.csproj -c Release
+      - run: dotnet build src/FinanceApp.Worker/FinanceApp.Worker.csproj -c Release
+      - run: dotnet test tests/FinanceApp.UnitTests/FinanceApp.UnitTests.csproj -c Release --no-restore
+      - run: dotnet list src/FinanceApp.Api/FinanceApp.Api.csproj package --vulnerable --include-transitive
+
+  publish:
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      api: ${{ steps.api.outputs.digest }}
+      worker: ${{ steps.worker.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+      - uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Resolve base digests
+        id: base
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "sdk=mcr.microsoft.com/dotnet/sdk@$(docker buildx imagetools inspect mcr.microsoft.com/dotnet/sdk:10.0 --format '{{.Digest}}')" >> "$GITHUB_OUTPUT"
+          echo "aspnet=mcr.microsoft.com/dotnet/aspnet@$(docker buildx imagetools inspect mcr.microsoft.com/dotnet/aspnet:10.0 --format '{{.Digest}}')" >> "$GITHUB_OUTPUT"
+          echo "runtime=mcr.microsoft.com/dotnet/runtime@$(docker buildx imagetools inspect mcr.microsoft.com/dotnet/runtime:10.0 --format '{{.Digest}}')" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        id: api
+        with:
+          context: .
+          file: src/FinanceApp.Api/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/financeapp-api:${{ github.sha }}
+          build-args: |
+            SDK_IMAGE=${{ steps.base.outputs.sdk }}
+            RUNTIME_IMAGE=${{ steps.base.outputs.aspnet }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            io.github.actions.run-id=${{ github.run_id }}
+      - uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        id: worker
+        with:
+          context: .
+          file: src/FinanceApp.Worker/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/financeapp-worker:${{ github.sha }}
+          build-args: |
+            SDK_IMAGE=${{ steps.base.outputs.sdk }}
+            RUNTIME_IMAGE=${{ steps.base.outputs.runtime }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            io.github.actions.run-id=${{ github.run_id }}
+      - name: Write release metadata
+        env:
+          API_DIGEST: ${{ steps.api.outputs.digest }}
+          WORKER_DIGEST: ${{ steps.worker.outputs.digest }}
+        run: |
+          jq -n --arg repository "${{ github.repository }}" --arg commit "${{ github.sha }}" \
+            --arg runId "${{ github.run_id }}" --arg owner "${{ github.repository_owner }}" \
+            --arg api "$API_DIGEST" --arg worker "$WORKER_DIGEST" \
+            '{schemaVersion:1,repository:$repository,commit:$commit,ref:"refs/heads/main",runId:($runId|tonumber),images:{api:("ghcr.io/"+$owner+"/financeapp-api@"+$api),worker:("ghcr.io/"+$owner+"/financeapp-worker@"+$worker)}}' > release.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-metadata
+          path: release.json
+          retention-days: 30
+
+  scan:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ghcr.io/${{ github.repository_owner }}/financeapp-api@${{ needs.publish.outputs.api }}
+          format: table
+          exit-code: '1'
+          severity: 'CRITICAL,HIGH,MEDIUM'
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ghcr.io/${{ github.repository_owner }}/financeapp-worker@${{ needs.publish.outputs.worker }}
+          format: table
+          exit-code: '1'
+          severity: 'CRITICAL,HIGH,MEDIUM'
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ghcr.io/${{ github.repository_owner }}/financeapp-api@${{ needs.publish.outputs.api }}
+          format: cyclonedx
+          output: api-sbom.json
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ghcr.io/${{ github.repository_owner }}/financeapp-worker@${{ needs.publish.outputs.worker }}
+          format: cyclonedx
+          output: worker-sbom.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-sboms
+          path: |
+            api-sbom.json
+            worker-sbom.json
+          retention-days: 30
