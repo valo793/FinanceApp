@@ -109,7 +109,7 @@ services:
       dockerfile: src/FinanceApp.Worker/Dockerfile
       args:
         SDK_IMAGE: ${DOTNET_SDK_IMAGE:?use an immutable digest}
-        RUNTIME_IMAGE: ${DOTNET_RUNTIME_IMAGE:?use an immutable digest}
+        RUNTIME_IMAGE: ${DOTNET_ASPNET_IMAGE:?use an immutable digest}
     environment:
       DOTNET_ENVIRONMENT: Production
       ConnectionStrings__DefaultConnectionFile: /run/secrets/db_connection
