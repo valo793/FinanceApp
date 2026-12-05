@@ -11,10 +11,6 @@ RUN dotnet restore src/FinanceApp.Api/FinanceApp.Api.csproj \
 
 FROM ${RUNTIME_IMAGE} AS runtime
 WORKDIR /app
-USER root
-RUN apt-get update \
-    && apt-get install --yes --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out .
 USER $APP_UID
 EXPOSE 8080

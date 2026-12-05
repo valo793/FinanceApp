@@ -49,7 +49,7 @@ jobs:
             local repository="$1" headers digest
             headers="$(curl --fail --silent --show-error --head --max-time 20 \
               -H 'Accept: application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.index.v1+json' \
-              "https://mcr.microsoft.com/v2/dotnet/${repository}/manifests/10.0")"
+              "https://mcr.microsoft.com/v2/dotnet/${repository}/manifests/10.0-azurelinux3.0")"
             digest="$(printf '%s\n' "$headers" | awk 'tolower($1)=="docker-content-digest:" {gsub("\r", "", $2); print $2}' | tail -n 1)"
             [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "Missing base digest for ${repository}" >&2; return 1; }
             printf '%s' "$digest"
@@ -71,6 +71,10 @@ jobs:
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
             io.github.actions.run-id=${{ github.run_id }}
+      - name: Smoke test API image runtime
+        env:
+          API_DIGEST: ${{ steps.api.outputs.digest }}
+        run: docker run --rm --entrypoint curl ghcr.io/${{ github.repository_owner }}/financeapp-api@"$API_DIGEST" --version
       - uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
         id: worker
         with:
@@ -85,6 +89,10 @@ jobs:
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
             io.github.actions.run-id=${{ github.run_id }}
+      - name: Smoke test worker image runtime
+        env:
+          WORKER_DIGEST: ${{ steps.worker.outputs.digest }}
+        run: docker run --rm --entrypoint dotnet ghcr.io/${{ github.repository_owner }}/financeapp-worker@"$WORKER_DIGEST" --info
       - name: Write release metadata
         env:
           API_DIGEST: ${{ steps.api.outputs.digest }}
