@@ -1,64 +1,96 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using FinanceApp.Contracts.Accounts;
 using FinanceApp.Contracts.Categories;
+using FinanceApp.Desktop.Controls;
+using FinanceApp.Desktop.ViewModels;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace FinanceApp.Desktop.Pages;
 
 public sealed partial class AddRecurringDialog : ContentDialog
 {
+    private static readonly CultureInfo PtBr = new("pt-BR");
     private readonly IReadOnlyCollection<CategoryDto> _expenseCategories;
     private readonly IReadOnlyCollection<CategoryDto> _incomeCategories;
+    private decimal _amount;
+    private bool _ready;
 
     public AddRecurringDialog(IReadOnlyCollection<AccountDto> accounts, IReadOnlyCollection<CategoryDto> expenseCategories, IReadOnlyCollection<CategoryDto> incomeCategories)
     {
+        _expenseCategories = TransactionsViewModel.Active(expenseCategories).ToList();
+        _incomeCategories = TransactionsViewModel.Active(incomeCategories).ToList();
         InitializeComponent();
-        _expenseCategories = expenseCategories;
-        _incomeCategories = incomeCategories;
+        Frame.Owner = this;
 
         AccountInput.ItemsSource = accounts;
-        if (accounts.Count > 0)
-        {
-            AccountInput.SelectedIndex = 0;
-        }
+        if (accounts.Count == 1) AccountInput.SelectedIndex = 0;
         DateInput.Date = DateTimeOffset.Now;
-
-        KindInput.SelectionChanged += KindInput_SelectionChanged;
+        _ready = true;
         UpdateCategories();
+        Opened += (_, _) => DescriptionInput.Focus(FocusState.Programmatic);
     }
 
-    private void KindInput_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        UpdateCategories();
-    }
+    private void Kind_Changed(object sender, SelectionChangedEventArgs e) => UpdateCategories();
 
     private void UpdateCategories()
     {
-        if (CategoryInput == null) return;
-
-        var isExpense = TransactionKind == "expense";
-        CategoryInput.Header = isExpense ? "Categoria de Despesa" : "Fonte de Receita";
-        
-        var categories = isExpense ? _expenseCategories : _incomeCategories;
-        CategoryInput.ItemsSource = categories;
-        if (categories.Count > 0)
-        {
-            CategoryInput.SelectedIndex = 0;
-        }
-        else
-        {
-            CategoryInput.SelectedIndex = -1;
-        }
+        if (!_ready) return;
+        CategoryInput.ItemsSource = TransactionKind == "expense" ? _expenseCategories : _incomeCategories;
+        CategoryInput.SelectedIndex = -1;
     }
 
-    public string Description => DescriptionInput.Text;
-    public decimal DefaultAmount => string.IsNullOrWhiteSpace(AmountInput.Text) ? 0m : (decimal)AmountInput.Value;
+    // The amount reads as "R$ 0,00" at rest and as a plain number while typing.
+    private void Amount_GotFocus(object sender, RoutedEventArgs e)
+    {
+        AmountInput.Text = _amount == 0 ? string.Empty : _amount.ToString("0.##", PtBr);
+        AmountInput.SelectAll();
+    }
+
+    private void Amount_LostFocus(object sender, RoutedEventArgs e)
+    {
+        _amount = ParseAmount(AmountInput.Text);
+        AmountInput.Text = _amount.ToString("C2", PtBr);
+    }
+
+    private static decimal ParseAmount(string text)
+    {
+        var clean = new string(text.Where(c => char.IsDigit(c) || c is ',' or '.' or '-').ToArray());
+        if (clean.Contains(',')) clean = clean.Replace(".", "");
+        return decimal.TryParse(clean, NumberStyles.Number, PtBr, out var v) ? Math.Round(Math.Abs(v), 2) : 0m;
+    }
+
+    public string Description => DescriptionInput.Text.Trim();
+    public decimal DefaultAmount => AmountInput.FocusState == FocusState.Unfocused ? _amount : ParseAmount(AmountInput.Text);
     public string TransactionKind => (KindInput.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "expense";
     public Guid AccountId => AccountInput.SelectedValue is Guid guid ? guid : Guid.Empty;
     public Guid? CategoryId => CategoryInput.SelectedValue as Guid?;
     public string Frequency => (FrequencyInput.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "monthly";
-    public int IntervalValue => string.IsNullOrWhiteSpace(IntervalInput.Text) ? 1 : (int)IntervalInput.Value;
-    public DateOnly StartDate => DateOnly.FromDateTime(DateInput.Date.DateTime);
+    public int IntervalValue => 1;
+    public DateOnly StartDate => DateOnly.FromDateTime((DateInput.Date ?? DateTimeOffset.Now).DateTime);
     public bool AutoConfirm => AutoConfirmInput.IsChecked ?? true;
+
+    private void Frame_PrimaryRequested(object? sender, DialogPrimaryEventArgs e)
+    {
+        _amount = DefaultAmount;
+        if (string.IsNullOrWhiteSpace(DescriptionInput.Text))
+        {
+            e.Cancel = true; e.Error = "Descreva a recorrência."; DescriptionInput.Focus(FocusState.Programmatic);
+        }
+        else if (_amount <= 0)
+        {
+            e.Cancel = true; e.Error = "Informe um valor maior que zero."; AmountInput.Focus(FocusState.Programmatic);
+        }
+        else if (AccountId == Guid.Empty)
+        {
+            e.Cancel = true; e.Error = "Escolha a conta."; AccountInput.Focus(FocusState.Programmatic);
+        }
+        else if (DateInput.Date is null)
+        {
+            e.Cancel = true; e.Error = "Escolha a primeira competência."; DateInput.Focus(FocusState.Programmatic);
+        }
+    }
 }

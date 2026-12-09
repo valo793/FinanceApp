@@ -59,6 +59,10 @@ public partial class RecurringViewModel(ApiClient apiClient) : ObservableObject
     [ObservableProperty] private string currentMonthYearText = string.Empty;
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private string? errorMessage;
+    [ObservableProperty] private IReadOnlyCollection<RecurringDto> templates = [];
+
+    /// <summary>First day of the month the calendar shows.</summary>
+    public DateOnly CurrentMonth => DateOnly.FromDateTime(currentMonthDate);
 
     private DateTime currentMonthDate = new(DateTime.Today.Year, DateTime.Today.Month, 1);
 
@@ -70,6 +74,7 @@ public partial class RecurringViewModel(ApiClient apiClient) : ObservableObject
             IsBusy = true;
             ErrorMessage = null;
             var templates = await apiClient.GetRecurringTransactionsAsync();
+            Templates = templates;
             
             var list = new List<PlannedOccurrence>();
             // Load occurrences from 1 month before current month to 2 months after to cover the visible grid bounds
@@ -117,6 +122,7 @@ public partial class RecurringViewModel(ApiClient apiClient) : ObservableObject
             }
             
             Occurrences = new ObservableCollection<PlannedOccurrence>(list.OrderBy(x => x.PlannedDate));
+            OnPropertyChanged(nameof(CurrentMonth));
             GenerateCalendarDays();
         }
         catch (Exception ex)

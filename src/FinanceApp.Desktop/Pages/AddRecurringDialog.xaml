@@ -2,75 +2,90 @@
     x:Class="FinanceApp.Desktop.Pages.AddRecurringDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Nova Recorrência"
-    PrimaryButtonText="Salvar"
-    CloseButtonText="Cancelar"
-    DefaultButton="Primary"
+    xmlns:fa="using:FinanceApp.Desktop.Controls"
     RequestedTheme="Dark"
-    Style="{ThemeResource DefaultContentDialogStyle}">
+    Style="{StaticResource FaDesignedDialogStyle}">
 
-    <StackPanel Spacing="12" Width="320" Margin="0,10,0,0">
-        <TextBox x:Name="DescriptionInput" 
-                 Header="Descrição *" 
-                 PlaceholderText="Ex: Assinatura Netflix, Aluguel"
-                 ToolTipService.ToolTip="Nome ou descrição do lançamento recorrente." />
-                 
-        <NumberBox x:Name="AmountInput" 
-                   Header="Valor Padrão (R$) *" 
-                   Value="0" 
-                   SpinButtonPlacementMode="Compact"
-                   ToolTipService.ToolTip="O valor financeiro estimado que será cobrado ou creditado a cada ocorrência." />
-                   
-        <ComboBox x:Name="KindInput" 
-                  Header="Tipo de Lançamento *" 
-                  HorizontalAlignment="Stretch" 
-                  SelectedIndex="0"
-                  ToolTipService.ToolTip="Selecione se é uma despesa (saída de caixa) ou uma receita (entrada de caixa).">
-            <ComboBoxItem Content="Despesa (Expense)" Tag="expense" />
-            <ComboBoxItem Content="Receita (Income)" Tag="income" />
-        </ComboBox>
-        
-        <ComboBox x:Name="AccountInput" 
-                  Header="Conta Associada *" 
-                  HorizontalAlignment="Stretch"
-                  DisplayMemberPath="Name"
-                  SelectedValuePath="Id"
-                  ToolTipService.ToolTip="A conta padrão onde a transação recorrente será gerada." />
-                  
-        <ComboBox x:Name="CategoryInput" 
-                  Header="Categoria *" 
-                  HorizontalAlignment="Stretch"
-                  DisplayMemberPath="Name"
-                  SelectedValuePath="Id"
-                  ToolTipService.ToolTip="Categoria para fins de orçamento e classificação do lançamento." />
-                  
-        <ComboBox x:Name="FrequencyInput" 
-                  Header="Frequência *" 
-                  HorizontalAlignment="Stretch" 
-                  SelectedIndex="2"
-                  ToolTipService.ToolTip="Periodicidade do ciclo de repetição.">
-            <ComboBoxItem Content="Diário" Tag="daily" />
-            <ComboBoxItem Content="Semanal" Tag="weekly" />
-            <ComboBoxItem Content="Mensal" Tag="monthly" />
-            <ComboBoxItem Content="Anual" Tag="yearly" />
-        </ComboBox>
-        
-        <NumberBox x:Name="IntervalInput" 
-                   Header="Intervalo *" 
-                   Value="1" 
-                   SpinButtonPlacementMode="Compact" 
-                   Minimum="1"
-                   ToolTipService.ToolTip="De quanto em quanto tempo o ciclo se repete (ex: a cada 2 meses)." />
-                   
-        <DatePicker x:Name="DateInput" 
-                    Header="Data de Início *" 
-                    HorizontalAlignment="Stretch"
-                    ToolTipService.ToolTip="A data da primeira ocorrência da série recorrente." />
-                    
-        <CheckBox x:Name="AutoConfirmInput" 
-                  Content="Auto-Confirmar (Efetivar automaticamente)" 
-                  IsChecked="True" 
-                  Margin="0,8,0,0"
-                  ToolTipService.ToolTip="Se ativado, cada ocorrência gerará automaticamente uma transação confirmada. Caso contrário, ela será criada como 'planejada'." />
-    </StackPanel>
+    <!-- Figma Modal/Nova recorrência: plum value panel (amount, tipo, moeda) | description, first date,
+         frequency, account, category and the "fixo" flag. -->
+    <fa:DialogFrame x:Name="Frame" Width="1040" Eyebrow="FINANCEAPP / ORGANIZAÇÃO" Heading="Nova recorrência" PrimaryText="Salvar recorrência"
+                    ShowRequiredNote="True" PrimaryRequested="Frame_PrimaryRequested">
+        <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Value panel -->
+            <Border Background="{StaticResource FaPlumFlatBrush}" CornerRadius="20" Padding="24,28,24,24" VerticalAlignment="Top" MinHeight="304">
+                <StackPanel Spacing="0">
+                    <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="11" Text="VALOR DO LANÇAMENTO" />
+                    <TextBox x:Name="AmountInput" Margin="-2,18,0,0" Padding="0" MinHeight="0" FontFamily="{StaticResource FaFontDisplay}" FontSize="40"
+                             Background="Transparent" BorderThickness="0" Text="R$ 0,00" InputScope="CurrencyAmount"
+                             AutomationProperties.Name="Valor do lançamento" GotFocus="Amount_GotFocus" LostFocus="Amount_LostFocus">
+                        <TextBox.Resources>
+                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F4EFE7" />
+                            <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#F4EFE7" />
+                        </TextBox.Resources>
+                    </TextBox>
+                    <TextBlock Margin="0,22,0,8" Style="{StaticResource FaLabelText}" FontSize="14" Text="Tipo *" />
+                    <ComboBox x:Name="KindInput" SelectedIndex="0" AutomationProperties.Name="Tipo" SelectionChanged="Kind_Changed">
+                        <ComboBoxItem Content="Gasto" Tag="expense" />
+                        <ComboBoxItem Content="Receita" Tag="income" />
+                    </ComboBox>
+                    <TextBlock Margin="0,22,0,0" Style="{StaticResource FaMutedText}" FontSize="14" Text="BRL · Real brasileiro" />
+                </StackPanel>
+            </Border>
+
+            <!-- Data -->
+            <Grid Grid.Column="1" ColumnSpacing="16" RowSpacing="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.ColumnSpan="2" Spacing="8">
+                    <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Descrição *" />
+                    <TextBox x:Name="DescriptionInput" PlaceholderText="Ex.: Aluguel" AutomationProperties.Name="Descrição" MaxLength="120" />
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Margin="0,20,0,0" Spacing="8">
+                    <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Primeira competência *" />
+                    <CalendarDatePicker x:Name="DateInput" DateFormat="{}{day.integer(2)} {month.abbreviated} {year.full}" AutomationProperties.Name="Primeira competência" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,20,0,0" Spacing="8">
+                    <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Periodicidade *" />
+                    <ComboBox x:Name="FrequencyInput" SelectedIndex="2" AutomationProperties.Name="Periodicidade">
+                        <ComboBoxItem Content="Diária" Tag="daily" />
+                        <ComboBoxItem Content="Semanal" Tag="weekly" />
+                        <ComboBoxItem Content="Mensal" Tag="monthly" />
+                        <ComboBoxItem Content="Anual" Tag="yearly" />
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Grid.Row="2" Margin="0,20,0,0" Spacing="8">
+                    <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Conta *" />
+                    <ComboBox x:Name="AccountInput" PlaceholderText="Selecionar conta" DisplayMemberPath="Name" SelectedValuePath="Id" AutomationProperties.Name="Conta" />
+                </StackPanel>
+                <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,20,0,0" Spacing="8">
+                    <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Categoria / fonte" />
+                    <ComboBox x:Name="CategoryInput" PlaceholderText="Selecionar" DisplayMemberPath="Name" SelectedValuePath="Id" AutomationProperties.Name="Categoria ou fonte" />
+                </StackPanel>
+
+                <CheckBox x:Name="AutoConfirmInput" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,20,0,0" IsChecked="True"
+                          Content="Lançamento fixo (recorrente)"
+                          ToolTipService.ToolTip="Cada ocorrência é efetivada automaticamente. Desmarcado, ela entra como prevista para você confirmar." />
+            </Grid>
+        </Grid>
+    </fa:DialogFrame>
 </ContentDialog>

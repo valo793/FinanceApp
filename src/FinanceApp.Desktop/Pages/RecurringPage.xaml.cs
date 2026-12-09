@@ -1,113 +1,450 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
+using FinanceApp.Contracts.Recurring;
+using FinanceApp.Desktop.Controls;
+using FinanceApp.Desktop.Services;
+using FinanceApp.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using FinanceApp.Desktop.ViewModels;
+using Microsoft.UI.Xaml.Media;
 
 namespace FinanceApp.Desktop.Pages;
 
+/// <summary>
+/// Figma 06 Recorrências. The calendar shows only the weeks the month spans (5 in Dec/2026),
+/// today in pink, the selected day outlined; the side card lists the selected day's commitments.
+/// </summary>
 public sealed partial class RecurringPage : Page
 {
+    private static readonly CultureInfo PtBr = new("pt-BR");
+    private static readonly string[] Weekdays = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
+
+    private DateOnly _selected = DateOnly.FromDateTime(DateTime.Today);
+
     public RecurringViewModel ViewModel { get; }
+    private DashboardViewModel Values => App.Host.Services.GetRequiredService<DashboardViewModel>();
 
     public RecurringPage()
     {
         ViewModel = App.Host.Services.GetRequiredService<RecurringViewModel>();
         InitializeComponent();
+        BuildWeekdays();
+
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(RecurringViewModel.Occurrences) or nameof(RecurringViewModel.CurrentMonth))
+                DispatcherQueue.TryEnqueue(Render);
+            if (e.PropertyName == nameof(RecurringViewModel.ErrorMessage))
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    ErrorText.Text = ViewModel.ErrorMessage ?? string.Empty;
+                    ErrorText.Visibility = string.IsNullOrEmpty(ViewModel.ErrorMessage) ? Visibility.Collapsed : Visibility.Visible;
+                });
+        };
+        Values.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DashboardViewModel.HideValues)) DispatcherQueue.TryEnqueue(Render);
+        };
+        Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
         Loaded += async (_, _) =>
         {
+            Motion.Stagger(new UIElement[] { Header, CalendarCard, SummaryCard, DayCard }, 70, 18);
+            Render();
             await ViewModel.LoadCommand.ExecuteAsync(null);
         };
     }
 
-    private async void PauseRecurring_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    private string Money(decimal value) => Values.HideValues ? "R$ —" : value.ToString("C2", PtBr);
+
+    private void ApplyDensity(Windows.Foundation.Size size)
     {
-        if (sender is Button btn && btn.Tag is Guid id)
-        {
-            await ViewModel.PauseCommand.ExecuteAsync(id);
-        }
+        var compact = size.Width < 1360 || size.Height < 800;
+        Headline.FontSize = compact ? 30 : 40;
+        Header.Margin = new Thickness(0, 0, 0, compact ? 14 : 24);
+        CalendarCard.Padding = compact ? new Thickness(20, 16, 20, 18) : new Thickness(25, 24, 25, 25);
+        WeekdayRow.Margin = new Thickness(0, compact ? 8 : 14, 0, compact ? 8 : 12);
+        DayGrid.RowSpacing = compact ? 8 : 12;
+        SummaryCard.Padding = compact ? new Thickness(20, 16, 20, 14) : new Thickness(24, 24, 24, 22);
+        DayCard.Padding = compact ? new Thickness(20, 16, 20, 14) : new Thickness(24, 24, 24, 20);
+        DayEmptyTitle.FontSize = compact ? 28 : 34;
+        DayEmptyTitle.LineHeight = compact ? 32 : 38;
+        PendingText.FontSize = compact ? 28 : 36;
+        Side.RowSpacing = compact ? 16 : 22;
     }
 
-    private void OccurrenceButton_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    private void BuildWeekdays()
     {
-        if (sender is Button btn && btn.Tag is PlannedOccurrence occurrence)
+        for (var i = 0; i < 7; i++)
         {
-            var flyout = (Flyout)this.Resources["OccurrenceDetailsFlyout"];
-            if (flyout.Content is StackPanel panel)
+            WeekdayRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var label = new TextBlock
             {
-                var desc = (TextBlock)panel.FindName("FlyoutDescription");
-                var freq = (TextBlock)panel.FindName("FlyoutFrequency");
-                var amt = (TextBlock)panel.FindName("FlyoutAmount");
-                var pauseBtn = (Button)panel.FindName("FlyoutPauseButton");
+                Text = Weekdays[i],
+                FontSize = 11,
+                CharacterSpacing = 20,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Foreground = (Brush)Application.Current.Resources["FaMutedBrush"]
+            };
+            Grid.SetColumn(label, i);
+            WeekdayRow.Children.Add(label);
+        }
+        for (var i = 0; i < 7; i++)
+            DayGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+    }
 
-                if (desc != null) desc.Text = occurrence.Description;
-                if (freq != null) freq.Text = occurrence.FrequencyText;
-                if (amt != null) amt.Text = occurrence.AmountFormatted;
-                if (pauseBtn != null) pauseBtn.Tag = occurrence.TemplateId;
-            }
-            flyout.ShowAt(btn);
+    // ───────────── Render ─────────────
+
+    private void Render()
+    {
+        var month = ViewModel.CurrentMonth;
+        var monthName = month.ToString("MMMM yyyy", PtBr);
+        MonthText.Text = char.ToUpper(monthName[0], PtBr) + monthName[1..];
+        EyebrowText.Text = $"RECORRÊNCIAS / {month.ToString("MMMM yyyy", PtBr).ToUpper(PtBr)}";
+
+        var occurrences = ViewModel.Occurrences ?? [];
+        var inMonth = occurrences.Where(o => o.PlannedDate.Year == month.Year && o.PlannedDate.Month == month.Month).ToList();
+        PendingText.Text = inMonth.Count.ToString(PtBr);
+        PayText.Text = Money(inMonth.Where(o => o.TransactionKind != "income").Sum(o => o.Amount));
+        ReceiveText.Text = Money(inMonth.Where(o => o.TransactionKind == "income").Sum(o => o.Amount));
+
+        if (_selected.Year != month.Year || _selected.Month != month.Month)
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            _selected = today.Year == month.Year && today.Month == month.Month ? today : month;
+        }
+
+        BuildDays(month, occurrences);
+        RenderDay(occurrences);
+    }
+
+    private void BuildDays(DateOnly month, IReadOnlyCollection<PlannedOccurrence> occurrences)
+    {
+        DayGrid.Children.Clear();
+        DayGrid.RowDefinitions.Clear();
+
+        var first = new DateOnly(month.Year, month.Month, 1);
+        var start = first.AddDays(-(int)first.DayOfWeek);
+        var days = DateTime.DaysInMonth(month.Year, month.Month);
+        var weeks = (int)Math.Ceiling(((int)first.DayOfWeek + days) / 7.0);
+        for (var w = 0; w < weeks; w++)
+            DayGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        for (var i = 0; i < weeks * 7; i++)
+        {
+            var date = start.AddDays(i);
+            var cell = BuildDay(date, date.Month == month.Month, date == today, date == _selected,
+                occurrences.Where(o => o.PlannedDate == date).ToList());
+            Grid.SetRow(cell, i / 7);
+            Grid.SetColumn(cell, i % 7);
+            DayGrid.Children.Add(cell);
         }
     }
 
-    private void OccurrencesPanel_Loaded(object sender, RoutedEventArgs e)
+    private Button BuildDay(DateOnly date, bool inMonth, bool isToday, bool isSelected, List<PlannedOccurrence> items)
     {
-        if (sender is StackPanel panel)
-        {
-            PopulateOccurrences(panel);
-        }
-    }
+        var res = Application.Current.Resources;
+        var ink = (Brush)res["FaInkBrush"];
 
-    private void OccurrencesPanel_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
-    {
-        if (sender is StackPanel panel)
+        var content = new Grid { RowSpacing = 4 };
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        content.Children.Add(new TextBlock
         {
-            PopulateOccurrences(panel);
-        }
-    }
+            Text = date.Day.ToString(PtBr),
+            FontSize = 15,
+            FontWeight = Microsoft.UI.Text.FontWeights.Normal,
+            Foreground = ink
+        });
 
-    private void PopulateOccurrences(StackPanel panel)
-    {
-        if (panel.DataContext is CalendarDayCell cell)
+        if (items.Count > 0)
         {
-            panel.Children.Clear();
-            foreach (var occurrence in cell.Occurrences)
+            var list = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Bottom };
+            foreach (var o in items.Take(2))
             {
-                var btn = new Button
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+                row.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
                 {
-                    Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[occurrence.TransactionKind == "income" ? "AccentCyanBrush" : "AccentVioletBrush"],
-                    Padding = new Thickness(6, 3, 6, 3),
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    HorizontalContentAlignment = HorizontalAlignment.Left,
-                    BorderThickness = new Thickness(0),
-                    CornerRadius = new CornerRadius(4),
-                    Tag = occurrence
-                };
-                btn.Click += OccurrenceButton_Click;
-
-                var tb = new TextBlock
+                    Width = 6,
+                    Height = 6,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Fill = isToday ? ink : (Brush)res[o.TransactionKind == "income" ? "FaGreenBrush" : "FaSoftBrush"]
+                });
+                row.Children.Add(new TextBlock
                 {
-                    Text = occurrence.Description,
-                    FontSize = 9,
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                    Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextPrimaryBrush"],
-                    TextTrimming = TextTrimming.CharacterEllipsis
-                };
-                btn.Content = tb;
-
-                panel.Children.Add(btn);
+                    Text = o.Description,
+                    FontSize = 11,
+                    FontWeight = Microsoft.UI.Text.FontWeights.Normal,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    MaxWidth = 120,
+                    Foreground = isToday ? ink : (Brush)res["FaMutedBrush"]
+                });
+                list.Children.Add(row);
             }
+            if (items.Count > 2)
+            {
+                list.Children.Add(new TextBlock
+                {
+                    Text = $"+{items.Count - 2}",
+                    FontSize = 11,
+                    Foreground = isToday ? ink : (Brush)res["FaMutedBrush"]
+                });
+            }
+            Grid.SetRow(list, 1);
+            content.Children.Add(list);
         }
+
+        var button = new Button
+        {
+            Style = (Style)res["FaButtonBase"],
+            Background = (Brush)res[isToday ? "FaPinkBrush" : "FaBgBrush"],
+            BorderBrush = isSelected && !isToday ? (Brush)res["FaInkBrush"] : (Brush)res["FaTransparentBrush"],
+            BorderThickness = new Thickness(isSelected && !isToday ? 1.5 : 0),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(12, 10, 10, 8),
+            MinHeight = 0,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+            Opacity = inMonth ? 1 : 0.45,
+            Content = content,
+            Tag = date
+        };
+        var name = date.ToString("dddd, d 'de' MMMM", PtBr);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button,
+            items.Count == 0 ? name : $"{name}, {items.Count} compromisso{(items.Count == 1 ? "" : "s")}");
+        if (isToday) Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, "Hoje");
+        if (items.Count > 0)
+        {
+            ToolTipService.SetToolTip(button, string.Join("\n", items.Select(o => $"{o.Description} · {Money(o.Amount)}")));
+        }
+        button.Click += Day_Click;
+        return button;
     }
 
-    private void CalendarGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    private void Day_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not GridView grid || grid.ActualWidth <= 0 || grid.ItemsPanelRoot is not ItemsWrapGrid wrapGrid)
+        if (sender is not Button { Tag: DateOnly date }) return;
+        var month = ViewModel.CurrentMonth;
+        if (date.Month != month.Month || date.Year != month.Year)
         {
+            _selected = date;
+            _ = (date < month ? ViewModel.PreviousMonthCommand : ViewModel.NextMonthCommand).ExecuteAsync(null);
             return;
         }
+        _selected = date;
+        BuildDays(month, ViewModel.Occurrences ?? []);
+        RenderDay(ViewModel.Occurrences ?? []);
+        // Keep keyboard focus on the day that was picked after the grid is rebuilt.
+        DayGrid.Children.OfType<Button>().FirstOrDefault(b => b.Tag is DateOnly d && d == date)?.Focus(FocusState.Programmatic);
+    }
 
-        const double gapAllowance = 36;
-        wrapGrid.ItemWidth = Math.Max(112, Math.Floor((grid.ActualWidth - gapAllowance) / 7));
-        wrapGrid.ItemHeight = 116;
+    private void RenderDay(IReadOnlyCollection<PlannedOccurrence> occurrences)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var label = _selected.ToString("dd MMM", PtBr).Replace(".", "").ToUpper(PtBr);
+        DayEyebrow.Text = _selected == today
+            ? $"{label} / HOJE"
+            : $"{label} / {_selected.ToString("dddd", PtBr).ToUpper(PtBr)}";
+
+        var items = occurrences.Where(o => o.PlannedDate == _selected).ToList();
+        DayEmpty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        DayListScroller.Visibility = items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        DayList.Children.Clear();
+        foreach (var o in items) DayList.Children.Add(BuildOccurrenceRow(o));
+    }
+
+    private FrameworkElement BuildOccurrenceRow(PlannedOccurrence o)
+    {
+        var res = Application.Current.Resources;
+        var grid = new Grid { ColumnSpacing = 12, Padding = new Thickness(14, 10, 14, 10) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var left = new StackPanel { Spacing = 2 };
+        left.Children.Add(new TextBlock { Text = o.Description, FontSize = 15, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = (Brush)res["FaInkBrush"] });
+        left.Children.Add(new TextBlock { Text = $"{o.FrequencyText} · {(o.TransactionKind == "income" ? "Receita" : "Gasto")}", FontSize = 12, Foreground = (Brush)res["FaMutedBrush"] });
+        grid.Children.Add(left);
+        var amount = new TextBlock
+        {
+            Text = (o.TransactionKind == "income" ? "+ " : "– ") + Money(o.Amount),
+            FontSize = 15,
+            VerticalAlignment = VerticalAlignment.Center,
+            Foreground = (Brush)res[o.TransactionKind == "income" ? "FaGreenBrush" : "FaSoftBrush"]
+        };
+        Grid.SetColumn(amount, 1);
+        grid.Children.Add(amount);
+
+        var border = new Border
+        {
+            Background = (Brush)res["FaBgBrush"],
+            CornerRadius = new CornerRadius(12),
+            Child = grid,
+            IsTabStop = true,
+            UseSystemFocusVisuals = true
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(border, $"{o.Description}, {Money(o.Amount)}, {o.FrequencyText}");
+
+        var menu = new MenuFlyout();
+        var pause = new MenuFlyoutItem { Text = "Pausar recorrência", Icon = new FontIcon { Glyph = "" } };
+        pause.Click += async (_, _) => await PauseAsync(o.TemplateId, o.Description);
+        menu.Items.Add(pause);
+        border.ContextFlyout = menu;
+        ToolTipService.SetToolTip(border, "Clique com o botão direito para pausar");
+        return border;
+    }
+
+    // ───────────── Navigation ─────────────
+
+    private async void Prev_Click(object sender, RoutedEventArgs e) => await ViewModel.PreviousMonthCommand.ExecuteAsync(null);
+
+    private async void Next_Click(object sender, RoutedEventArgs e) => await ViewModel.NextMonthCommand.ExecuteAsync(null);
+
+    private async void Today_Click(object sender, RoutedEventArgs e)
+    {
+        _selected = DateOnly.FromDateTime(DateTime.Today);
+        await ViewModel.TodayCommand.ExecuteAsync(null);
+    }
+
+    // ───────────── Actions ─────────────
+
+    private async Task PauseAsync(Guid id, string description)
+    {
+        var ok = await DesignedDialog.ConfirmAsync(XamlRoot, "FINANCEAPP / RECORRÊNCIAS", "Pausar recorrência",
+            $"“{description}” deixa de gerar novos lançamentos até você retomar. Nada já lançado é alterado.", "Pausar");
+        if (!ok) return;
+        await ViewModel.PauseCommand.ExecuteAsync(id);
+    }
+
+    private async void ShowAll_Click(object sender, RoutedEventArgs e) => await ShowAllAsync();
+
+    /// <summary>"Ver todas": every recurrence (active and paused) with pause / resume.</summary>
+    private async Task ShowAllAsync()
+    {
+        var res = Application.Current.Resources;
+        var list = new StackPanel { Spacing = 8 };
+        var pending = new Dictionary<Guid, bool>(); // template id → wants paused
+        var templates = ViewModel.Templates.Where(t => t.IsActive).OrderBy(t => t.IsPaused).ThenBy(t => t.NextRunDate).ToList();
+
+        if (templates.Count == 0)
+        {
+            list.Children.Add(new TextBlock { Text = "—  NENHUMA RECORRÊNCIA  —", FontSize = 14, Foreground = (Brush)res["FaSoftBrush"], HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 24, 0, 6) });
+            list.Children.Add(new TextBlock { Text = "Crie uma recorrência para vê-la no calendário.", Style = (Style)res["FaMutedText"], HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 24) });
+        }
+
+        foreach (var t in templates)
+        {
+            var row = new Grid { ColumnSpacing = 16, Padding = new Thickness(16, 12, 16, 12), Background = (Brush)res["FaBgBrush"], CornerRadius = new CornerRadius(12) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var left = new StackPanel { Spacing = 2 };
+            left.Children.Add(new TextBlock { Text = t.Description, FontSize = 15, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = (Brush)res["FaInkBrush"] });
+            left.Children.Add(new TextBlock
+            {
+                Text = $"{Frequency(t)} · próxima em {t.NextRunDate.ToString("dd MMM yyyy", PtBr).Replace(".", "")}",
+                FontSize = 12,
+                Foreground = (Brush)res["FaMutedBrush"]
+            });
+            row.Children.Add(left);
+            var amount = new TextBlock
+            {
+                Text = (t.TransactionKind == "income" ? "+ " : "– ") + Money(t.DefaultAmount),
+                FontSize = 15,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = (Brush)res[t.TransactionKind == "income" ? "FaGreenBrush" : "FaSoftBrush"]
+            };
+            Grid.SetColumn(amount, 1);
+            row.Children.Add(amount);
+            var toggle = new ToggleSwitch
+            {
+                IsOn = !t.IsPaused,
+                OnContent = "Ativa",
+                OffContent = "Pausada",
+                MinWidth = 0,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, $"{t.Description} ativa");
+            var id = t.Id;
+            var wasPaused = t.IsPaused;
+            toggle.Toggled += (_, _) =>
+            {
+                if (!toggle.IsOn == wasPaused) pending.Remove(id); else pending[id] = !toggle.IsOn;
+            };
+            Grid.SetColumn(toggle, 2);
+            row.Children.Add(toggle);
+            list.Children.Add(row);
+        }
+
+        var body = new ScrollViewer { Content = list, MaxHeight = 420, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var (dialog, frame) = DesignedDialog.Create(XamlRoot, "FINANCEAPP / RECORRÊNCIAS", "Todas as recorrências", templates.Count == 0 ? "Fechar" : "Salvar alterações", body, 720);
+        frame.ShowRequiredNote = false;
+        if (templates.Count == 0) frame.Loaded += (_, _) => { if (frame.FindName("CancelButton") is Button c) c.Visibility = Visibility.Collapsed; };
+        if (await dialog.ShowSafelyAsync(this) != ContentDialogResult.Primary || pending.Count == 0) return;
+
+        foreach (var (id, pause) in pending)
+        {
+            if (pause) await ViewModel.PauseCommand.ExecuteAsync(id);
+            else await ViewModel.ResumeCommand.ExecuteAsync(id);
+        }
+        App.Host.Services.GetRequiredService<InfoBarService>().Success(pending.Count == 1 ? "Recorrência atualizada." : $"{pending.Count} recorrências atualizadas.");
+    }
+
+    private static string Frequency(RecurringDto t)
+    {
+        var n = t.IntervalValue > 1 ? t.IntervalValue : 1;
+        return (t.Frequency, n) switch
+        {
+            ("daily", 1) => "Diária",
+            ("weekly", 1) => "Semanal",
+            ("monthly", 1) => "Mensal",
+            ("yearly", 1) => "Anual",
+            ("daily", _) => $"A cada {n} dias",
+            ("weekly", _) => $"A cada {n} semanas",
+            ("monthly", _) => $"A cada {n} meses",
+            ("yearly", _) => $"A cada {n} anos",
+            _ => t.Frequency
+        };
+    }
+
+    private async void AddRecurring_Click(object sender, RoutedEventArgs e) => await OpenCreateAsync();
+
+    public async Task OpenCreateAsync()
+    {
+        try
+        {
+            var api = App.Host.Services.GetRequiredService<ApiClient>();
+            var accounts = (await api.GetAccountsAsync()).Where(a => a.IsActive).ToList();
+            var expense = await api.GetExpenseCategoriesAsync();
+            var income = await api.GetIncomeCategoriesAsync();
+
+            var dialog = new AddRecurringDialog(accounts, expense, income) { XamlRoot = XamlRoot };
+            if (await dialog.ShowSafelyAsync(this) != ContentDialogResult.Primary) return;
+
+            await api.CreateRecurringTransactionAsync(new CreateRecurringRequest
+            {
+                TransactionKind = dialog.TransactionKind,
+                AccountId = dialog.AccountId,
+                ExpenseCategoryId = dialog.TransactionKind == "expense" ? dialog.CategoryId : null,
+                IncomeCategoryId = dialog.TransactionKind == "income" ? dialog.CategoryId : null,
+                Description = dialog.Description,
+                Frequency = dialog.Frequency,
+                IntervalValue = dialog.IntervalValue,
+                StartDate = dialog.StartDate,
+                DefaultAmount = dialog.DefaultAmount,
+                AutoConfirm = dialog.AutoConfirm,
+                CurrencyCode = "BRL"
+            });
+            App.Host.Services.GetRequiredService<InfoBarService>().Success("Recorrência criada.");
+            await ViewModel.LoadCommand.ExecuteAsync(null);
+        }
+        catch (Exception ex)
+        {
+            ViewModel.ErrorMessage = ex.Message;
+        }
     }
 }
