@@ -1,3 +1,4 @@
+using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -31,15 +32,35 @@ public static class InlineChevron
         var glyph = Find<FrameworkElement>(combo, "DropDownGlyph");
         if (presenter is null || glyph is null) return;
 
+        // Layout is left exactly as the native template builds it (glyph in its own 38 px column);
+        // only a render transform slides the glyph back to just after the selected text.
         void Place()
         {
-            Grid.SetColumn(glyph, 0);
-            glyph.HorizontalAlignment = HorizontalAlignment.Left;
-            glyph.Margin = new Thickness(presenter.Margin.Left + presenter.ActualWidth + 10, 2, 0, 0);
+            var text = FindAny<TextBlock>(presenter);
+            if (text is null || glyph.ActualWidth <= 0) return;
+            var textEnd = text.TransformToVisual(combo).TransformPoint(new Windows.Foundation.Point(text.ActualWidth, 0)).X;
+            var glyphLeft = glyph.TransformToVisual(combo).TransformPoint(new Windows.Foundation.Point(0, 0)).X
+                            - (glyph.RenderTransform is TranslateTransform old ? old.X : 0);
+            glyph.RenderTransform = new TranslateTransform { X = Math.Min(0, textEnd + 10 - glyphLeft) };
         }
 
         presenter.SizeChanged += (_, _) => Place();
-        Place();
+        combo.SizeChanged += (_, _) => Place();
+        combo.SelectionChanged += (_, _) => combo.DispatcherQueue.TryEnqueue(Place);
+        combo.DispatcherQueue.TryEnqueue(Place);
+    }
+
+    private static T? FindAny<T>(DependencyObject root) where T : FrameworkElement
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T fe) return fe;
+            var nested = FindAny<T>(child);
+            if (nested is not null) return nested;
+        }
+        return null;
     }
 
     private static T? Find<T>(DependencyObject root, string name) where T : FrameworkElement

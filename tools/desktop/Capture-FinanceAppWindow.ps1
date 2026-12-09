@@ -6,7 +6,13 @@ param(
     # Logical client size (DIPs). The script multiplies by the window DPI scale.
     [int]$Width = 1440,
     [int]$Height = 900,
-    # Sequence of steps: "key:^d", "wait:1500", "shot:name", "click:x,y" (logical client coords).
+    # Steps:
+    #   "wait:1500"            sleep
+    #   "invoke:Transações"    UI Automation Invoke on the first element with that Name (no mouse/keyboard)
+    #   "expand:Mês"           UI Automation ExpandCollapse (or Invoke) — opens a flyout/menu button
+    #   "toggle:Name"          UI Automation Toggle
+    #   "focus:Name"           UI Automation SetFocus
+    #   "shot:name"            capture the window and its popups (flyouts, menus, tooltips) to OutDir\name.png
     [string[]]$Steps = @('wait:4000', 'shot:capture'),
     [string]$OutDir = (Join-Path $PSScriptRoot '..\..\docs\design\validation\after'),
     [string]$ApiBaseUrl = 'http://127.0.0.1:5000/',
@@ -15,26 +21,37 @@ param(
     [switch]$SignedOut
 )
 
+# This script never sends synthetic mouse or keyboard input: it drives the app only through
+# UI Automation patterns and captures with PrintWindow, so it is safe while someone uses the PC.
+
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-Add-Type -AssemblyName System.Windows.Forms
-if (-not ('FaWin32' -as [type])) {
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+if (-not ('FaWin32b' -as [type])) {
 Add-Type @"
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
-public static class FaWin32 {
+public static class FaWin32b {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
   [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
   [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);
-  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-  [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, IntPtr e);
+  public static List<IntPtr> WindowsOf(uint pid) {
+    var list = new List<IntPtr>();
+    EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) list.Add(h); return true; }, IntPtr.Zero);
+    return list;
+  }
 }
 "@
 }
@@ -56,75 +73,110 @@ if ($proc.MainWindowHandle -eq 0) { throw 'Main window did not open within 30 s.
 $h = $proc.MainWindowHandle
 "window opened: pid $($proc.Id) handle $h"
 
-$scale = [FaWin32]::GetDpiForWindow($h) / 96.0
-$cr = New-Object FaWin32+RECT
-# The app restores its saved window mode (maximized/full screen) after start-up, so sizing
-# is re-applied before every capture until the client area matches the requested size.
+$scale = [FaWin32b]::GetDpiForWindow($h) / 96.0
+$cr = New-Object FaWin32b+RECT
+
+# The app restores its saved window mode after start-up, so sizing is re-applied before every capture.
+# SWP_NOACTIVATE keeps the window from taking focus away from whatever the user is doing.
 function Set-ClientSize {
     $wantW = [int][Math]::Round($Width * $scale); $wantH = [int][Math]::Round($Height * $scale)
     for ($i = 0; $i -lt 6; $i++) {
-        [FaWin32]::GetClientRect($h, [ref]$script:cr) | Out-Null
+        [FaWin32b]::GetClientRect($h, [ref]$script:cr) | Out-Null
         if (($script:cr.Right - $script:cr.Left) -eq $wantW -and ($script:cr.Bottom - $script:cr.Top) -eq $wantH) { return }
-        [FaWin32]::ShowWindow($h, 9) | Out-Null   # SW_RESTORE
+        [FaWin32b]::ShowWindow($h, 4) | Out-Null   # SW_SHOWNOACTIVATE (restores from maximized)
         Start-Sleep -Milliseconds 300
-        $wr = New-Object FaWin32+RECT; [FaWin32]::GetWindowRect($h, [ref]$wr) | Out-Null
-        [FaWin32]::GetClientRect($h, [ref]$script:cr) | Out-Null
+        $wr = New-Object FaWin32b+RECT; [FaWin32b]::GetWindowRect($h, [ref]$wr) | Out-Null
+        [FaWin32b]::GetClientRect($h, [ref]$script:cr) | Out-Null
         $extraW = ($wr.Right - $wr.Left) - ($script:cr.Right - $script:cr.Left)
         $extraH = ($wr.Bottom - $wr.Top) - ($script:cr.Bottom - $script:cr.Top)
-        [FaWin32]::SetWindowPos($h, [IntPtr]::Zero, 20, 20, $wantW + $extraW, $wantH + $extraH, 0x0040) | Out-Null
+        [FaWin32b]::SetWindowPos($h, [IntPtr]::Zero, 20, 20, $wantW + $extraW, $wantH + $extraH, 0x0010 -bor 0x0004) | Out-Null
         Start-Sleep -Milliseconds 500
     }
 }
 Start-Sleep -Milliseconds 1500
 Set-ClientSize
 "dpi scale $scale ; client target $([int]($Width*$scale))x$([int]($Height*$scale))"
-# Keep the app above other windows so synthetic clicks and keys reach it.
-function Set-Front {
-    [FaWin32]::SetWindowPos($h, [IntPtr](-1), 0, 0, 0, 0, 0x0003) | Out-Null   # HWND_TOPMOST, no move/size
-    [FaWin32]::SetForegroundWindow($h) | Out-Null
+
+function Get-Snapshot([IntPtr]$hwnd) {
+    $r = New-Object FaWin32b+RECT; [FaWin32b]::GetWindowRect($hwnd, [ref]$r) | Out-Null
+    $w = $r.Right - $r.Left; $hh = $r.Bottom - $r.Top
+    if ($w -le 0 -or $hh -le 0) { return $null }
+    $bmp = New-Object System.Drawing.Bitmap $w, $hh
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $hdc = $g.GetHdc(); [FaWin32b]::PrintWindow($hwnd, $hdc, 2) | Out-Null; $g.ReleaseHdc($hdc); $g.Dispose()
+    [pscustomobject]@{ Bitmap = $bmp; Rect = $r }
 }
-Set-Front
 
 function Save-Shot([string]$name) {
     Set-ClientSize
-    Set-Front
     Start-Sleep -Milliseconds 150
-    [FaWin32]::GetClientRect($h, [ref]$cr) | Out-Null
+    [FaWin32b]::GetClientRect($h, [ref]$cr) | Out-Null
     $w = $cr.Right - $cr.Left; $hh = $cr.Bottom - $cr.Top
-    $p = New-Object FaWin32+POINT; [FaWin32]::ClientToScreen($h, [ref]$p) | Out-Null
-    # Screen copy (window is topmost) so flyouts, menus and tooltips — separate popup windows — are included.
-    $bmp = New-Object System.Drawing.Bitmap $w, $hh
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen($p.X, $p.Y, 0, 0, [System.Drawing.Size]::new($w, $hh))
+    $origin = New-Object FaWin32b+POINT; [FaWin32b]::ClientToScreen($h, [ref]$origin) | Out-Null
+
+    $canvas = New-Object System.Drawing.Bitmap $w, $hh
+    $g = [System.Drawing.Graphics]::FromImage($canvas)
+    $main = Get-Snapshot $h
+    $g.DrawImage($main.Bitmap, $main.Rect.Left - $origin.X, $main.Rect.Top - $origin.Y)
+    $main.Bitmap.Dispose()
+    # Popups (flyouts, menus, tooltips) are separate windows of the same process: paint them on top.
+    foreach ($popup in [FaWin32b]::WindowsOf([uint32]$proc.Id)) {
+        if ($popup -eq $h) { continue }
+        $snap = Get-Snapshot $popup
+        if ($null -eq $snap) { continue }
+        $g.DrawImage($snap.Bitmap, $snap.Rect.Left - $origin.X, $snap.Rect.Top - $origin.Y)
+        $snap.Bitmap.Dispose()
+    }
     $g.Dispose()
     $file = Join-Path $OutDir "$name.png"
-    $bmp.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
-    $bmp.Dispose()
+    $canvas.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
+    $canvas.Dispose()
     "saved $file ($w x $hh)"
 }
+
+function Find-Element([string]$name) {
+    $until = (Get-Date).AddSeconds(8)
+    do {
+        $found = Find-ElementOnce $name
+        if ($found) { return $found }
+        Start-Sleep -Milliseconds 300
+    } while ((Get-Date) -lt $until)
+    throw "UI element '$name' not found"
+}
+
+function Find-ElementOnce([string]$name) {
+    $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+    foreach ($popup in @($h) + @([FaWin32b]::WindowsOf([uint32]$proc.Id) | Where-Object { $_ -ne $h })) {
+        try {
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle($popup)
+            $el = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+            if ($el) { return $el }
+        } catch { }
+    }
+    return $null
+}
+
 foreach ($step in $Steps) {
     $kind, $arg = $step.Split(':', 2)
     switch ($kind) {
         'wait' { Start-Sleep -Milliseconds ([int]$arg) }
-        'key' {
-            Set-Front; Start-Sleep -Milliseconds 150
-            [System.Windows.Forms.SendKeys]::SendWait($arg)
+        'invoke' {
+            $el = Find-Element $arg
+            $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         }
-        'click' {
-            $xy = $arg.Split(','); $p = New-Object FaWin32+POINT
-            $p.X = [int]([double]$xy[0] * $scale); $p.Y = [int]([double]$xy[1] * $scale)
-            [FaWin32]::ClientToScreen($h, [ref]$p) | Out-Null
-            Set-Front; Start-Sleep -Milliseconds 120
-            [FaWin32]::SetCursorPos($p.X, $p.Y) | Out-Null; Start-Sleep -Milliseconds 120
-            [FaWin32]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero); [FaWin32]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)
+        'expand' {
+            $el = Find-Element $arg
+            $p = $null
+            if ($el.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$p)) { $p.Expand() }
+            else { $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
         }
-        'hover' {
-            $xy = $arg.Split(','); $p = New-Object FaWin32+POINT
-            $p.X = [int]([double]$xy[0] * $scale); $p.Y = [int]([double]$xy[1] * $scale)
-            [FaWin32]::ClientToScreen($h, [ref]$p) | Out-Null
-            [FaWin32]::SetCursorPos($p.X, $p.Y) | Out-Null
+        'toggle' {
+            $el = Find-Element $arg
+            $el.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
         }
+        'focus' { (Find-Element $arg).SetFocus() }
         'shot' { Save-Shot $arg }
+        default { throw "Unknown step '$step' (synthetic mouse/keyboard steps were removed on purpose)." }
     }
 }
 

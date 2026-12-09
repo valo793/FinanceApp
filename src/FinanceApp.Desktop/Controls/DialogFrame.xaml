@@ -6,7 +6,7 @@
     <!-- Modal chrome from docs/design/figma/Modal/*.png:
          eyebrow + 36 px title, round close button, horizontal body, footer with required-fields note,
          Cancelar (raised) and the pink primary action. Measurements are Figma px ÷ 2. -->
-    <Grid x:Name="Root" Padding="32,34,32,32" RowSpacing="0">
+    <Grid x:Name="Root" Padding="32,34,32,32" RowSpacing="0" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -28,9 +28,12 @@
             </Button>
         </Grid>
 
-        <ContentPresenter x:Name="BodyPresenter" Grid.Row="1" Margin="0,32,0,0" />
+        <!-- Short windows (1280×720) scroll the body; header and footer stay put. -->
+        <ScrollViewer x:Name="BodyScroller" Grid.Row="1" Margin="0,32,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ContentPresenter x:Name="BodyPresenter" />
+        </ScrollViewer>
 
-        <Grid Grid.Row="2" Margin="0,28,0,0">
+        <Grid x:Name="Footer" Grid.Row="2" Margin="0,28,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center" Spacing="4">
                 <TextBlock x:Name="ErrorText" Foreground="{StaticResource FaSoftBrush}" FontSize="13" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />

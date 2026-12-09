@@ -2,46 +2,77 @@
     x:Class="FinanceApp.Desktop.Pages.AddAccountDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Nova Conta"
-    PrimaryButtonText="Criar"
-    CloseButtonText="Cancelar"
-    DefaultButton="Primary"
+    xmlns:fa="using:FinanceApp.Desktop.Controls"
     RequestedTheme="Dark"
-    Style="{ThemeResource DefaultContentDialogStyle}">
+    Style="{StaticResource FaDesignedDialogStyle}">
 
-    <StackPanel Spacing="20" Width="360" Margin="0,10,0,0">
-        <TextBox x:Name="NameInput" 
-                 Header="Nome da Conta *" 
-                 PlaceholderText="Ex: Banco do Brasil"
-                 ToolTipService.ToolTip="Nome amigável de identificação da conta (ex: Itaú Principal, Carteira de Dinheiro)." />
-                 
-        <ComboBox x:Name="TypeInput" 
-                  Header="Tipo *" 
-                  HorizontalAlignment="Stretch" 
-                  SelectedIndex="0"
-                  ToolTipService.ToolTip="Classificação da conta para exibição em relatórios e divisão de saldo.">
-            <ComboBoxItem Content="Conta Corrente" Tag="checking" />
-            <ComboBoxItem Content="Poupança" Tag="savings" />
-            <ComboBoxItem Content="Cartão de Crédito" Tag="credit_card" />
-            <ComboBoxItem Content="Investimento" Tag="investment" />
-            <ComboBoxItem Content="Carteira (Dinheiro)" Tag="wallet" />
-        </ComboBox>
-        
-        <NumberBox x:Name="BalanceInput" 
-                   Header="Saldo Inicial (R$) *" 
-                   Value="0" 
-                   SpinButtonPlacementMode="Compact"
-                   ToolTipService.ToolTip="Saldo atual presente na conta física. Cartões de crédito aceitam valores negativos para indicar limite utilizado." />
-                   
-        <TextBox x:Name="CurrencyInput" 
-                 Header="Moeda (opcional)" 
-                 Text="BRL"
-                 ToolTipService.ToolTip="Moeda base de operação da conta (ex: BRL, USD)." />
-                 
-        <CheckBox x:Name="NetWorthInput" 
-                  Content="Incluir no Patrimônio Líquido" 
-                  IsChecked="True" 
-                  Margin="0,8,0,0"
-                  ToolTipService.ToolTip="Se desmarcado, o saldo desta conta não entrará na soma de patrimônio líquido geral do Dashboard." />
-    </StackPanel>
+    <!-- Figma Modal/Nova conta: card preview with replaceable logo/image on the left, account data on the right. -->
+    <fa:DialogFrame x:Name="Frame" Width="1000" Eyebrow="FINANCEAPP / ORGANIZAÇÃO" Heading="Nova conta" PrimaryText="Criar conta"
+                    ShowRequiredNote="True" PrimaryRequested="Frame_PrimaryRequested">
+        <Grid ColumnSpacing="28">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="400" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Spacing="0">
+                <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="12" CharacterSpacing="0" Text="01 / PRÉVIA DO CARTÃO" />
+                <fa:AccountCard x:Name="Preview" Margin="0,24,0,0" Height="250" Title="Minha conta" Balance="R$ 0,00"
+                                TypeLabel="Conta corrente" Meta="BRL · Ativa" />
+                <Button x:Name="ReplaceButton" Margin="0,20,0,0" Height="46" Padding="20,0" Style="{StaticResource FaRaisedButton}"
+                        Content="Substituir logo ou imagem" Flyout="{x:Bind ArtMenu}" />
+                <TextBlock Margin="0,26,0,0" Style="{StaticResource FaMutedText}" FontSize="14" Text="Imagem do cartão · opcional" />
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,14,0,0">
+                    <Button x:Name="PlumChip" Content="Ameixa" Tag="plum" Height="36" Padding="14,0" Click="Variant_Click" />
+                    <Button x:Name="RaisedChip" Content="Grafite" Tag="raised" Height="36" Padding="14,0" Click="Variant_Click" />
+                    <Button x:Name="PaperChip" Content="Papel" Tag="paper" Height="36" Padding="14,0" Click="Variant_Click" />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Spacing="0">
+                <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="12" CharacterSpacing="0" Text="02 / DADOS DA CONTA" />
+
+                <TextBlock Margin="0,22,0,8" Style="{StaticResource FaLabelText}" FontSize="14" Text="Nome da conta *" />
+                <TextBox x:Name="NameInput" PlaceholderText="Ex.: Banco do Brasil" AutomationProperties.Name="Nome da conta" TextChanged="Input_Changed" />
+
+                <TextBlock Margin="0,20,0,8" Style="{StaticResource FaLabelText}" FontSize="14" Text="Tipo *" />
+                <ComboBox x:Name="TypeInput" HorizontalAlignment="Stretch" SelectedIndex="0" AutomationProperties.Name="Tipo" SelectionChanged="Input_Changed">
+                    <ComboBoxItem Content="Conta corrente" Tag="checking" />
+                    <ComboBoxItem Content="Poupança" Tag="savings" />
+                    <ComboBoxItem Content="Cartão de crédito" Tag="credit_card" />
+                    <ComboBoxItem Content="Corretora" Tag="investment" />
+                    <ComboBoxItem Content="Carteira" Tag="wallet" />
+                </ComboBox>
+
+                <Grid Margin="0,20,0,0" ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="8">
+                        <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Saldo inicial (R$) *" />
+                        <NumberBox x:Name="BalanceInput" Value="0" AcceptsExpression="False" SpinButtonPlacementMode="Hidden"
+                                   AutomationProperties.Name="Saldo inicial" ValueChanged="Balance_Changed" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="8">
+                        <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Moeda (opcional)" />
+                        <ComboBox x:Name="CurrencyInput" HorizontalAlignment="Stretch" SelectedIndex="0" AutomationProperties.Name="Moeda" SelectionChanged="Input_Changed">
+                            <ComboBoxItem Content="BRL" />
+                            <ComboBoxItem Content="USD" />
+                            <ComboBoxItem Content="EUR" />
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Margin="0,20,0,8" Style="{StaticResource FaLabelText}" FontSize="14" Text="Identidade visual" />
+                <Button x:Name="IdentityField" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="47" Padding="16,0"
+                        Background="{StaticResource FaBgBrush}" BorderBrush="{StaticResource FaLineBrush}" BorderThickness="1" CornerRadius="14"
+                        Flyout="{x:Bind ArtMenu}" AutomationProperties.Name="Identidade visual">
+                    <TextBlock x:Name="IdentityText" Text="Adicionar logo ou imagem do cartão" FontSize="15" Foreground="{StaticResource FaInkBrush}" />
+                </Button>
+
+                <CheckBox x:Name="NetWorthInput" Margin="0,18,0,0" Content="Incluir no patrimônio líquido" IsChecked="True" />
+            </StackPanel>
+        </Grid>
+    </fa:DialogFrame>
 </ContentDialog>

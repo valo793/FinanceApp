@@ -1,0 +1,61 @@
+<UserControl
+    x:Class="FinanceApp.Desktop.Controls.AccountCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:fa="using:FinanceApp.Desktop.Controls">
+
+    <!-- Figma 05 Contas / Modal Nova conta: financial card with a replaceable LOGO slot and an
+         optional full-card image. Three surfaces: plum (gradient), raised (graphite) and paper. -->
+    <Border x:Name="Surface" CornerRadius="24" BorderThickness="1" BorderBrush="{StaticResource FaLineBrush}"
+            Background="{StaticResource FaPlumCardBrush}">
+        <Grid>
+            <Border x:Name="CardImageHost" CornerRadius="23" Visibility="Collapsed">
+                <Border.Background>
+                    <ImageBrush x:Name="CardImageBrush" Stretch="UniformToFill" />
+                </Border.Background>
+            </Border>
+            <Border x:Name="ImageScrim" CornerRadius="23" Visibility="Collapsed">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#40101116" Offset="0" />
+                        <GradientStop Color="#C0101116" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+
+            <Grid x:Name="Content" Padding="24,24,24,22">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- LOGO slot -->
+                <Border x:Name="LogoSlot" HorizontalAlignment="Left" Height="36" MinWidth="64" CornerRadius="10" Padding="16,0"
+                        Background="{StaticResource FaRaisedBrush}" AutomationProperties.Name="Logo da instituição">
+                    <Grid>
+                        <TextBlock x:Name="LogoPlaceholder" Text="LOGO" FontSize="11" CharacterSpacing="20" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                   Foreground="{StaticResource FaMutedBrush}" />
+                        <Image x:Name="LogoImage" Stretch="Uniform" Height="26" Visibility="Collapsed" />
+                    </Grid>
+                </Border>
+                <fa:LineIcon x:Name="CardIcon" Kind="card" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,7,0,0" />
+
+                <TextBlock x:Name="TitleText" Grid.Row="1" Margin="0,22,0,0" FontFamily="{StaticResource FaFontDisplay}" FontSize="23"
+                           TextTrimming="CharacterEllipsis" Text="Minha conta" />
+
+                <TextBlock x:Name="BalanceLabel" Grid.Row="3" Text="SALDO DISPONÍVEL" FontSize="11" CharacterSpacing="20" />
+                <TextBlock x:Name="BalanceText" Grid.Row="4" Margin="0,8,0,0" FontFamily="{StaticResource FaFontDisplay}" FontSize="32"
+                           CharacterSpacing="-4" TextTrimming="CharacterEllipsis" Text="R$ 0,00" />
+
+                <Grid x:Name="FooterRow" Grid.Row="5" Margin="0,22,0,0">
+                    <TextBlock x:Name="TypeText" FontSize="14" Text="Conta corrente" TextTrimming="CharacterEllipsis" Margin="0,0,110,0" />
+                    <TextBlock x:Name="MetaText" FontSize="14" HorizontalAlignment="Right" Text="BRL · Ativa" />
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

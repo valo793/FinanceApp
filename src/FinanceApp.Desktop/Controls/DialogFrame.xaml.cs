@@ -23,7 +23,22 @@ public sealed partial class DialogFrame : UserControl
     public DialogFrame()
     {
         InitializeComponent();
-        Loaded += (_, _) => Motion.Stagger(new UIElement[] { BodyPresenter }, 0, 10);
+        Loaded += (_, _) =>
+        {
+            ApplyDensity();
+            Motion.Stagger(new UIElement[] { BodyPresenter }, 0, 10);
+        };
+    }
+
+    /// <summary>Below 800 px of window height the chrome tightens so the body keeps most of the space.</summary>
+    private void ApplyDensity()
+    {
+        var height = XamlRoot?.Size.Height ?? 900;
+        if (height >= 800) return;
+        Root.Padding = new Thickness(28, 22, 28, 20);
+        HeadingText.FontSize = 30;
+        BodyScroller.Margin = new Thickness(0, 18, 0, 0);
+        Footer.Margin = new Thickness(0, 16, 0, 0);
     }
 
     public event EventHandler<DialogPrimaryEventArgs>? PrimaryRequested;
