@@ -49,7 +49,8 @@ public static class ContentDialogExtensions
             }
 
             dialog.XamlRoot = xamlRoot;
-            return await dialog.ShowAsync();
+            var result = await dialog.ShowAsync();
+            return FinanceApp.Desktop.Controls.DialogOutcome.Take(dialog, result);
         }
         catch (COMException)
         {

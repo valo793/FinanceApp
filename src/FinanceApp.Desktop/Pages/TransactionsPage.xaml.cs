@@ -35,6 +35,10 @@ public sealed partial class TransactionsPage : Page
         }
     }
 
+    public Task OpenCreateAsync(string kind) => kind == "income"
+        ? OpenAddTransactionDialogAsync("income", "Nova receita")
+        : OpenAddTransactionDialogAsync("expense", "Novo gasto");
+
     private async void AddIncome_Click(object sender, RoutedEventArgs e)
     {
         await OpenAddTransactionDialogAsync("income", "Nova Receita");

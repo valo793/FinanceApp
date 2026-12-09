@@ -41,7 +41,9 @@ public sealed partial class InvestmentsPage : Page
         }
     }
 
-    private async void AddInvestment_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    private async void AddInvestment_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e) => await OpenCreateAsync();
+
+    public async Task OpenCreateAsync()
     {
         var dialog = new AddInvestmentDialog
         {

@@ -2,17 +2,39 @@
     x:Class="FinanceApp.Desktop.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:fa="using:FinanceApp.Desktop.Controls"
     Title="FinanceApp">
-    <Grid RequestedTheme="Dark" Background="{StaticResource BgPrimaryBrush}">
+    <Grid x:Name="RootGrid" RequestedTheme="Dark" Background="{StaticResource FaBgBrush}" SizeChanged="RootGrid_SizeChanged">
         <Grid.Resources>
-            <Style x:Key="DockButtonStyle" TargetType="Button">
+            <!-- Floating dock item: icon-only until selected; the selected pill is a separate sliding layer. -->
+            <Style x:Key="DockItemStyle" TargetType="Button" BasedOn="{StaticResource FaButtonBase}">
                 <Setter Property="Background" Value="Transparent" />
-                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Foreground" Value="{StaticResource FaInkBrush}" />
+                <Setter Property="Height" Value="51" />
+                <Setter Property="MinWidth" Value="60" />
+                <Setter Property="Padding" Value="19,0" />
                 <Setter Property="CornerRadius" Value="18" />
-                <Setter Property="MinWidth" Value="72" />
-                <Setter Property="Height" Value="58" />
-                <Setter Property="Padding" Value="16,10" />
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="FontSize" Value="14" />
+            </Style>
+            <Style x:Key="MenuRowStyle" TargetType="Button" BasedOn="{StaticResource FaButtonBase}">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                <Setter Property="Height" Value="56" />
+                <Setter Property="Padding" Value="20,0" />
+                <Setter Property="CornerRadius" Value="14" />
+                <Setter Property="FontSize" Value="15" />
+            </Style>
+            <Style x:Key="PaletteRowStyle" TargetType="Button" BasedOn="{StaticResource FaButtonBase}">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="Height" Value="40" />
+                <Setter Property="Padding" Value="10,0" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="FontSize" Value="15" />
             </Style>
         </Grid.Resources>
         <Grid.KeyboardAccelerators>
@@ -24,54 +46,111 @@
             <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="NavAccelerator_Invoked" />
             <KeyboardAccelerator Key="Q" Modifiers="Control" Invoked="LogoutAccelerator_Invoked" />
             <KeyboardAccelerator Key="F11" Invoked="FullScreenAccelerator_Invoked" />
-            <KeyboardAccelerator Key="B" Modifiers="Control" Invoked="TogglePaneAccelerator_Invoked" />
             <KeyboardAccelerator Key="P" Modifiers="Control" Invoked="OpenCommandPaletteAccelerator_Invoked" />
             <KeyboardAccelerator Key="K" Modifiers="Control" Invoked="OpenCommandPaletteAccelerator_Invoked" />
             <KeyboardAccelerator Key="H" Modifiers="Control" Invoked="ToggleValuesAccelerator_Invoked" />
+            <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="QuickAddAccelerator_Invoked" />
         </Grid.KeyboardAccelerators>
 
-        <NavigationView x:Name="NavView" Visibility="Collapsed" IsPaneVisible="False" IsSettingsVisible="False" SelectionChanged="NavView_SelectionChanged">
-            <NavigationView.MenuItems>
-                <NavigationViewItem Content="Visão geral" Tag="dashboard"><NavigationViewItem.Icon><SymbolIcon Symbol="Home" /></NavigationViewItem.Icon></NavigationViewItem>
-                <NavigationViewItem Content="Transações" Tag="transactions"><NavigationViewItem.Icon><SymbolIcon Symbol="Switch" /></NavigationViewItem.Icon></NavigationViewItem>
-                <NavigationViewItem Content="Contas" Tag="accounts"><NavigationViewItem.Icon><SymbolIcon Symbol="Contact" /></NavigationViewItem.Icon></NavigationViewItem>
-                <NavigationViewItem Content="Recorrências" Tag="recurring"><NavigationViewItem.Icon><SymbolIcon Symbol="Refresh" /></NavigationViewItem.Icon></NavigationViewItem>
-                <NavigationViewItem Content="Investimentos" Tag="investments"><NavigationViewItem.Icon><SymbolIcon Symbol="Globe" /></NavigationViewItem.Icon></NavigationViewItem>
-                <NavigationViewItem Content="Configurações" Tag="settings"><NavigationViewItem.Icon><SymbolIcon Symbol="Setting" /></NavigationViewItem.Icon></NavigationViewItem>
-            </NavigationView.MenuItems>
-        </NavigationView>
+        <Frame x:Name="RootFrame" Background="{StaticResource FaBgBrush}" Navigated="RootFrame_Navigated" />
 
-        <Frame x:Name="RootFrame" Background="{StaticResource BgCanvasBrush}">
-            <Frame.ContentTransitions><TransitionCollection><NavigationThemeTransition><NavigationThemeTransition.DefaultNavigationTransitionInfo><EntranceNavigationTransitionInfo /></NavigationThemeTransition.DefaultNavigationTransitionInfo></NavigationThemeTransition></TransitionCollection></Frame.ContentTransitions>
-        </Frame>
+        <!-- Title bar drag strip (content is extended into the title bar; caption buttons float top-right). -->
+        <Border x:Name="DragStrip" Height="30" VerticalAlignment="Top" Background="Transparent" />
 
-        <Grid x:Name="ShellChrome" Visibility="Collapsed" IsHitTestVisible="True">
-            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-            <Grid Margin="32,20,32,0" Height="52">
+        <Grid x:Name="ShellChrome" Visibility="Collapsed">
+            <!-- Top bar: Figma 03/Visão geral — 46 px controls, 33 px from the top. -->
+            <Grid x:Name="TopBar" Margin="48,33,48,0" Height="46" VerticalAlignment="Top">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                <TextBlock Text="FinanceApp" FontSize="24" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
-                    <Button Style="{StaticResource QuietButtonStyle}" Click="CommandSearch_Click" ToolTipService.ToolTip="Buscar em tudo (Ctrl+K)">
-                        <StackPanel Orientation="Horizontal" Spacing="16"><TextBlock Text="Buscar em tudo" /><TextBlock Text="Ctrl K" Foreground="{StaticResource TextSecondaryBrush}" /></StackPanel>
+                <TextBlock Text="FinanceApp" FontFamily="{StaticResource FaFontDisplay}" FontSize="24" Foreground="{StaticResource FaInkBrush}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14">
+                    <Button x:Name="SearchButton" Style="{StaticResource FaRaisedButton}" Height="46" Padding="20,0" CornerRadius="16" Click="CommandSearch_Click"
+                            AutomationProperties.Name="Buscar em tudo" ToolTipService.ToolTip="Buscar tela, ativo ou comando">
+                        <StackPanel Orientation="Horizontal" Spacing="11">
+                            <TextBlock Text="Buscar em tudo" />
+                            <TextBlock Text="Ctrl K" />
+                        </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource QuietButtonStyle}" Click="QuickAdd_Click" ToolTipService.ToolTip="Adicionar"><FontIcon Glyph="&#xE710;" FontSize="20" /></Button>
-                    <Button Style="{StaticResource QuietButtonStyle}" Click="Profile_Click" ToolTipService.ToolTip="Perfil"><FontIcon Glyph="&#xE77B;" FontSize="20" /></Button>
+                    <Button x:Name="TopQuickAddButton" Style="{StaticResource FaIconButton}" Click="QuickAdd_Click" AutomationProperties.Name="Novo movimento" ToolTipService.ToolTip="Novo movimento · Ctrl N">
+                        <fa:LineIcon Kind="plus" Width="22" Height="22" />
+                    </Button>
+                    <Button x:Name="ProfileButton" Style="{StaticResource FaAvatarButton}" Click="Profile_Click" AutomationProperties.Name="Minha conta" ToolTipService.ToolTip="Minha conta">
+                        <fa:LineIcon Kind="user" Width="22" Height="22" />
+                    </Button>
                 </StackPanel>
             </Grid>
 
-            <Border Grid.Row="2" Margin="0,0,0,20" Padding="8" HorizontalAlignment="Center" Background="{StaticResource BgElevatedBrush}" BorderBrush="{StaticResource BorderMutedBrush}" BorderThickness="1" CornerRadius="28">
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                    <Button x:Name="DashboardDockButton" Tag="dashboard" Style="{StaticResource DockButtonStyle}" Click="ShellNav_Click" ToolTipService.ToolTip="Visão geral"><StackPanel Orientation="Horizontal" Spacing="9"><SymbolIcon Symbol="Home" /><TextBlock Text="Visão geral" VerticalAlignment="Center" /></StackPanel></Button>
-                    <Button x:Name="TransactionsDockButton" Tag="transactions" Style="{StaticResource DockButtonStyle}" Click="ShellNav_Click" ToolTipService.ToolTip="Transações"><StackPanel Orientation="Horizontal" Spacing="9"><SymbolIcon Symbol="Switch" /><TextBlock Text="Transações" VerticalAlignment="Center" /></StackPanel></Button>
-                    <Button x:Name="AccountsDockButton" Tag="accounts" Style="{StaticResource DockButtonStyle}" Click="ShellNav_Click" ToolTipService.ToolTip="Contas"><StackPanel Orientation="Horizontal" Spacing="9"><SymbolIcon Symbol="Contact" /><TextBlock Text="Contas" VerticalAlignment="Center" /></StackPanel></Button>
-                    <Button x:Name="RecurringDockButton" Tag="recurring" Style="{StaticResource DockButtonStyle}" Click="ShellNav_Click" ToolTipService.ToolTip="Recorrências"><StackPanel Orientation="Horizontal" Spacing="9"><SymbolIcon Symbol="Refresh" /><TextBlock Text="Recorrências" VerticalAlignment="Center" /></StackPanel></Button>
-                    <Button x:Name="InvestmentsDockButton" Tag="investments" Style="{StaticResource DockButtonStyle}" Click="ShellNav_Click" ToolTipService.ToolTip="Investimentos"><StackPanel Orientation="Horizontal" Spacing="9"><FontIcon Glyph="&#xE9D2;" /><TextBlock Text="Investimentos" VerticalAlignment="Center" /></StackPanel></Button>
-                    <Button x:Name="SettingsDockButton" Tag="settings" Style="{StaticResource DockButtonStyle}" Click="ShellNav_Click" ToolTipService.ToolTip="Configurações"><StackPanel Orientation="Horizontal" Spacing="9"><SymbolIcon Symbol="Setting" /><TextBlock Text="Configurações" VerticalAlignment="Center" /></StackPanel></Button>
-                    <Button Style="{StaticResource DockButtonStyle}" Click="QuickAdd_Click" ToolTipService.ToolTip="Adicionar"><FontIcon Glyph="&#xE710;" FontSize="22" /></Button>
+            <!-- Floating dock: custom geometry, sliding selection pill, tooltips with shortcut digits. -->
+            <Grid x:Name="DockHost" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,25">
+                <Border x:Name="DockShadowHost" />
+                <Border x:Name="Dock" Background="{StaticResource FaRaisedBrush}" BorderBrush="{StaticResource FaLineBrush}" BorderThickness="1" CornerRadius="30" Padding="10">
+                    <Grid>
+                        <Canvas x:Name="DockIndicatorLayer" IsHitTestVisible="False">
+                            <Border x:Name="DockIndicator" Height="51" Width="129" CornerRadius="18" Background="{StaticResource FaDarkBrush}" Opacity="0">
+                                <Border.RenderTransform><TranslateTransform x:Name="DockIndicatorShift" /></Border.RenderTransform>
+                            </Border>
+                        </Canvas>
+                        <StackPanel x:Name="DockItems" Orientation="Horizontal" Spacing="0" XYFocusKeyboardNavigation="Enabled" TabFocusNavigation="Once">
+                            <Button x:Name="DashboardDockButton" Tag="dashboard" Style="{StaticResource DockItemStyle}" Click="ShellNav_Click" AutomationProperties.Name="Visão geral" ToolTipService.ToolTip="Visão geral · 1">
+                                <StackPanel Orientation="Horizontal" Spacing="11"><fa:LineIcon Kind="home" Width="22" Height="22" /><TextBlock Text="Visão geral" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,-6,0,0" /></StackPanel>
+                            </Button>
+                            <Button x:Name="TransactionsDockButton" Tag="transactions" Style="{StaticResource DockItemStyle}" Click="ShellNav_Click" AutomationProperties.Name="Transações" ToolTipService.ToolTip="Transações · 2">
+                                <StackPanel Orientation="Horizontal" Spacing="11"><fa:LineIcon Kind="transfer" Width="22" Height="22" /><TextBlock Text="Transações" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,-6,0,0" /></StackPanel>
+                            </Button>
+                            <Button x:Name="AccountsDockButton" Tag="accounts" Style="{StaticResource DockItemStyle}" Click="ShellNav_Click" AutomationProperties.Name="Contas" ToolTipService.ToolTip="Contas · 3">
+                                <StackPanel Orientation="Horizontal" Spacing="11"><fa:LineIcon Kind="card" Width="22" Height="22" /><TextBlock Text="Contas" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,-6,0,0" /></StackPanel>
+                            </Button>
+                            <Button x:Name="RecurringDockButton" Tag="recurring" Style="{StaticResource DockItemStyle}" Click="ShellNav_Click" AutomationProperties.Name="Recorrências" ToolTipService.ToolTip="Recorrências · 4">
+                                <StackPanel Orientation="Horizontal" Spacing="11"><fa:LineIcon Kind="recurring" Width="22" Height="22" /><TextBlock Text="Recorrências" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,-6,0,0" /></StackPanel>
+                            </Button>
+                            <Button x:Name="InvestmentsDockButton" Tag="investments" Style="{StaticResource DockItemStyle}" Click="ShellNav_Click" AutomationProperties.Name="Investimentos" ToolTipService.ToolTip="Investimentos · 5">
+                                <StackPanel Orientation="Horizontal" Spacing="11"><fa:LineIcon Kind="trend" Width="22" Height="22" /><TextBlock Text="Investimentos" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,-6,0,0" /></StackPanel>
+                            </Button>
+                            <Button x:Name="SettingsDockButton" Tag="settings" Style="{StaticResource DockItemStyle}" Click="ShellNav_Click" AutomationProperties.Name="Configurações" ToolTipService.ToolTip="Configurações · 6">
+                                <StackPanel Orientation="Horizontal" Spacing="11"><fa:LineIcon Kind="settings" Width="22" Height="22" /><TextBlock Text="Configurações" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,-6,0,0" /></StackPanel>
+                            </Button>
+                            <Button x:Name="DockQuickAddButton" Style="{StaticResource FaButtonBase}" Background="{StaticResource FaSurfaceBrush}" Width="44" Height="50" Padding="0" CornerRadius="16" Margin="6,0,0,0"
+                                    Click="QuickAdd_Click" AutomationProperties.Name="Novo movimento" ToolTipService.ToolTip="Novo movimento · Ctrl N">
+                                <fa:LineIcon Kind="plus" Width="24" Height="24" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- Global search (Figma: Busca global). Custom overlay, not a native dialog. -->
+        <Grid x:Name="PaletteOverlay" Visibility="Collapsed" Background="{StaticResource FaSmokeBrush}" PointerPressed="PaletteOverlay_PointerPressed">
+            <Border x:Name="PalettePanel" Width="680" VerticalAlignment="Top" Margin="0,110,0,0" Background="{StaticResource FaRaisedBrush}" BorderBrush="{StaticResource FaLineBrush}" BorderThickness="1" CornerRadius="24" Padding="25,22,25,16"
+                    PointerPressed="PalettePanel_PointerPressed">
+                <StackPanel>
+                    <Grid ColumnSpacing="4">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <fa:LineIcon Kind="search" Width="22" Height="22" Foreground="{StaticResource FaInkBrush}" VerticalAlignment="Center" />
+                        <TextBox x:Name="PaletteQuery" Grid.Column="1" PlaceholderText="Buscar tela, ativo ou comando…" FontSize="22" FontFamily="{StaticResource FaFontDisplay}"
+                                 Background="Transparent" BorderThickness="0" Padding="4,4,4,4" MinHeight="40"
+                                 TextChanged="PaletteQuery_TextChanged" KeyDown="PaletteQuery_KeyDown" AutomationProperties.Name="Buscar tela, ativo ou comando">
+                            <TextBox.Resources>
+                                <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#F4EFE7" />
+                                <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#F4EFE7" />
+                                <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#F4EFE7" />
+                            </TextBox.Resources>
+                        </TextBox>
+                        <TextBlock Grid.Column="2" Text="ESC" FontSize="12" Foreground="{StaticResource FaMutedBrush}" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock x:Name="PaletteSection" Text="NAVEGAÇÃO" Style="{StaticResource FaMicroText}" FontSize="11" Margin="0,16,0,10" />
+                    <StackPanel x:Name="PaletteList" Spacing="0" />
+                    <TextBlock x:Name="PaletteEmpty" Text="Nenhum resultado para esta busca." Style="{StaticResource FaMutedText}" Margin="0,6,0,8" Visibility="Collapsed" />
                 </StackPanel>
             </Border>
         </Grid>
 
-        <InfoBar x:Name="GlobalInfoBar" IsOpen="False" Severity="Informational" IsIconVisible="True" Message="" Margin="20,84,20,20" VerticalAlignment="Top" HorizontalAlignment="Right" />
+        <Grid x:Name="ToastHost" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,92,48,0">
+            <InfoBar x:Name="GlobalInfoBar" IsOpen="False" Severity="Informational" IsIconVisible="True" Message="" MaxWidth="420"
+                     Background="{StaticResource FaRaisedBrush}" Foreground="{StaticResource FaInkBrush}" CornerRadius="16" />
+        </Grid>
     </Grid>
 </Window>

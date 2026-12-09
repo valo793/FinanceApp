@@ -111,7 +111,8 @@ public partial class InvestmentsViewModel(ApiClient apiClient, InfoBarService in
         _ignoreDrillChange = true;
         SelectedDrill = value switch
         {
-            "6M" => "Semana",
+            "3M" or "6M" => "Semana",
+            "ALL" => "Trimestre",
             "1Y" => "Mês",
             "5Y" => "Trimestre",
             "1M" or _ => "Dia"
@@ -179,7 +180,9 @@ public partial class InvestmentsViewModel(ApiClient apiClient, InfoBarService in
             DateOnly to = DateOnly.FromDateTime(DateTime.Today);
             DateOnly from = SelectedRange switch
             {
+                "3M" => to.AddMonths(-3),
                 "6M" => to.AddMonths(-6),
+                "ALL" => to.AddYears(-10),
                 "1Y" => to.AddYears(-1),
                 "5Y" => to.AddYears(-5),
                 "1M" or _ => to.AddMonths(-1)
@@ -215,7 +218,9 @@ public partial class InvestmentsViewModel(ApiClient apiClient, InfoBarService in
             DateOnly to = DateOnly.FromDateTime(DateTime.Today);
             DateOnly from = SelectedRange switch
             {
+                "3M" => to.AddMonths(-3),
                 "6M" => to.AddMonths(-6),
+                "ALL" => to.AddYears(-10),
                 "1Y" => to.AddYears(-1),
                 "5Y" => to.AddYears(-5),
                 "1M" or _ => to.AddMonths(-1)

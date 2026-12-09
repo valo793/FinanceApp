@@ -19,7 +19,9 @@ public sealed partial class AccountsPage : Page
         Loaded += async (_, _) => await ViewModel.LoadCommand.ExecuteAsync(null);
     }
 
-    private async void AddAccount_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    private async void AddAccount_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e) => await OpenCreateAsync();
+
+    public async Task OpenCreateAsync()
     {
         var dialog = new AddAccountDialog();
         var result = await dialog.ShowSafelyAsync(this);

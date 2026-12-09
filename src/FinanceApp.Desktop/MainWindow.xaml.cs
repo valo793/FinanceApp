@@ -1,61 +1,83 @@
+using FinanceApp.Desktop.Controls;
 using FinanceApp.Desktop.Pages;
 using FinanceApp.Desktop.Services;
 using FinanceApp.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI;
+using Microsoft.UI.Composition;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
-using Microsoft.UI.Windowing;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+using System.Numerics;
 
 namespace FinanceApp.Desktop;
 
 public sealed partial class MainWindow : Window
 {
     private readonly bool _animationsEnabled;
+    private bool _signedIn;
+    private string? _selectedTag;
+    private readonly List<PaletteEntry> _paletteEntries = [];
+    private List<PaletteEntry> _visibleEntries = [];
+    private int _paletteIndex;
+    private Flyout? _profileFlyout;
+    private Flyout? _quickAddFlyout;
+
+    private static readonly (string Tag, Type Page, string Label, string Icon)[] Destinations =
+    [
+        ("dashboard", typeof(DashboardPage), "Visão geral", "home"),
+        ("transactions", typeof(TransactionsPage), "Transações", "transfer"),
+        ("accounts", typeof(AccountsPage), "Contas", "card"),
+        ("recurring", typeof(RecurringPage), "Recorrências", "recurring"),
+        ("investments", typeof(InvestmentsPage), "Investimentos", "trend"),
+        ("settings", typeof(SettingsPage), "Configurações", "settings"),
+    ];
 
     public MainWindow()
     {
         InitializeComponent();
         _animationsEnabled = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
+        Motion.AnimationsEnabled = _animationsEnabled;
 
-        // Keep navigation instant when Windows animations are disabled.
-        if (!_animationsEnabled)
-            RootFrame.ContentTransitions.Clear();
-
-        // Register InfoBar
-        var infoBarService = App.Host.Services.GetRequiredService<InfoBarService>();
-        infoBarService.Register(GlobalInfoBar);
-
-        // Restore Window Display Mode
+        ConfigureTitleBar();
+        App.Host.Services.GetRequiredService<InfoBarService>().Register(GlobalInfoBar);
         _ = RestoreWindowModeAsync();
 
-        // Start with login page, hide nav
-        NavView.IsPaneVisible = false;
-        NavView.AlwaysShowHeader = false;
-        ShellChrome.Visibility = Visibility.Collapsed;
-        NavigateTo(typeof(LoginPage), clearHistory: true);
+        ShowSignedOut();
 
-        // Subscribe to login success
         var loginVm = App.Host.Services.GetRequiredService<LoginViewModel>();
-        loginVm.LoginSucceeded += () =>
-        {
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                NavView.IsPaneVisible = true;
-                NavView.AlwaysShowHeader = true;
-                ShellChrome.Visibility = Visibility.Visible;
-                NavigateTo(typeof(DashboardPage), clearHistory: true);
-            });
-        };
+        loginVm.LoginSucceeded += () => DispatcherQueue.TryEnqueue(ShowSignedIn);
 
-        // Try to restore a saved session (auto-login)
+        Dock.Loaded += (_, _) => AttachDockShadow();
+        DockItems.SizeChanged += (_, _) => MoveDockIndicator(animate: false);
         _ = TryRestoreSessionAsync();
+    }
+
+    // ───────────────────────── window chrome ─────────────────────────
+
+    private void ConfigureTitleBar()
+    {
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(DragStrip);
+        var titleBar = AppWindow.TitleBar;
+        titleBar.ButtonBackgroundColor = Colors.Transparent;
+        titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+        titleBar.ButtonForegroundColor = ColorHelper.FromArgb(0xFF, 0xB1, 0xAB, 0xB8);
+        titleBar.ButtonHoverBackgroundColor = ColorHelper.FromArgb(0xFF, 0x25, 0x26, 0x30);
+        titleBar.ButtonHoverForegroundColor = ColorHelper.FromArgb(0xFF, 0xF4, 0xEF, 0xE7);
+        titleBar.ButtonPressedBackgroundColor = ColorHelper.FromArgb(0xFF, 0x31, 0x26, 0x33);
+        titleBar.ButtonInactiveForegroundColor = ColorHelper.FromArgb(0xFF, 0x6E, 0x69, 0x76);
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            AppWindow.Resize(new Windows.Graphics.SizeInt32(1440, 900));
+            presenter.PreferredMinimumWidth = 1100;
+            presenter.PreferredMinimumHeight = 680;
+        }
     }
 
     public async Task RestoreWindowModeAsync()
@@ -67,71 +89,58 @@ public sealed partial class MainWindow : Window
 
     public void ApplyWindowMode(string mode)
     {
-        var appWindow = this.AppWindow;
+        var appWindow = AppWindow;
         if (appWindow == null) return;
 
-        switch (mode.ToLower())
+        switch (mode.ToLowerInvariant())
         {
             case "fullscreen":
                 appWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
                 break;
             case "maximized":
                 appWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
-                if (appWindow.Presenter is OverlappedPresenter opMax)
-                {
-                    opMax.Maximize();
-                }
+                if (appWindow.Presenter is OverlappedPresenter opMax) opMax.Maximize();
                 break;
-            case "windowed":
             default:
                 appWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
-                if (appWindow.Presenter is OverlappedPresenter opWin)
-                {
-                    opWin.Restore();
-                }
+                if (appWindow.Presenter is OverlappedPresenter opWin) opWin.Restore();
                 break;
         }
+    }
+
+    private void RootGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var side = ShellLayout.SideMargin(e.NewSize.Width);
+        var compact = ShellLayout.IsCompactHeight(e.NewSize.Height);
+        TopBar.Margin = new Thickness(side, compact ? 24 : 33, side, 0);
+        DockHost.Margin = new Thickness(0, 0, 0, compact ? 14 : 25);
+        ToastHost.Margin = new Thickness(0, compact ? 80 : 92, side, 0);
+    }
+
+    // ───────────────────────── session ─────────────────────────
+
+    private void ShowSignedOut()
+    {
+        _signedIn = false;
+        ShellChrome.Visibility = Visibility.Collapsed;
+        HidePalette();
+        NavigateTo(typeof(LoginPage), clearHistory: true);
+    }
+
+    private void ShowSignedIn()
+    {
+        _signedIn = true;
+        ShellChrome.Visibility = Visibility.Visible;
+        NavigateTo(typeof(DashboardPage), clearHistory: true);
+        Motion.EnterFromBelow(Dock, 24, 420, 120);
     }
 
     private async Task TryRestoreSessionAsync()
     {
         var apiClient = App.Host.Services.GetRequiredService<ApiClient>();
-        var restored = await apiClient.TryRestoreSessionAsync();
-
-        if (restored)
+        if (await apiClient.TryRestoreSessionAsync())
         {
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                NavView.IsPaneVisible = true;
-                NavView.AlwaysShowHeader = true;
-                ShellChrome.Visibility = Visibility.Visible;
-                NavigateTo(typeof(DashboardPage), clearHistory: true);
-            });
-        }
-    }
-
-    private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
-    {
-        if (args.SelectedItem is NavigationViewItem item)
-        {
-            var tag = item.Tag?.ToString();
-            if (tag == "logout")
-            {
-                _ = ConfirmLogoutAsync();
-                return;
-            }
-
-            var pageType = tag switch
-            {
-                "dashboard" => typeof(DashboardPage),
-                "transactions" => typeof(TransactionsPage),
-                "accounts" => typeof(AccountsPage),
-                "recurring" => typeof(RecurringPage),
-                "investments" => typeof(InvestmentsPage),
-                "settings" => typeof(SettingsPage),
-                _ => typeof(DashboardPage)
-            };
-            NavigateTo(pageType);
+            DispatcherQueue.TryEnqueue(ShowSignedIn);
         }
     }
 
@@ -139,154 +148,408 @@ public sealed partial class MainWindow : Window
     {
         var dialog = new ContentDialog
         {
-            Title = "Sair da Conta",
-            Content = "Tem certeza que deseja sair de sua sessão atual?",
+            Title = "Sair da conta",
+            Content = "Tem certeza de que deseja encerrar a sessão atual?",
             PrimaryButtonText = "Sair",
             CloseButtonText = "Cancelar",
             DefaultButton = ContentDialogButton.Close,
-            XamlRoot = this.RootFrame.XamlRoot,
-            RequestedTheme = ElementTheme.Dark
+            RequestedTheme = ElementTheme.Dark,
         };
 
         if (await dialog.ShowSafelyAsync(Content?.XamlRoot) == ContentDialogResult.Primary)
         {
-            await LogoutAsync();
-        }
-        else
-        {
-            var currentType = RootFrame.CurrentSourcePageType;
-            foreach (var menuItem in NavView.MenuItems)
-            {
-                if (menuItem is NavigationViewItem navItem)
-                {
-                    var tag = navItem.Tag?.ToString();
-                    var pageType = tag switch
-                    {
-                        "dashboard" => typeof(DashboardPage),
-                        "transactions" => typeof(TransactionsPage),
-                        "accounts" => typeof(AccountsPage),
-                        "recurring" => typeof(RecurringPage),
-                        "investments" => typeof(InvestmentsPage),
-                        "settings" => typeof(SettingsPage),
-                        _ => null
-                    };
-                    if (pageType == currentType)
-                    {
-                        NavView.SelectedItem = navItem;
-                        break;
-                    }
-                }
-            }
+            var apiClient = App.Host.Services.GetRequiredService<ApiClient>();
+            await apiClient.LogoutAsync();
+            DispatcherQueue.TryEnqueue(ShowSignedOut);
         }
     }
 
-    private async Task LogoutAsync()
-    {
-        var apiClient = App.Host.Services.GetRequiredService<ApiClient>();
-        await apiClient.LogoutAsync();
-        
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            NavView.IsPaneVisible = false;
-            NavView.AlwaysShowHeader = false;
-            ShellChrome.Visibility = Visibility.Collapsed;
-            NavigateTo(typeof(LoginPage), clearHistory: true);
-            NavView.SelectedItem = null;
-        });
-    }
+    // ───────────────────────── navigation & dock ─────────────────────────
 
     private void NavigateTo(Type pageType, bool clearHistory = false)
     {
-        if (RootFrame.CurrentSourcePageType == pageType)
-        {
-            return;
-        }
+        if (RootFrame.CurrentSourcePageType == pageType) return;
 
         var navigated = _animationsEnabled
-            ? RootFrame.Navigate(pageType, null, new SlideNavigationTransitionInfo
-            {
-                Effect = SlideNavigationTransitionEffect.FromRight
-            })
-            : RootFrame.Navigate(pageType);
+            ? RootFrame.Navigate(pageType, null, new EntranceNavigationTransitionInfo())
+            : RootFrame.Navigate(pageType, null, new SuppressNavigationTransitionInfo());
 
-        if (navigated && clearHistory)
-        {
-            RootFrame.BackStack.Clear();
-        }
+        if (navigated && clearHistory) RootFrame.BackStack.Clear();
+    }
 
-        if (navigated)
-        {
-            UpdateDockSelection(pageType);
-        }
+    private void RootFrame_Navigated(object sender, Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        var match = Destinations.FirstOrDefault(d => d.Page == e.SourcePageType);
+        SelectDockItem(match.Tag);
+    }
+
+    public void Navigate(string tag)
+    {
+        var match = Destinations.FirstOrDefault(d => d.Tag == tag);
+        if (match.Page is not null) NavigateTo(match.Page);
     }
 
     private void ShellNav_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button button && button.Tag is string tag)
+        if (sender is Button { Tag: string tag }) Navigate(tag);
+    }
+
+    private IEnumerable<Button> DockButtons() => DockItems.Children.OfType<Button>().Where(b => b.Tag is string);
+
+    private void SelectDockItem(string? tag)
+    {
+        _selectedTag = tag;
+        foreach (var button in DockButtons())
         {
-            ExecutePaletteCommand(tag);
+            var selected = Equals(button.Tag, tag);
+            if (button.Content is StackPanel panel && panel.Children.Count == 2 && panel.Children[1] is TextBlock label)
+            {
+                label.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+                label.Foreground = (Brush)Application.Current.Resources["FaSoftBrush"];
+            }
+            ToolTipService.SetToolTip(button, selected ? null : $"{Destinations.First(d => d.Tag == (string)button.Tag).Label} · {Array.FindIndex(Destinations, d => d.Tag == (string)button.Tag) + 1}");
+            AutomationPropertiesHelper.SetSelected(button, selected);
+        }
+
+        DockItems.UpdateLayout();
+        MoveDockIndicator(animate: true);
+    }
+
+    private void MoveDockIndicator(bool animate)
+    {
+        var target = DockButtons().FirstOrDefault(b => Equals(b.Tag, _selectedTag));
+        if (target is null || target.ActualWidth <= 0)
+        {
+            DockIndicator.Opacity = 0;
+            return;
+        }
+
+        var origin = target.TransformToVisual(DockItems).TransformPoint(new Windows.Foundation.Point(0, 0));
+        var width = target.ActualWidth;
+        var wasHidden = DockIndicator.Opacity == 0;
+        DockIndicator.Opacity = 1;
+
+        if (!animate || wasHidden || !_animationsEnabled)
+        {
+            DockIndicatorShift.X = origin.X;
+            DockIndicator.Width = width;
+            return;
+        }
+
+        var ease = new ExponentialEase { EasingMode = EasingMode.EaseOut, Exponent = 5 };
+        var duration = new Duration(TimeSpan.FromMilliseconds(340));
+        var moveX = new DoubleAnimation { To = origin.X, Duration = duration, EasingFunction = ease };
+        var resize = new DoubleAnimation { To = width, Duration = duration, EasingFunction = ease, EnableDependentAnimation = true };
+        Storyboard.SetTarget(moveX, DockIndicatorShift);
+        Storyboard.SetTargetProperty(moveX, "X");
+        Storyboard.SetTarget(resize, DockIndicator);
+        Storyboard.SetTargetProperty(resize, "Width");
+        var story = new Storyboard();
+        story.Children.Add(moveX);
+        story.Children.Add(resize);
+        story.Begin();
+    }
+
+    private void AttachDockShadow()
+    {
+        var compositor = ElementCompositionPreview.GetElementVisual(Dock).Compositor;
+        var geometry = compositor.CreateRoundedRectangleGeometry();
+        geometry.CornerRadius = new Vector2(30, 30);
+        var shape = compositor.CreateSpriteShape(geometry);
+        shape.FillBrush = compositor.CreateColorBrush(ColorHelper.FromArgb(0xFF, 0x25, 0x26, 0x30));
+        var shapeVisual = compositor.CreateShapeVisual();
+        shapeVisual.Shapes.Add(shape);
+        var layer = compositor.CreateLayerVisual();
+        layer.Children.InsertAtTop(shapeVisual);
+        var shadow = compositor.CreateDropShadow();
+        shadow.BlurRadius = 48;
+        shadow.Offset = new Vector3(0, 18, 0);
+        shadow.Color = ColorHelper.FromArgb(0xB0, 0x04, 0x04, 0x07);
+        layer.Shadow = shadow;
+        ElementCompositionPreview.SetElementChildVisual(DockShadowHost, layer);
+
+        void Resize()
+        {
+            var size = new Vector2((float)Dock.ActualWidth, (float)Dock.ActualHeight);
+            geometry.Size = size;
+            shapeVisual.Size = size;
+            layer.Size = size;
+        }
+
+        Dock.SizeChanged += (_, _) => Resize();
+        Resize();
+    }
+
+    // ───────────────────────── quick add & profile ─────────────────────────
+
+    private void QuickAdd_Click(object sender, RoutedEventArgs e) => ShowQuickAdd(sender as FrameworkElement ?? TopQuickAddButton);
+
+    private void ShowQuickAdd(FrameworkElement anchor)
+    {
+        _quickAddFlyout ??= BuildMenuFlyout(
+            header: null,
+            eyebrow: "NOVO MOVIMENTO",
+            width: 280,
+            items:
+            [
+                ("Nova receita", () => _ = OpenCreateAsync("income")),
+                ("Novo gasto", () => _ = OpenCreateAsync("expense")),
+                ("Nova conta", () => _ = OpenCreateAsync("account")),
+                ("Novo investimento", () => _ = OpenCreateAsync("investment")),
+            ]);
+        var below = anchor == TopQuickAddButton;
+        _quickAddFlyout.ShowAt(anchor, new FlyoutShowOptions
+        {
+            Placement = below ? FlyoutPlacementMode.BottomEdgeAlignedRight : FlyoutPlacementMode.Top,
+        });
+    }
+
+    private void Profile_Click(object sender, RoutedEventArgs e)
+    {
+        _profileFlyout ??= BuildMenuFlyout(
+            header: "Minha conta",
+            eyebrow: null,
+            width: 320,
+            items:
+            [
+                ("Meu perfil", () => Navigate("settings")),
+                ("Configurações", () => Navigate("settings")),
+                ("Aparência", () => Navigate("settings")),
+                ("Atalhos de teclado", () => _ = ShowShortcutsAsync()),
+                ("Sair", () => _ = ConfirmLogoutAsync()),
+            ]);
+        _profileFlyout.ShowAt(ProfileButton, new FlyoutShowOptions { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight });
+    }
+
+    private Flyout BuildMenuFlyout(string? header, string? eyebrow, double width, (string Label, Action Invoke)[] items)
+    {
+        var flyout = new Flyout();
+        var presenterStyle = new Style(typeof(FlyoutPresenter));
+        presenterStyle.Setters.Add(new Setter(FlyoutPresenter.BackgroundProperty, Application.Current.Resources["FaRaisedBrush"]));
+        presenterStyle.Setters.Add(new Setter(FlyoutPresenter.BorderBrushProperty, Application.Current.Resources["FaLineBrush"]));
+        presenterStyle.Setters.Add(new Setter(FlyoutPresenter.BorderThicknessProperty, new Thickness(1)));
+        presenterStyle.Setters.Add(new Setter(FlyoutPresenter.CornerRadiusProperty, new CornerRadius(24)));
+        presenterStyle.Setters.Add(new Setter(FlyoutPresenter.PaddingProperty, new Thickness(0)));
+        presenterStyle.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, width));
+        flyout.FlyoutPresenterStyle = presenterStyle;
+
+        var stack = new StackPanel { Width = width, Padding = new Thickness(12, 20, 12, 12) };
+        if (header is not null)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, Margin = new Thickness(12, 2, 0, 4) };
+            row.Children.Add(new LineIcon { Kind = "user", Width = 24, Height = 24, Foreground = (Brush)Application.Current.Resources["FaInkBrush"] });
+            row.Children.Add(new TextBlock { Text = header, FontSize = 22, FontFamily = (FontFamily)Application.Current.Resources["FaFontDisplay"], Foreground = (Brush)Application.Current.Resources["FaInkBrush"], VerticalAlignment = VerticalAlignment.Center });
+            stack.Children.Add(row);
+            stack.Children.Add(new TextBlock { Text = "Workspace pessoal", FontSize = 14, Foreground = (Brush)Application.Current.Resources["FaMutedBrush"], Margin = new Thickness(12, 2, 0, 10) });
+        }
+        if (eyebrow is not null)
+        {
+            stack.Children.Add(new TextBlock { Text = eyebrow, Style = (Style)Application.Current.Resources["FaEyebrowText"], Margin = new Thickness(12, 0, 0, 8) });
+        }
+
+        foreach (var (label, invoke) in items)
+        {
+            var button = new Button { Content = label, Style = (Style)RootGrid.Resources["MenuRowStyle"], Padding = new Thickness(32, 0, 20, 0) };
+            button.Click += (_, _) =>
+            {
+                flyout.Hide();
+                invoke();
+            };
+            stack.Children.Add(button);
+        }
+
+        flyout.Content = stack;
+        return flyout;
+    }
+
+    /// <summary>Opens a creation flow from anywhere: navigates to the owning page and asks it to show its dialog.</summary>
+    private async Task OpenCreateAsync(string kind)
+    {
+        var tag = kind switch
+        {
+            "income" or "expense" => "transactions",
+            "account" => "accounts",
+            "investment" => "investments",
+            _ => "transactions",
+        };
+        Navigate(tag);
+        await Task.Delay(_animationsEnabled ? 260 : 30);
+        switch (RootFrame.Content)
+        {
+            case TransactionsPage transactions when kind is "income" or "expense":
+                await transactions.OpenCreateAsync(kind);
+                break;
+            case AccountsPage accounts:
+                await accounts.OpenCreateAsync();
+                break;
+            case InvestmentsPage investments:
+                await investments.OpenCreateAsync();
+                break;
         }
     }
 
-    private void UpdateDockSelection(Type pageType)
+    private async Task ShowShortcutsAsync()
     {
-        var buttons = new[]
+        var grid = new Grid { ColumnSpacing = 32, RowSpacing = 10, MinWidth = 420 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var rows = new (string, string)[]
         {
-            DashboardDockButton, TransactionsDockButton, AccountsDockButton,
-            RecurringDockButton, InvestmentsDockButton, SettingsDockButton
+            ("Buscar em tudo", "Ctrl K"), ("Novo movimento", "Ctrl N"), ("Visão geral", "Ctrl D"),
+            ("Transações", "Ctrl T"), ("Contas", "Ctrl A"), ("Recorrências", "Ctrl R"),
+            ("Investimentos", "Ctrl I"), ("Configurações", "Ctrl S"), ("Ocultar valores", "Ctrl H"),
+            ("Tela cheia", "F11"), ("Sair", "Ctrl Q"),
         };
-
-        var selectedTag = pageType == typeof(DashboardPage) ? "dashboard"
-            : pageType == typeof(TransactionsPage) ? "transactions"
-            : pageType == typeof(AccountsPage) ? "accounts"
-            : pageType == typeof(RecurringPage) ? "recurring"
-            : pageType == typeof(InvestmentsPage) ? "investments"
-            : pageType == typeof(SettingsPage) ? "settings"
-            : null;
-
-        foreach (var button in buttons)
+        for (var i = 0; i < rows.Length; i++)
         {
-            var selected = button.Tag?.ToString() == selectedTag;
-            button.Background = selected
-                ? (Brush)Application.Current.Resources["AccentDetailBrush"]
-                : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            button.Foreground = selected
-                ? (Brush)Application.Current.Resources["InkBrush"]
-                : (Brush)Application.Current.Resources["TextPrimaryBrush"];
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var name = new TextBlock { Text = rows[i].Item1, Style = (Style)Application.Current.Resources["FaBodyText"] };
+            var keys = new TextBlock { Text = rows[i].Item2, Style = (Style)Application.Current.Resources["FaLabelText"] };
+            Grid.SetRow(name, i); Grid.SetRow(keys, i); Grid.SetColumn(keys, 1);
+            grid.Children.Add(name); grid.Children.Add(keys);
+        }
+
+        var dialog = new ContentDialog { Title = "Atalhos de teclado", Content = grid, CloseButtonText = "Fechar", RequestedTheme = ElementTheme.Dark };
+        await dialog.ShowSafelyAsync(Content?.XamlRoot);
+    }
+
+    // ───────────────────────── global search ─────────────────────────
+
+    private sealed record PaletteEntry(string Label, string Icon, string Hint, string Section, Action Invoke);
+
+    private void BuildPaletteEntries()
+    {
+        _paletteEntries.Clear();
+        for (var i = 0; i < Destinations.Length; i++)
+        {
+            var d = Destinations[i];
+            _paletteEntries.Add(new PaletteEntry(d.Label, d.Icon, (i + 1).ToString(), "NAVEGAÇÃO", () => Navigate(d.Tag)));
+        }
+
+        _paletteEntries.Add(new PaletteEntry("Nova receita", "plus", "", "COMANDOS", () => _ = OpenCreateAsync("income")));
+        _paletteEntries.Add(new PaletteEntry("Novo gasto", "plus", "", "COMANDOS", () => _ = OpenCreateAsync("expense")));
+        _paletteEntries.Add(new PaletteEntry("Nova conta", "plus", "", "COMANDOS", () => _ = OpenCreateAsync("account")));
+        _paletteEntries.Add(new PaletteEntry("Novo investimento", "plus", "", "COMANDOS", () => _ = OpenCreateAsync("investment")));
+        _paletteEntries.Add(new PaletteEntry("Alternar tela cheia", "more", "F11", "COMANDOS", ToggleFullScreen));
+        _paletteEntries.Add(new PaletteEntry("Sair da conta", "logout", "Ctrl Q", "COMANDOS", () => _ = ConfirmLogoutAsync()));
+
+        var investments = App.Host.Services.GetRequiredService<InvestmentsViewModel>().SearchableAssets();
+        foreach (var asset in investments)
+        {
+            _paletteEntries.Add(new PaletteEntry(asset, "trend", "", "ATIVOS", () => Navigate("investments")));
         }
     }
 
-    private void QuickAdd_Click(object sender, RoutedEventArgs e)
+    private async Task ShowPaletteAsync()
     {
-        ExecutePaletteCommand("transactions");
+        if (!_signedIn) return;
+        BuildPaletteEntries();
+        PaletteQuery.Text = string.Empty;
+        FilterPalette(string.Empty);
+        PaletteOverlay.Visibility = Visibility.Visible;
+        Motion.PopIn(PalettePanel);
+        await Task.Yield();
+        PaletteQuery.Focus(FocusState.Programmatic);
     }
 
-    private async void Profile_Click(object sender, RoutedEventArgs e)
+    private void HidePalette()
     {
-        var dialog = new ContentDialog
+        PaletteOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private void FilterPalette(string query)
+    {
+        var q = query.Trim();
+        _visibleEntries = string.IsNullOrEmpty(q)
+            ? _paletteEntries.Where(e => e.Section == "NAVEGAÇÃO").ToList()
+            : _paletteEntries.Where(e => e.Label.Contains(q, StringComparison.CurrentCultureIgnoreCase)).Take(8).ToList();
+        _paletteIndex = 0;
+        PaletteSection.Text = string.IsNullOrEmpty(q) ? "NAVEGAÇÃO" : "RESULTADOS";
+        RenderPalette();
+    }
+
+    private void RenderPalette()
+    {
+        PaletteList.Children.Clear();
+        PaletteEmpty.Visibility = _visibleEntries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var ink = (Brush)Application.Current.Resources["FaInkBrush"];
+        var muted = (Brush)Application.Current.Resources["FaMutedBrush"];
+        for (var i = 0; i < _visibleEntries.Count; i++)
         {
-            Title = "Seu espaço",
-            Content = "Acesse Configurações para aparência, privacidade e segurança, ou encerre a sessão atual.",
-            PrimaryButtonText = "Configurações",
-            SecondaryButtonText = "Sair",
-            CloseButtonText = "Fechar",
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = RootFrame.XamlRoot,
-            RequestedTheme = ElementTheme.Dark
-        };
+            var entry = _visibleEntries[i];
+            var grid = new Grid { ColumnSpacing = 4 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.Children.Add(new LineIcon { Kind = entry.Icon, Width = 22, Height = 22, Foreground = ink });
+            var label = new TextBlock { Text = entry.Label, FontSize = 15, Foreground = ink, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(label, 1);
+            grid.Children.Add(label);
+            var hint = new TextBlock { Text = entry.Hint, FontSize = 13, Foreground = muted, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(hint, 2);
+            grid.Children.Add(hint);
 
-        var result = await dialog.ShowSafelyAsync(Content?.XamlRoot);
-        if (result == ContentDialogResult.Primary)
-            ExecutePaletteCommand("settings");
-        else if (result == ContentDialogResult.Secondary)
-            await ConfirmLogoutAsync();
+            var button = new Button
+            {
+                Content = grid,
+                Style = (Style)RootGrid.Resources["PaletteRowStyle"],
+                Background = i == _paletteIndex ? (Brush)Application.Current.Resources["FaDarkBrush"] : new SolidColorBrush(Colors.Transparent),
+                IsTabStop = false,
+            };
+            AutomationPropertiesHelper.SetName(button, entry.Label);
+            var captured = entry;
+            button.Click += (_, _) => RunPaletteEntry(captured);
+            PaletteList.Children.Add(button);
+        }
     }
+
+    private void RunPaletteEntry(PaletteEntry entry)
+    {
+        HidePalette();
+        entry.Invoke();
+    }
+
+    private void PaletteQuery_TextChanged(object sender, TextChangedEventArgs e) => FilterPalette(PaletteQuery.Text);
+
+    private void PaletteQuery_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Windows.System.VirtualKey.Escape:
+                HidePalette();
+                e.Handled = true;
+                break;
+            case Windows.System.VirtualKey.Down:
+                if (_visibleEntries.Count > 0) { _paletteIndex = (_paletteIndex + 1) % _visibleEntries.Count; RenderPalette(); }
+                e.Handled = true;
+                break;
+            case Windows.System.VirtualKey.Up:
+                if (_visibleEntries.Count > 0) { _paletteIndex = (_paletteIndex - 1 + _visibleEntries.Count) % _visibleEntries.Count; RenderPalette(); }
+                e.Handled = true;
+                break;
+            case Windows.System.VirtualKey.Enter:
+                if (_visibleEntries.Count > 0) RunPaletteEntry(_visibleEntries[_paletteIndex]);
+                e.Handled = true;
+                break;
+            case >= Windows.System.VirtualKey.Number1 and <= Windows.System.VirtualKey.Number6 when string.IsNullOrEmpty(PaletteQuery.Text):
+                var index = e.Key - Windows.System.VirtualKey.Number1;
+                HidePalette();
+                Navigate(Destinations[index].Tag);
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void PaletteOverlay_PointerPressed(object sender, PointerRoutedEventArgs e) => HidePalette();
+
+    private void PalettePanel_PointerPressed(object sender, PointerRoutedEventArgs e) => e.Handled = true;
+
+    // ───────────────────────── accelerators ─────────────────────────
 
     private void NavAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        if (!NavView.IsPaneVisible) return;
-
+        if (!_signedIn) return;
         var tag = sender.Key switch
         {
             Windows.System.VirtualKey.D => "dashboard",
@@ -295,20 +558,15 @@ public sealed partial class MainWindow : Window
             Windows.System.VirtualKey.R => "recurring",
             Windows.System.VirtualKey.I => "investments",
             Windows.System.VirtualKey.S => "settings",
-            _ => null
+            _ => null,
         };
-
-        if (tag != null)
-        {
-            ExecutePaletteCommand(tag);
-        }
+        if (tag != null) Navigate(tag);
     }
 
     private void LogoutAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        if (!NavView.IsPaneVisible) return;
-        _ = ConfirmLogoutAsync();
+        if (_signedIn) _ = ConfirmLogoutAsync();
     }
 
     private void FullScreenAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
@@ -317,176 +575,41 @@ public sealed partial class MainWindow : Window
         ToggleFullScreen();
     }
 
-    private void TogglePaneAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        args.Handled = true;
-        if (!NavView.IsPaneVisible) return;
-        TogglePane();
-    }
-
-    private async void CommandSearch_Click(object sender, RoutedEventArgs args)
-    {
-        if (NavView.IsPaneVisible) await ShowCommandPaletteAsync();
-    }
+    private async void CommandSearch_Click(object sender, RoutedEventArgs args) => await ShowPaletteAsync();
 
     private async void OpenCommandPaletteAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        if (!NavView.IsPaneVisible) return;
-        await ShowCommandPaletteAsync();
+        await ShowPaletteAsync();
+    }
+
+    private void QuickAddAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        if (_signedIn) ShowQuickAdd(TopQuickAddButton);
     }
 
     private void ToggleValuesAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        if (!NavView.IsPaneVisible) return;
-        if (RootFrame.Content is DashboardPage dashboardPage)
-        {
-            dashboardPage.ViewModel.ToggleValuesVisibilityCommand.Execute(null);
-        }
+        if (!_signedIn) return;
+        App.Host.Services.GetRequiredService<DashboardViewModel>().ToggleValuesVisibilityCommand.Execute(null);
     }
 
     private void ToggleFullScreen()
     {
-        var appWindow = this.AppWindow;
-        if (appWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
-        {
-            appWindow.SetPresenter(AppWindowPresenterKind.Default);
-        }
-        else
-        {
-            appWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
-        }
+        var appWindow = AppWindow;
+        appWindow.SetPresenter(appWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen
+            ? AppWindowPresenterKind.Default
+            : AppWindowPresenterKind.FullScreen);
     }
+}
 
-    private void TogglePane()
-    {
-        NavView.IsPaneOpen = !NavView.IsPaneOpen;
-    }
+internal static class AutomationPropertiesHelper
+{
+    public static void SetName(UIElement element, string name) =>
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(element, name);
 
-    private void ExecutePaletteCommand(string tag)
-    {
-        if (tag == "fullscreen")
-        {
-            ToggleFullScreen();
-        }
-        else if (tag == "togglepane")
-        {
-            TogglePane();
-        }
-        else if (tag == "logout")
-        {
-            _ = ConfirmLogoutAsync();
-        }
-        else
-        {
-            foreach (var menuItem in NavView.MenuItems)
-            {
-                if (menuItem is NavigationViewItem navItem && navItem.Tag?.ToString() == tag)
-                {
-                    NavView.SelectedItem = navItem;
-                    break;
-                }
-            }
-        }
-    }
-
-    private async Task ShowCommandPaletteAsync()
-    {
-        var suggestBox = new AutoSuggestBox
-        {
-            PlaceholderText = "Pesquise uma tela ou comando (Ctrl+K)",
-            Width = 400,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            UpdateTextOnSelect = false
-        };
-
-        var items = new List<CommandPaletteItem>
-        {
-            new("Ir para Dashboard (Ctrl+D)", "dashboard", Symbol.Home),
-            new("Ir para Transações (Ctrl+T)", "transactions", Symbol.List),
-            new("Ir para Contas (Ctrl+A)", "accounts", Symbol.Contact),
-            new("Ir para Recorrências (Ctrl+R)", "recurring", Symbol.Refresh),
-            new("Ir para Investimentos (Ctrl+I)", "investments", Symbol.Globe),
-            new("Ir para Configurações (Ctrl+S)", "settings", Symbol.Setting),
-            new("Alternar Tela Cheia (F11)", "fullscreen", Symbol.FullScreen),
-            new("Alternar Painel Lateral (Ctrl+B)", "togglepane", Symbol.View),
-            new("Sair da Conta (Ctrl+Q)", "logout", Symbol.Import)
-        };
-
-        suggestBox.TextChanged += (sender, args) =>
-        {
-            if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
-            {
-                var query = sender.Text.ToLowerInvariant();
-                var matches = items
-                    .Where(i => i.Title.ToLowerInvariant().Contains(query))
-                    .ToList();
-                sender.ItemsSource = matches;
-            }
-        };
-
-        suggestBox.SuggestionChosen += (sender, args) =>
-        {
-            if (args.SelectedItem is CommandPaletteItem chosen)
-            {
-                sender.Text = chosen.Title;
-            }
-        };
-
-        var dialog = new ContentDialog
-        {
-            Title = "Buscar tela ou comando (Ctrl+K)",
-            Content = suggestBox,
-            CloseButtonText = "Fechar",
-            XamlRoot = this.Content.XamlRoot,
-            RequestedTheme = ElementTheme.Dark
-        };
-
-        suggestBox.QuerySubmitted += (sender, args) =>
-        {
-            dialog.Hide();
-            CommandPaletteItem selected = null;
-            if (args.ChosenSuggestion is CommandPaletteItem item)
-            {
-                selected = item;
-            }
-            else if (!string.IsNullOrWhiteSpace(sender.Text))
-            {
-                var query = sender.Text.ToLowerInvariant();
-                selected = items.FirstOrDefault(i => i.Title.ToLowerInvariant().Contains(query));
-            }
-
-            if (selected != null)
-            {
-                ExecutePaletteCommand(selected.Tag);
-            }
-        };
-
-        suggestBox.ItemsSource = items;
-
-        suggestBox.ItemTemplate = (DataTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(@"
-            <DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
-                <StackPanel Orientation='Horizontal' Spacing='12' Padding='4,8'>
-                    <SymbolIcon Symbol='{Binding Icon}' />
-                    <TextBlock Text='{Binding Title}' VerticalAlignment='Center' FontSize='14' />
-                </StackPanel>
-            </DataTemplate>");
-
-        await dialog.ShowSafelyAsync(Content?.XamlRoot);
-    }
-
-    private class CommandPaletteItem
-    {
-        public string Title { get; }
-        public string Tag { get; }
-        public Symbol Icon { get; }
-
-        public CommandPaletteItem(string title, string tag, Symbol icon)
-        {
-            Title = title;
-            Tag = tag;
-            Icon = icon;
-        }
-    }
+    public static void SetSelected(UIElement element, bool selected) =>
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(element, selected ? "Selecionado" : string.Empty);
 }
