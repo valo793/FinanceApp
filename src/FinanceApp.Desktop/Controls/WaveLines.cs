@@ -31,6 +31,12 @@ public sealed class WaveLines : Grid
     public static readonly DependencyProperty AmplitudeProperty = DependencyProperty.Register(
         nameof(Amplitude), typeof(double), typeof(WaveLines), new PropertyMetadata(0.42, (d, _) => ((WaveLines)d).Rebuild()));
 
+    /// <summary>Twisted ribbon (Figma 01/02 Login art) instead of the opening fan.</summary>
+    public static readonly DependencyProperty IsRibbonProperty = DependencyProperty.Register(
+        nameof(IsRibbon), typeof(bool), typeof(WaveLines), new PropertyMetadata(false, (d, _) => ((WaveLines)d).Rebuild()));
+
+    public bool IsRibbon { get => (bool)GetValue(IsRibbonProperty); set => SetValue(IsRibbonProperty, value); }
+
     private readonly Path _lines = new() { StrokeThickness = 1 };
     private readonly Path _accent = new() { StrokeThickness = 1.4 };
 
@@ -51,6 +57,9 @@ public sealed class WaveLines : Grid
     {
         double w = ActualWidth, h = ActualHeight;
         if (w < 4 || h < 4) return;
+
+        if (IsRibbon) { BuildRibbon(w, h); return; }
+        if (Children.Count != 2 || Children[0] != _lines) { Children.Clear(); Children.Add(_lines); Children.Add(_accent); }
 
         var group = new GeometryGroup();
         int n = Math.Max(2, LineCount);
@@ -110,6 +119,39 @@ public sealed class WaveLines : Grid
         var g = new PathGeometry();
         g.Figures.Add(figure);
         return g;
+    }
+
+    // Lines splay on the left, cross near a third of the width and open into offset waves on the
+    // right; front strands are darker, as in the paper card of the Login frame.
+    private void BuildRibbon(double w, double h)
+    {
+        _accent.Data = null;
+        _lines.Data = null;
+        Children.Clear();
+        int n = Math.Max(2, LineCount);
+        for (int i = 0; i < n; i++)
+        {
+            double t = i / (double)(n - 1);
+            var figure = new PathFigure { IsFilled = false };
+            var poly = new PolyLineSegment();
+            const int steps = 72;
+            for (int k = 0; k <= steps; k++)
+            {
+                double s = k / (double)steps;
+                double center = 0.80 - 0.45 * s - 0.30 * Math.Sin(Math.PI * (s * 1.1 + 0.06 * (t - 0.5) * s));
+                double spread = 0.50 * Math.Cos(Math.PI * (s * 1.25 + 0.05));
+                var p = new Point(s * w, h * (center + spread * (t - 0.5) * 1.6));
+                if (k == 0) figure.StartPoint = p; else poly.Points.Add(p);
+            }
+            figure.Segments.Add(poly);
+            var line = new Path
+            {
+                StrokeThickness = 1,
+                Data = new PathGeometry { Figures = { figure } },
+                Stroke = new SolidColorBrush(WithAlpha(LineColor, 0.30 + 0.70 * t))
+            };
+            Children.Add(line);
+        }
     }
 
     private static Color WithAlpha(Color c, double factor) => Color.FromArgb((byte)(c.A * factor), c.R, c.G, c.B);

@@ -10,7 +10,9 @@ param(
     [string[]]$Steps = @('wait:4000', 'shot:capture'),
     [string]$OutDir = (Join-Path $PSScriptRoot '..\..\docs\design\validation\after'),
     [string]$ApiBaseUrl = 'http://127.0.0.1:5000/',
-    [switch]$KeepOpen
+    [switch]$KeepOpen,
+    # Start on the login screen without reading the saved session (it is left untouched).
+    [switch]$SignedOut
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,6 +46,7 @@ if ($Attach) {
     $proc = Get-Process FinanceApp.Desktop | Where-Object MainWindowHandle -ne 0 | Sort-Object StartTime -Descending | Select-Object -First 1
 } else {
     $env:Api__BaseUrl = $ApiBaseUrl
+    $env:FINANCEAPP_SKIP_SESSION_RESTORE = if ($SignedOut) { '1' } else { $null }
     $proc = Start-Process -FilePath $Executable -WorkingDirectory (Split-Path $Executable) -PassThru
 }
 

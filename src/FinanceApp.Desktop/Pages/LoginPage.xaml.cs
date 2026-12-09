@@ -1,79 +1,196 @@
+using System;
+using System.IO;
+using System.Text.Json;
+using FinanceApp.Contracts.Auth;
+using FinanceApp.Desktop.Controls;
+using FinanceApp.Desktop.Services;
 using FinanceApp.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 
-using FinanceApp.Contracts.Auth;
-using FinanceApp.Desktop.Services;
-
 namespace FinanceApp.Desktop.Pages;
 
+/// <summary>Login (Figma 01) and Cadastro (Figma 02) as two modes of one page.</summary>
 public sealed partial class LoginPage : Page
 {
+    private bool _registerMode;
+
     public LoginViewModel ViewModel { get; }
 
     public LoginPage()
     {
         ViewModel = App.Host.Services.GetRequiredService<LoginViewModel>();
         InitializeComponent();
-Loaded += (_, _) => EmailInput.Focus(FocusState.Programmatic);
 
-        ViewModel.MfaChallengeRequested += async (challengeToken) =>
+        Loaded += (_, _) =>
         {
-            var panel = new StackPanel { Spacing = 12 };
-            panel.Children.Add(new TextBlock 
-            { 
-                Text = "Sua conta possui a autenticação de dois fatores ativa. Digite o código de 6 dígitos gerado no seu aplicativo autenticador:",
-                TextWrapping = TextWrapping.Wrap,
-                FontSize = 13
-            });
-
-            var codeBox = new TextBox 
-            { 
-                MaxLength = 6, 
-                PlaceholderText = "123456", 
-                FontSize = 18,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                TextAlignment = TextAlignment.Center
-            };
-            panel.Children.Add(codeBox);
-
-            var dialog = new ContentDialog
-            {
-                Title = "Autenticação de Dois Fatores (MFA)",
-                Content = panel,
-                PrimaryButtonText = "Verificar",
-                CloseButtonText = "Cancelar",
-                DefaultButton = ContentDialogButton.Primary,
-                XamlRoot = this.XamlRoot,
-                RequestedTheme = ElementTheme.Dark
-            };
-
-            if (await dialog.ShowSafelyAsync(this) == ContentDialogResult.Primary)
-            {
-                var code = codeBox.Text.Trim();
-                if (string.IsNullOrEmpty(code)) return;
-
-                var success = await ViewModel.VerifyMfaCodeAsync(new MfaVerifyRequest 
-                { 
-                    ChallengeToken = challengeToken, 
-                    Code = code 
-                });
-            }
+            EnvironmentText.Text = DescribeEnvironment();
+            Motion.EnterFromBelow(ArtCard, 18, 460);
+            Motion.Stagger(new UIElement[] { Form }, 0, 14);
+            EmailInput.Focus(FocusState.Programmatic);
         };
+
+        // The view model is a singleton and a new LoginPage is created on every sign-out,
+        // so the MFA prompt is attached only while this page is on screen.
+        Loaded += (_, _) => ViewModel.MfaChallengeRequested += OnMfaChallenge;
+        Unloaded += (_, _) => ViewModel.MfaChallengeRequested -= OnMfaChallenge;
+    }
+
+    private void OnMfaChallenge(string challengeToken)
+    {
+        DispatcherQueue.TryEnqueue(async () => await AskMfaAsync(challengeToken));
+    }
+
+    // The Figma caption reads "Dados demonstrativos · ambiente de apresentação"; this build talks to the
+    // real staging API, so the caption names the environment instead of claiming demo data.
+    private static string DescribeEnvironment()
+    {
+        var url = Environment.GetEnvironmentVariable("Api__BaseUrl");
+        if (string.IsNullOrWhiteSpace(url)) return "Ambiente local";
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri) ? $"Conectado a {uri.Host}:{uri.Port}" : "Ambiente configurado";
+    }
+
+    private void Root_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var w = e.NewSize.Width; var h = e.NewSize.Height;
+        var side = ShellLayout.SideMargin(w);
+        TopBar.Padding = new Thickness(side, h < 800 ? 26 : 33, side, 0);
+        Body.Padding = new Thickness(side, 0, side, 0);
+        TopRow.Height = new GridLength(Math.Clamp(h * 0.12, 84, 140));
+        BottomRow.Height = new GridLength(Math.Clamp(h * 0.133, 32, 170));
+        Body.ColumnSpacing = w < 1360 ? 48 : 68;
+        TrailColumn.Width = new GridLength(w < 1360 ? 60 : 161, GridUnitType.Star);
+
+        var compact = h < 800 || w < 1360;
+        ArtHeadline.FontSize = compact ? 48 : 64;
+        ArtHeadline.LineHeight = compact ? 54 : 70;
+        ArtCard.Padding = compact ? new Thickness(32, 32, 32, 28) : new Thickness(40, 44, 40, 36);
+        FormTitle.FontSize = compact ? 34 : 40;
+    }
+
+    private void SwitchMode_Click(object sender, RoutedEventArgs e) => SetMode(!_registerMode);
+
+    private void SetMode(bool register)
+    {
+        _registerMode = register;
+        ViewModel.StatusMessage = null;
+        var show = register ? Visibility.Visible : Visibility.Collapsed;
+        NameGroup.Visibility = show;
+        ConfirmGroup.Visibility = show;
+        TermsCheck.Visibility = show;
+        TrustCheck.Visibility = register ? Visibility.Collapsed : Visibility.Visible;
+
+        SwitchPrompt.Text = register ? "Já tem uma conta?" : "Ainda não tem conta?";
+        SwitchButton.Content = register ? "Entrar" : "Criar conta";
+        ArtEyebrow.Text = register ? "02 / SEU PRÓXIMO CAPÍTULO" : "01 / FINANÇAS, EM PERSPECTIVA";
+        ArtLineOne.Text = register ? "Mais clareza." : "Seu dinheiro.";
+        ArtLineTwo.Text = register ? "Mais possibilidades." : "Um novo olhar.";
+        FormEyebrow.Text = register ? "COMECE POR VOCÊ" : "BEM-VINDO DE VOLTA";
+        FormTitle.Text = register ? "Crie sua conta." : "Seu espaço espera.";
+        PasswordInput.PlaceholderText = register ? "Crie uma senha segura" : "Sua senha";
+        SubmitButton.Content = register ? "Criar minha conta" : "Entrar";
+        // Cadastro has two extra fields; tighter rhythm keeps it inside the card height (Figma 02).
+        foreach (var group in new FrameworkElement[] { NameGroup, (FrameworkElement)EmailInput.Parent, (FrameworkElement)PasswordInput.Parent, ConfirmGroup })
+        {
+            group.Margin = new Thickness(0, register ? 14 : 20, 0, 0);
+        }
+        UpdateSubmitState();
+
+        Motion.Stagger(new UIElement[] { ArtHeadline, Form }, 60, 12);
+        (register ? (Control)NameInput : EmailInput).Focus(FocusState.Programmatic);
     }
 
     private void PasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
     {
-        if (sender is PasswordBox pb)
-            ViewModel.Password = pb.Password;
+        ViewModel.Password = PasswordInput.Password;
+        UpdateSubmitState();
     }
 
-private void LoginField_KeyDown(object sender, KeyRoutedEventArgs e)
-{
-if (e.Key != Windows.System.VirtualKey.Enter || !ViewModel.LoginCommand.CanExecute(null)) return;
-e.Handled = true;
-ViewModel.LoginCommand.Execute(null);
-}
+    private void Confirm_PasswordChanged(object sender, RoutedEventArgs e) => UpdateSubmitState();
+
+    private void Terms_Changed(object sender, RoutedEventArgs e) => UpdateSubmitState();
+
+    private void UpdateSubmitState()
+    {
+        // The Figma keeps the primary action enabled; missing consent is reported on submit.
+        StatusText.Visibility = Visibility.Visible;
+    }
+
+    private void Field_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != Windows.System.VirtualKey.Enter) return;
+        e.Handled = true;
+        Submit();
+    }
+
+    private void Submit_Click(object sender, RoutedEventArgs e) => Submit();
+
+    private void Submit()
+    {
+        if (ViewModel.IsBusy) return;
+        if (!_registerMode)
+        {
+            if (ViewModel.LoginCommand.CanExecute(null)) ViewModel.LoginCommand.Execute(null);
+            return;
+        }
+
+        // Client-side checks only; the API remains the authority on password rules.
+        if (string.IsNullOrWhiteSpace(ViewModel.Email)) { ViewModel.StatusMessage = "Informe seu e-mail."; return; }
+        if (string.IsNullOrEmpty(PasswordInput.Password)) { ViewModel.StatusMessage = "Crie uma senha."; return; }
+        if (PasswordInput.Password != ConfirmInput.Password) { ViewModel.StatusMessage = "As senhas não coincidem."; return; }
+        if (TermsCheck.IsChecked != true) { ViewModel.StatusMessage = "Aceite os termos para continuar."; return; }
+
+        SaveDisplayName(NameInput.Text);
+        if (ViewModel.RegisterCommand.CanExecute(null)) ViewModel.RegisterCommand.Execute(null);
+    }
+
+    // The register contract has no name field, so the display name stays on this device only.
+    private static void SaveDisplayName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try
+        {
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FinanceApp");
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "profile.json"), JsonSerializer.Serialize(new { displayName = name.Trim() }));
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    private async System.Threading.Tasks.Task AskMfaAsync(string challengeToken)
+    {
+        var codeBox = new TextBox
+        {
+            MaxLength = 6,
+            PlaceholderText = "000000",
+            FontSize = 24,
+            TextAlignment = TextAlignment.Center,
+            InputScope = new InputScope { Names = { new InputScopeName(InputScopeNameValue.NumericPin) } }
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(codeBox, "Código de verificação");
+        var body = new StackPanel { Spacing = 16 };
+        body.Children.Add(new TextBlock
+        {
+            Text = "Digite o código de 6 dígitos gerado no seu aplicativo autenticador.",
+            TextWrapping = TextWrapping.Wrap,
+            Style = (Style)Application.Current.Resources["FaMutedText"],
+            FontSize = 16
+        });
+        body.Children.Add(codeBox);
+
+        var (dialog, frame) = DesignedDialog.Create(XamlRoot, "AUTENTICAÇÃO EM DOIS FATORES", "Confirme que é você.", "Verificar", body, 520);
+        frame.PrimaryRequested += (_, args) =>
+        {
+            if (codeBox.Text.Trim().Length != 6) { args.Cancel = true; args.Error = "O código tem 6 dígitos."; }
+        };
+        dialog.Opened += (_, _) => codeBox.Focus(FocusState.Programmatic);
+
+        if (await dialog.ShowSafelyAsync(this) == ContentDialogResult.Primary)
+        {
+            await ViewModel.VerifyMfaCodeAsync(new MfaVerifyRequest { ChallengeToken = challengeToken, Code = codeBox.Text.Trim() });
+        }
+    }
 }

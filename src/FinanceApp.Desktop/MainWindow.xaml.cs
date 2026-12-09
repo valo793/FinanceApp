@@ -55,7 +55,11 @@ public sealed partial class MainWindow : Window
 
         Dock.Loaded += (_, _) => AttachDockShadow();
         DockItems.SizeChanged += (_, _) => MoveDockIndicator(animate: false);
-        _ = TryRestoreSessionAsync();
+        // Visual validation of the signed-out screens without touching the stored session.
+        if (Environment.GetEnvironmentVariable("FINANCEAPP_SKIP_SESSION_RESTORE") != "1")
+        {
+            _ = TryRestoreSessionAsync();
+        }
     }
 
     // ───────────────────────── window chrome ─────────────────────────
