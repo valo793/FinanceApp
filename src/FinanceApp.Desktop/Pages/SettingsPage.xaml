@@ -2,147 +2,128 @@
     x:Class="FinanceApp.Desktop.Pages.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:layout="using:FinanceApp.Desktop.Services"
-    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    mc:Ignorable="d"
+    xmlns:fa="using:FinanceApp.Desktop.Controls"
+    Background="Transparent"
     NavigationCacheMode="Required">
 
-    <ScrollViewer Background="{StaticResource BgCanvasBrush}">
-        <StackPanel Spacing="18" Padding="32,92,32,122" MaxWidth="1560" HorizontalAlignment="Stretch" layout:EditorialMotion.Enabled="True">
-            
-            <!-- Header Section -->
-            <StackPanel>
-                <StackPanel Spacing="3" Margin="0,0,16,0"><TextBlock Text="CONFIGURAÇÕES / FEITO PARA VOCÊ" Style="{StaticResource EyebrowStyle}" /><TextBlock Text="Seu espaço, suas preferências." Style="{StaticResource PageTitleStyle}" /></StackPanel>
-                <TextBlock Text="Personalize sua experiência no FinanceApp"
-                           FontSize="13"
-                           Foreground="{StaticResource TextSecondaryBrush}"
-                           Margin="0,4,0,0" />
+    <!-- Figma 09 Configurações: paper index card | three numbered sections. -->
+    <Grid x:Name="Root" fa:ShellLayout.IsPageRoot="True">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid x:Name="Header" Margin="0,0,0,24">
+            <StackPanel Spacing="2">
+                <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="12" CharacterSpacing="0" Text="CONFIGURAÇÕES / FEITO PARA VOCÊ" />
+                <TextBlock x:Name="Headline" Style="{StaticResource FaTitleText}" Text="Seu espaço, suas preferências." />
             </StackPanel>
+            <Button x:Name="SaveButton" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Height="46" Padding="20,0"
+                    Style="{StaticResource FaPrimaryButton}" Content="Salvar alterações" Click="SaveSettings_Click" />
+        </Grid>
 
-            <!-- Loading Indicator -->
-            <ProgressBar IsIndeterminate="True"
-                         Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
-                         Background="Transparent"
-                         Foreground="{StaticResource AccentTextBrush}" />
+        <Grid x:Name="Body" Grid.Row="1" ColumnSpacing="25">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="298*" MaxWidth="360" />
+                <ColumnDefinition Width="1018*" />
+            </Grid.ColumnDefinitions>
 
-            <!-- Theme Settings -->
-<Expander Header="Aparência" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-<Border Padding="20" CornerRadius="16" Background="Transparent" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0">                <StackPanel Spacing="16">
-                    <TextBlock Text="Aparência" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                    
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Text="Tema Visual" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock Text="Escolha entre o tema escuro e o tema claro (futuro)" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
-                        </StackPanel>
-                        <ComboBox x:Name="ThemeInput" Grid.Column="1" Width="150" SelectedIndex="0">
-                            <ComboBoxItem Tag="dark">Escuro (Padrão)</ComboBoxItem>
-                            <ComboBoxItem Tag="light" IsEnabled="False">Claro</ComboBoxItem>
-                        </ComboBox>
-                    </Grid>
-
-                    <MenuFlyoutSeparator />
-
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Text="Modo de Exibição da Janela" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock Text="Escolha como o aplicativo deve abrir por padrão" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
-                        </StackPanel>
-                        <ComboBox x:Name="WindowModeInput" Grid.Column="1" Width="170" SelectedIndex="0">
-                            <ComboBoxItem Tag="windowed">Modo Janela</ComboBoxItem>
-                            <ComboBoxItem Tag="maximized">Maximizado</ComboBoxItem>
-                            <ComboBoxItem Tag="fullscreen">Tela Cheia (Full Screen)</ComboBoxItem>
-                        </ComboBox>
-                    </Grid>
+            <Border x:Name="IndexCard" Style="{StaticResource FaPaperCard}" Padding="24,26,24,24">
+                <StackPanel Spacing="0">
+                    <TextBlock x:Name="IndexTitle" FontFamily="{StaticResource FaFontDisplay}" FontSize="34" Foreground="{StaticResource FaOnPaperBrush}" Text="Do seu jeito." />
+                    <TextBlock Margin="0,18,0,0" FontSize="15" TextWrapping="Wrap" Foreground="{StaticResource FaOnPaperBrush}"
+                               Text="Ajuste a experiência sem perder de vista o que importa." />
+                    <StackPanel x:Name="IndexLinks" Margin="-8,18,0,0" Spacing="10">
+                        <Button Tag="1" Style="{StaticResource FaLinkButton}" Foreground="{StaticResource FaOnPaperBrush}" FontSize="15" Click="Index_Click"
+                                Content="01  Aparência" AutomationProperties.Name="Ir para Aparência" />
+                        <Button Tag="2" Style="{StaticResource FaLinkButton}" Foreground="{StaticResource FaOnPaperBrush}" FontSize="15" Click="Index_Click"
+                                Content="02  Dashboard e privacidade" AutomationProperties.Name="Ir para Dashboard e privacidade" />
+                        <Button Tag="3" Style="{StaticResource FaLinkButton}" Foreground="{StaticResource FaOnPaperBrush}" FontSize="15" Click="Index_Click"
+                                Content="03  Segurança de acesso" AutomationProperties.Name="Ir para Segurança de acesso" />
+                    </StackPanel>
                 </StackPanel>
-</Border></Expander>
+            </Border>
 
-            <!-- Dashboard preferences -->
-<Expander Header="Dashboard e Privacidade" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-<Border Padding="20" CornerRadius="16" Background="Transparent" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0">                <StackPanel Spacing="16">
-                    <TextBlock Text="Dashboard e Privacidade" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+            <Grid x:Name="Sections" Grid.Column="1" RowSpacing="21">
+                <Grid.RowDefinitions>
+                    <RowDefinition x:Name="Row1" Height="178*" MinHeight="176" />
+                    <RowDefinition x:Name="Row2" Height="178*" MinHeight="176" />
+                    <RowDefinition x:Name="Row3" Height="150*" MinHeight="140" />
+                </Grid.RowDefinitions>
 
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Text="Exibir saldos ao abrir" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock Text="Mostra os valores por padrão logo ao abrir o aplicativo" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
-                        </StackPanel>
-                        <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.ShowValuesOnStart, Mode=TwoWay}" OnContent="" OffContent="" />
+                <!-- 01 -->
+                <Border x:Name="AppearanceCard" Style="{StaticResource FaCard}" Padding="25,24,25,24">
+                    <StackPanel Spacing="0">
+                        <TextBlock Style="{StaticResource FaSectionText}" Text="01 / Aparência" Tag="section" />
+                        <Grid x:Name="AppearanceGrid" Margin="0,22,0,0" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="8">
+                                <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Tema visual" />
+                                <ComboBox x:Name="ThemeInput" SelectedIndex="0" AutomationProperties.Name="Tema visual">
+                                    <ComboBoxItem Tag="dark" Content="Escuro (padrão)" />
+                                    <ComboBoxItem Tag="light" Content="Claro · em breve" IsEnabled="False" />
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="8">
+                                <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Modo de exibição" />
+                                <ComboBox x:Name="WindowModeInput" SelectedIndex="0" AutomationProperties.Name="Modo de exibição">
+                                    <ComboBoxItem Tag="windowed" Content="Janela" />
+                                    <ComboBoxItem Tag="maximized" Content="Maximizada" />
+                                    <ComboBoxItem Tag="fullscreen" Content="Tela cheia" />
+                                </ComboBox>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 02 -->
+                <Border x:Name="DashboardCard" Grid.Row="1" Style="{StaticResource FaCard}" Padding="25,24,25,24">
+                    <StackPanel Spacing="0">
+                        <TextBlock Style="{StaticResource FaSectionText}" Text="02 / Dashboard e privacidade" Tag="section" />
+                        <Grid x:Name="DashboardGrid" Margin="0,22,0,0" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="6" VerticalAlignment="Bottom">
+                                <TextBlock FontSize="16" Foreground="{StaticResource FaInkBrush}" Text="Exibir saldos ao abrir" />
+                                <ToggleSwitch x:Name="ShowValuesInput" OnContent="" OffContent="" MinWidth="0"
+                                              IsOn="{x:Bind ViewModel.ShowValuesOnStart, Mode=TwoWay}" AutomationProperties.Name="Exibir saldos ao abrir" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="8" Margin="46,0,0,0">
+                                <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Período padrão" />
+                                <ComboBox x:Name="PeriodInput" SelectedIndex="0" AutomationProperties.Name="Período padrão">
+                                    <ComboBoxItem Tag="current_month" Content="Mês atual" />
+                                    <ComboBoxItem Tag="last_3_months" Content="Últimos 3 meses" />
+                                    <ComboBoxItem Tag="last_6_months" Content="Últimos 6 meses" />
+                                </ComboBox>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 03 -->
+                <Border x:Name="SecurityCard" Grid.Row="2" Style="{StaticResource FaCard}" Padding="25,24,25,24">
+                    <Grid RowSpacing="0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FaSectionText}" Text="03 / Segurança de acesso" Tag="section" />
+                        <Grid x:Name="SecurityRow" Grid.Row="1" Margin="0,22,0,0">
+                            <StackPanel Spacing="4" VerticalAlignment="Center" Margin="0,0,180,0">
+                                <TextBlock FontSize="16" Foreground="{StaticResource FaInkBrush}" Text="Autenticação de dois fatores" />
+                                <TextBlock x:Name="MfaStatusText" Style="{StaticResource FaMutedText}" FontSize="14" TextWrapping="Wrap" Text="Uma camada extra para o seu acesso." />
+                            </StackPanel>
+                            <Button x:Name="MfaToggleButton" HorizontalAlignment="Right" VerticalAlignment="Center" Height="46" Padding="20,0"
+                                    Style="{StaticResource FaRaisedButton}" Content="{x:Bind ViewModel.MfaButtonText, Mode=OneWay}" Click="MfaToggle_Click" />
+                        </Grid>
                     </Grid>
-
-                    <MenuFlyoutSeparator />
-
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Text="Período Padrão" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock Text="Período selecionado por padrão para carregar gráficos e KPIs" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
-                        </StackPanel>
-                        <ComboBox x:Name="PeriodInput" Grid.Column="1" Width="150" SelectedIndex="0">
-                            <ComboBoxItem Tag="current_month">Mês Atual</ComboBoxItem>
-                            <ComboBoxItem Tag="last_3_months">Últimos 3 Meses</ComboBoxItem>
-                            <ComboBoxItem Tag="last_6_months">Últimos 6 Meses</ComboBoxItem>
-                        </ComboBox>
-                    </Grid>
-                </StackPanel>
-</Border></Expander>
-
-            <!-- Security Settings (MFA) -->
-<Expander Header="Segurança de Acesso" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-<Border Padding="20" CornerRadius="16" Background="Transparent" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0">                <StackPanel Spacing="16">
-                    <TextBlock Text="Segurança de Acesso" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="Autenticação de Dois Fatores (MFA / 2FA)" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock Text="Adiciona uma camada extra de segurança usando um aplicativo autenticador (Google Authenticator, Microsoft Authenticator, etc.)" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-                        
-                        <Button Grid.Column="1"
-                                x:Name="MfaToggleButton"
-                                Click="MfaToggle_Click"
-                                Content="{x:Bind ViewModel.MfaButtonText, Mode=OneWay}"
-                                Style="{StaticResource GhostButtonStyle}"
-                                VerticalAlignment="Center" />
-                    </Grid>
-                </StackPanel>
-</Border></Expander>
-
-            <!-- Save button -->
-            <Button Click="SaveSettings_Click"
-                    Style="{StaticResource PrimaryButtonStyle}"
-                    HorizontalAlignment="Right">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <SymbolIcon Symbol="Save" />
-                    <TextBlock Text="Salvar Alterações" />
-                </StackPanel>
-            </Button>
-
-            <!-- Error banner -->
-            <TextBlock Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-                       Foreground="{StaticResource AccentTextBrush}"
-                       TextWrapping="Wrap"
-                       HorizontalAlignment="Center" />
-        </StackPanel>
-    </ScrollViewer>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
 </Page>
