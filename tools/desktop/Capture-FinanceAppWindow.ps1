@@ -78,37 +78,43 @@ function Set-ClientSize {
 Start-Sleep -Milliseconds 1500
 Set-ClientSize
 "dpi scale $scale ; client target $([int]($Width*$scale))x$([int]($Height*$scale))"
+# Keep the app above other windows so synthetic clicks and keys reach it.
+function Set-Front {
+    [FaWin32]::SetWindowPos($h, [IntPtr](-1), 0, 0, 0, 0, 0x0003) | Out-Null   # HWND_TOPMOST, no move/size
+    [FaWin32]::SetForegroundWindow($h) | Out-Null
+}
+Set-Front
+
 function Save-Shot([string]$name) {
     Set-ClientSize
+    Set-Front
+    Start-Sleep -Milliseconds 150
     [FaWin32]::GetClientRect($h, [ref]$cr) | Out-Null
     $w = $cr.Right - $cr.Left; $hh = $cr.Bottom - $cr.Top
-    $wr2 = New-Object FaWin32+RECT; [FaWin32]::GetWindowRect($h, [ref]$wr2) | Out-Null
-    $full = New-Object System.Drawing.Bitmap ($wr2.Right - $wr2.Left), ($wr2.Bottom - $wr2.Top)
-    $g = [System.Drawing.Graphics]::FromImage($full)
-    $hdc = $g.GetHdc(); [FaWin32]::PrintWindow($h, $hdc, 2) | Out-Null; $g.ReleaseHdc($hdc); $g.Dispose()
     $p = New-Object FaWin32+POINT; [FaWin32]::ClientToScreen($h, [ref]$p) | Out-Null
-    $ox = $p.X - $wr2.Left; $oy = $p.Y - $wr2.Top
-    $rect = [System.Drawing.Rectangle]::Intersect([System.Drawing.Rectangle]::new($ox, $oy, $w, $hh), [System.Drawing.Rectangle]::new(0, 0, $full.Width, $full.Height))
-    $client = $full.Clone($rect, $full.PixelFormat)
+    # Screen copy (window is topmost) so flyouts, menus and tooltips — separate popup windows — are included.
+    $bmp = New-Object System.Drawing.Bitmap $w, $hh
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($p.X, $p.Y, 0, 0, [System.Drawing.Size]::new($w, $hh))
+    $g.Dispose()
     $file = Join-Path $OutDir "$name.png"
-    $client.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
-    $client.Dispose(); $full.Dispose()
+    $bmp.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
+    $bmp.Dispose()
     "saved $file ($w x $hh)"
 }
-
 foreach ($step in $Steps) {
     $kind, $arg = $step.Split(':', 2)
     switch ($kind) {
         'wait' { Start-Sleep -Milliseconds ([int]$arg) }
         'key' {
-            [FaWin32]::SetForegroundWindow($h) | Out-Null; Start-Sleep -Milliseconds 150
+            Set-Front; Start-Sleep -Milliseconds 150
             [System.Windows.Forms.SendKeys]::SendWait($arg)
         }
         'click' {
             $xy = $arg.Split(','); $p = New-Object FaWin32+POINT
             $p.X = [int]([double]$xy[0] * $scale); $p.Y = [int]([double]$xy[1] * $scale)
             [FaWin32]::ClientToScreen($h, [ref]$p) | Out-Null
-            [FaWin32]::SetForegroundWindow($h) | Out-Null; Start-Sleep -Milliseconds 120
+            Set-Front; Start-Sleep -Milliseconds 120
             [FaWin32]::SetCursorPos($p.X, $p.Y) | Out-Null; Start-Sleep -Milliseconds 120
             [FaWin32]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero); [FaWin32]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)
         }

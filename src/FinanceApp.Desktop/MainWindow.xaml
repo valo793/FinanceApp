@@ -4,7 +4,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:fa="using:FinanceApp.Desktop.Controls"
     Title="FinanceApp">
-    <Grid x:Name="RootGrid" RequestedTheme="Dark" Background="{StaticResource FaBgBrush}" SizeChanged="RootGrid_SizeChanged">
+    <Grid x:Name="RootGrid" RequestedTheme="Dark" Background="{StaticResource FaBgBrush}" SizeChanged="RootGrid_SizeChanged"
+          KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.Resources>
             <!-- Floating dock item: icon-only until selected; the selected pill is a separate sliding layer. -->
             <Style x:Key="DockItemStyle" TargetType="Button" BasedOn="{StaticResource FaButtonBase}">
