@@ -134,18 +134,21 @@ function Save-Shot([string]$name) {
     "saved $file ($w x $hh)"
 }
 
-function Find-Element([string]$name) {
+function Find-Element([string]$name, $Pattern = $null) {
     $until = (Get-Date).AddSeconds(8)
     do {
-        $found = Find-ElementOnce $name
+        $found = Find-ElementOnce $name $Pattern
         if ($found) { return $found }
         Start-Sleep -Milliseconds 300
     } while ((Get-Date) -lt $until)
     throw "UI element '$name' not found"
 }
 
-function Find-ElementOnce([string]$name) {
+function Find-ElementOnce([string]$name, $Pattern = $null) {
     $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+    if ($Pattern) {
+        $cond = New-Object System.Windows.Automation.AndCondition($cond, (New-Object System.Windows.Automation.PropertyCondition($Pattern, $true)))
+    }
     foreach ($popup in @($h) + @([FaWin32b]::WindowsOf([uint32]$proc.Id) | Where-Object { $_ -ne $h })) {
         try {
             $root = [System.Windows.Automation.AutomationElement]::FromHandle($popup)
@@ -161,7 +164,7 @@ foreach ($step in $Steps) {
     switch ($kind) {
         'wait' { Start-Sleep -Milliseconds ([int]$arg) }
         'invoke' {
-            $el = Find-Element $arg
+            $el = Find-Element $arg -Pattern ([System.Windows.Automation.AutomationElement]::IsInvokePatternAvailableProperty)
             $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         }
         'expand' {

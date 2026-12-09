@@ -2,295 +2,202 @@
     x:Class="FinanceApp.Desktop.Pages.InvestmentsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:layout="using:FinanceApp.Desktop.Services"
-    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:inv="using:FinanceApp.Contracts.Investments"
-    xmlns:controls="using:FinanceApp.Desktop.Controls"
-    xmlns:vm="using:FinanceApp.Desktop.ViewModels"
-    mc:Ignorable="d"
+    xmlns:fa="using:FinanceApp.Desktop.Controls"
+    Background="Transparent"
     NavigationCacheMode="Required">
 
-    <ScrollViewer Background="{StaticResource BgCanvasBrush}">
-        <StackPanel Spacing="18" Padding="32,92,32,122" layout:EditorialMotion.Enabled="True">
-            
-            <!-- Header Section -->
-            <Grid layout:AdaptiveHeader.Enabled="True">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+    <!-- Figma 07 Carteira / 08 Watchlist: organic tabs that grow out of one container. -->
+    <Grid x:Name="Root" fa:ShellLayout.IsPageRoot="True">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-                <StackPanel Grid.Column="0" Spacing="3">
-                    <TextBlock Text="INVESTIMENTOS / CONSTRUIR" Style="{StaticResource EyebrowStyle}" />
-                    <TextBlock Text="Patrimônio em movimento." Style="{StaticResource PageTitleStyle}" />
-                    <TextBlock Text="Alocação, evolução e decisões em uma única leitura."
-                               FontSize="13"
-                               Foreground="{StaticResource TextSecondaryBrush}"
-                               Margin="0" />
-                </StackPanel>
+        <Grid x:Name="Header" Margin="0,0,0,20">
+            <StackPanel Spacing="2">
+                <TextBlock x:Name="EyebrowText" Style="{StaticResource FaEyebrowText}" FontSize="12" CharacterSpacing="0" Text="INVESTIMENTOS / CONSTRUIR" />
+                <TextBlock x:Name="Headline" Style="{StaticResource FaTitleText}" Text="Patrimônio em movimento." />
+            </StackPanel>
+            <Button x:Name="AddButton" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Height="46" Padding="20,0"
+                    Style="{StaticResource FaPrimaryButton}" Content="+ Novo investimento" Click="AddInvestment_Click" />
+        </Grid>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
-                    <Button Command="{x:Bind ViewModel.SyncPricesCommand}"
-                            Style="{StaticResource GhostButtonStyle}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <SymbolIcon Symbol="Sync" />
-                            <TextBlock Text="Sincronizar" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Click="AddInvestment_Click"
-                            Style="{StaticResource PrimaryButtonStyle}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <SymbolIcon Symbol="Add" />
-                            <TextBlock Text="Novo Ativo" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-            </Grid>
-
-            <!-- Loading Indicator -->
-            <ProgressBar IsIndeterminate="True"
-                         Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
-                         Background="Transparent"
-                         Foreground="{StaticResource AccentCyanBrush}" />
-
-            <!-- Tab Pivot Control -->
-            <Pivot x:Name="PortfolioPivot" SelectionChanged="PortfolioPivot_SelectionChanged" Margin="0,0,0,0">
-                <PivotItem Header="Carteira Real" />
-                <PivotItem Header="Watchlist (Acompanhamento)" />
-            </Pivot>
-
-            <!-- KPI Cards Section -->
-            <Grid ColumnSpacing="16" Visibility="{x:Bind ViewModel.IsWatchlistMode, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <!-- Total Invested -->
-            <Border Grid.Column="0" Style="{StaticResource SurfacePanel}" layout:HoverMotion.Enabled="True">
-                    <StackPanel>
-                        <TextBlock Text="Total Investido" FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.TotalInvestedText, Mode=OneWay}" FontSize="36" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0"  FontFamily="{StaticResource MetricFont}" />
+        <!-- Tab strip; the selected tab shape slides between tabs and merges into the container below. -->
+        <Grid x:Name="TabStrip" Grid.Row="1" Height="52" Margin="0,0,0,-1" Canvas.ZIndex="1">
+            <Path x:Name="TabShape" HorizontalAlignment="Left" VerticalAlignment="Bottom" Fill="{StaticResource FaSurfaceBrush}"
+                  IsHitTestVisible="False">
+                <Path.RenderTransform>
+                    <TranslateTransform x:Name="TabShift" X="0" />
+                </Path.RenderTransform>
+            </Path>
+            <Path x:Name="TabOutline" HorizontalAlignment="Left" VerticalAlignment="Bottom" Stroke="{StaticResource FaLineBrush}" StrokeThickness="1"
+                  IsHitTestVisible="False">
+                <Path.RenderTransform>
+                    <TranslateTransform x:Name="TabOutlineShift" X="0" />
+                </Path.RenderTransform>
+            </Path>
+            <StackPanel Orientation="Horizontal" Margin="24,0,0,0" Spacing="8" HorizontalAlignment="Left">
+                <Button x:Name="PortfolioTab" Width="210" Height="52" MinHeight="0" CornerRadius="16,16,0,0" Style="{StaticResource FaLinkButton}"
+                        Foreground="{StaticResource FaInkBrush}" Click="PortfolioTab_Click" AutomationProperties.Name="Carteira real">
+                    <StackPanel Orientation="Horizontal" Spacing="18">
+                        <fa:LineIcon Kind="trend" Width="22" Height="22" />
+                        <TextBlock Text="Carteira real" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </StackPanel>
-                </Border>
-
-                <!-- Current Value -->
-            <Border Grid.Column="1" Style="{StaticResource SurfacePanel}" layout:HoverMotion.Enabled="True">
-                    <StackPanel>
-                        <TextBlock Text="Valor Atual" FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.CurrentValueText, Mode=OneWay}" FontSize="26" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0"  FontFamily="{StaticResource MetricFont}" />
+                </Button>
+                <Button x:Name="WatchlistTab" Width="210" Height="52" MinHeight="0" CornerRadius="16,16,0,0" Style="{StaticResource FaLinkButton}"
+                        Foreground="{StaticResource FaMutedBrush}" Click="WatchlistTab_Click" AutomationProperties.Name="Watchlist">
+                    <StackPanel Orientation="Horizontal" Spacing="18">
+                        <fa:LineIcon Kind="eye" Width="22" Height="22" />
+                        <TextBlock Text="Watchlist" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </StackPanel>
-                </Border>
+                </Button>
+            </StackPanel>
+            <TextBlock x:Name="TabNote" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,24,0" FontSize="11" CharacterSpacing="20"
+                       Foreground="{StaticResource FaMutedBrush}" Text="POSIÇÃO CONSOLIDADA" />
+        </Grid>
 
-                <!-- Gain / Loss -->
-            <Border Grid.Column="2" Style="{StaticResource SurfacePanel}" layout:HoverMotion.Enabled="True">
-                    <StackPanel>
-                        <TextBlock Text="Rentabilidade Total" FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.GainLossPercentText, Mode=OneWay}" FontSize="26" FontWeight="Bold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,8,0,0"  FontFamily="{StaticResource MetricFont}" />
-                    </StackPanel>
-                </Border>
-            </Grid>
+        <Border x:Name="Container" Grid.Row="2" Style="{StaticResource FaCard}" CornerRadius="22" Padding="24,18,24,20">
+            <Grid>
+                <!-- ───────── Carteira real ───────── -->
+                <Grid x:Name="PortfolioView">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
 
-            <!-- Evolution Chart Section -->
-            <Border Style="{StaticResource SurfacePanel}" layout:HoverMotion.Enabled="True">
-                <StackPanel Spacing="16">
-                    <Grid>
+                    <Grid x:Name="KpiRow">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        
-                        <TextBlock Grid.Column="0" Text="{x:Bind ViewModel.ChartTitle, Mode=OneWay}" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                        
-                        <!-- Interactive Controls & Filters -->
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <!-- Chart Type Toggle (Linha vs Velas) -->
-                            <ToggleSwitch Header="Modo Velas" 
-                                          IsOn="{x:Bind ViewModel.PreferCandlestick, Mode=TwoWay}"
-                                          OffContent="Linha" OnContent="Velas" 
-                                          Margin="0,0,8,0" VerticalAlignment="Center" />
-
-                            <!-- Period Range Filter (1M, 6M, 1Y, 5Y) -->
-                            <ComboBox Header="Período"
-                                      SelectedItem="{x:Bind ViewModel.SelectedRange, Mode=TwoWay}"
-                                      Width="85"
-                                      VerticalAlignment="Center">
-                                <x:String>1M</x:String>
-                                <x:String>6M</x:String>
-                                <x:String>1Y</x:String>
-                                <x:String>5Y</x:String>
-                            </ComboBox>
-
-                            <!-- Grouping Filter (Dia, Semana, Mês, etc) -->
-                            <ComboBox Header="Agrupar"
-                                      SelectedItem="{x:Bind ViewModel.SelectedDrill, Mode=TwoWay}"
-                                      Width="105"
-                                      VerticalAlignment="Center">
-                                <x:String>Dia</x:String>
-                                <x:String>Semana</x:String>
-                                <x:String>Mês</x:String>
-                                <x:String>Trimestre</x:String>
-                                <x:String>Ano</x:String>
-                            </ComboBox>
-
-                            <!-- Category Filter -->
-                            <ComboBox Header="Categoria"
-                                      ItemsSource="{x:Bind ViewModel.Categories}" 
-                                      SelectedItem="{x:Bind ViewModel.SelectedCategory, Mode=TwoWay}"
-                                      Width="120"
-                                      VerticalAlignment="Center"/>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="PATRIMÔNIO ATUAL" FontSize="11" CharacterSpacing="20" Foreground="{StaticResource FaMutedBrush}" />
+                            <TextBlock x:Name="CurrentText" Style="{StaticResource FaNumberText}" Text="R$ 0,00" />
+                            <TextBlock Style="{StaticResource FaMutedText}" FontSize="14" Text="Carteira real" />
                         </StackPanel>
-
-                        <Button Grid.Column="2" 
-                                Content="Limpar Seleção" 
-                                Visibility="{x:Bind ViewModel.HasSelectedAsset, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
-                                Click="ClearSelection_Click"
-                                Style="{StaticResource GhostButtonStyle}"
-                                FontSize="12"
-                                Margin="12,0,0,0"
-                                VerticalAlignment="Bottom"/>
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock Text="CAPITAL APORTADO" FontSize="11" CharacterSpacing="20" Foreground="{StaticResource FaMutedBrush}" />
+                            <TextBlock x:Name="InvestedText" Style="{StaticResource FaNumberText}" Text="R$ 0,00" />
+                            <TextBlock Style="{StaticResource FaMutedText}" FontSize="14" Text="Total investido" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="2">
+                            <TextBlock Text="RENTABILIDADE" FontSize="11" CharacterSpacing="20" Foreground="{StaticResource FaMutedBrush}" />
+                            <TextBlock x:Name="ReturnText" Style="{StaticResource FaNumberText}" Foreground="{StaticResource FaGreenBrush}" Text="+0,00%" />
+                            <TextBlock Style="{StaticResource FaMutedText}" FontSize="14" Text="Acumulada" />
+                        </StackPanel>
                     </Grid>
-                    
-                    <controls:LineChart ItemsSource="{x:Bind ViewModel.HistoryPoints, Mode=OneWay}" 
-                                        LineColor="{x:Bind ViewModel.TrendColor, Mode=OneWay}"
-                                        Visibility="{x:Bind ViewModel.ShowCandlestickChart, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}" 
-                                        Height="380" />
 
-                    <controls:CandlestickChart ItemsSource="{x:Bind ViewModel.CandlestickPoints, Mode=OneWay}" 
-                                               Visibility="{x:Bind ViewModel.ShowCandlestickChart, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" 
-                                               Height="380" />
-                </StackPanel>
-            </Border>
-
-            <!-- Responsive Fluid Grid of Assets (Dynamic Columns Calculation) -->
-            <Border Style="{StaticResource SurfacePanel}" SizeChanged="AssetsContainer_SizeChanged" layout:HoverMotion.Enabled="True">
-                <StackPanel Spacing="16">
-                    <TextBlock Text="Meus Ativos" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-
-                    <GridView x:Name="AssetsGridView"
-                              ItemsSource="{x:Bind ViewModel.Investments, Mode=OneWay}"
-                              SelectionMode="None"
-                              Padding="0"
-                              HorizontalAlignment="Stretch">
-                        <GridView.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <ItemsWrapGrid x:Name="AssetsWrapGrid" Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </GridView.ItemsPanel>
-                        <GridView.ItemContainerStyle>
-                            <Style TargetType="GridViewItem">
-                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                <Setter Property="VerticalContentAlignment" Value="Stretch" />
-                                <Setter Property="Margin" Value="4" />
-                                <Setter Property="Padding" Value="0" />
-                                <Setter Property="MinWidth" Value="0" />
-                            </Style>
-                        </GridView.ItemContainerStyle>
-                        <GridView.ItemTemplate>
-                            <DataTemplate x:DataType="inv:InvestmentDto">
-                                <controls:AssetBentoCard Investment="{x:Bind}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
-                            </DataTemplate>
-                        </GridView.ItemTemplate>
-                    </GridView>
-                </StackPanel>
-            </Border>
-
-            <!-- Balanço & Rebalanceamento de Carteira Section (Integrated) -->
-            <Border Style="{StaticResource SurfacePanel}"
-                    Visibility="{x:Bind ViewModel.IsWatchlistMode, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}" layout:HoverMotion.Enabled="True">
-                <StackPanel Spacing="16">
-                    <TextBlock Text="Balanço &amp; Rebalanceamento Recomendado" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-
-                    <!-- Allocation Progress Bar with Labels -->
-                    <StackPanel Spacing="8">
-                        <Grid ColumnSpacing="4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="{x:Bind ViewModel.RendaFixaWidth, Mode=OneWay}" />
-                                <ColumnDefinition Width="{x:Bind ViewModel.AcoesBrWidth, Mode=OneWay}" />
-                                <ColumnDefinition Width="{x:Bind ViewModel.AcoesEuaWidth, Mode=OneWay}" />
-                                <ColumnDefinition Width="{x:Bind ViewModel.FiisWidth, Mode=OneWay}" />
-                            </Grid.ColumnDefinitions>
-
-                            <Border Grid.Column="0" Height="10" CornerRadius="4,0,0,4" Background="{StaticResource AccentCyanBrush}" ToolTipService.ToolTip="Renda Fixa" />
-                            <Border Grid.Column="1" Height="10" Background="{StaticResource AccentEmeraldBrush}" ToolTipService.ToolTip="Ações BR" />
-                            <Border Grid.Column="2" Height="10" Background="{StaticResource AccentVioletBrush}" ToolTipService.ToolTip="Ações EUA" />
-                            <Border Grid.Column="3" Height="10" CornerRadius="0,4,4,0" Background="{StaticResource AccentAmberBrush}" ToolTipService.ToolTip="FIIs" />
-                        </Grid>
-
-                        <!-- Color Legend Badges -->
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,20,0">
-                                <Ellipse Width="10" Height="10" Fill="{StaticResource AccentCyanBrush}" VerticalAlignment="Center" />
-                                <TextBlock Text="Renda Fixa" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,20,0">
-                                <Ellipse Width="10" Height="10" Fill="{StaticResource AccentEmeraldBrush}" VerticalAlignment="Center" />
-                                <TextBlock Text="Ações BR" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,20,0">
-                                <Ellipse Width="10" Height="10" Fill="{StaticResource AccentVioletBrush}" VerticalAlignment="Center" />
-                                <TextBlock Text="Ações EUA" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <Ellipse Width="10" Height="10" Fill="{StaticResource AccentAmberBrush}" VerticalAlignment="Center" />
-                                <TextBlock Text="FIIs" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
-                            </StackPanel>
-                        </StackPanel>
-                    </StackPanel>
-
-                    <!-- Rebalance Table Header & Rows -->
-<Grid ColumnSpacing="16" Padding="12,8" Background="{StaticResource BgElevatedBrush}" CornerRadius="8">
+                    <Grid x:Name="CardsRow" Grid.Row="1" Margin="0,14,0,0" ColumnSpacing="21">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="2*" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="100" />
+                            <ColumnDefinition Width="749*" />
+                            <ColumnDefinition Width="525*" />
                         </Grid.ColumnDefinitions>
-<TextBlock Grid.Column="0" Text="CATEGORIA / ATIVO" FontWeight="Bold" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
-<TextBlock Grid.Column="1" Text="ATUAL (R$ / %)" FontWeight="Bold" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Right" />
-<TextBlock Grid.Column="2" Text="META ALVO" FontWeight="Bold" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Right" />
-<TextBlock Grid.Column="3" Text="DIFERENÇA" FontWeight="Bold" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Right" />
-<TextBlock Grid.Column="4" Text="RECOMENDAÇÃO" FontWeight="Bold" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" />
-                    </Grid>
 
-                    <ItemsControl ItemsSource="{x:Bind ViewModel.RebalanceItems, Mode=OneWay}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:RebalanceItem">
-<Grid ColumnSpacing="16" Padding="12,10" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="2*" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="100" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="{x:Bind CategoryName}" FontWeight="Bold" FontSize="14" Foreground="White" VerticalAlignment="Center" />
-                                    <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                        <TextBlock Text="{x:Bind CurrentValueText}" FontSize="13" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Right"  FontFamily="{StaticResource MetricFont}" />
-<TextBlock Text="{x:Bind CurrentPercentageText}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Right" />
-                                    </StackPanel>
-<TextBlock Grid.Column="2" Text="{x:Bind TargetPercentageText}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="3" Text="{x:Bind DifferenceText}" FontSize="13" FontWeight="Bold" Foreground="{x:Bind DifferenceBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                    <Border Grid.Column="4" Background="{x:Bind ActionBadgeBrush}" Padding="8,4" CornerRadius="6" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <TextBlock Text="{x:Bind ActionText}" FontSize="11" FontWeight="Bold" Foreground="White" />
-                                    </Border>
+                        <Border x:Name="CapitalCard" Background="{StaticResource FaRaisedBrush}" CornerRadius="20" Padding="20,14,20,14" fa:Motion.HoverLift="True">
+                            <StackPanel Spacing="10">
+                                <Grid>
+                                    <TextBlock Style="{StaticResource FaSectionText}" Text="Capital e valorização" />
+                                    <TextBlock x:Name="AppreciationText" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource FaGreenBrush}" Text="+ R$ 0,00" />
                                 </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
+                                <Grid x:Name="CapitalBar" Height="24" CornerRadius="12" Background="{StaticResource FaGreenBrush}"
+                                      AutomationProperties.Name="Capital aportado e valorização">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition x:Name="CapitalPart" Width="1*" />
+                                        <ColumnDefinition x:Name="GainPart" Width="0*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Background="{StaticResource FaPinkBrush}" CornerRadius="12" />
+                                </Grid>
+                                <Grid>
+                                    <TextBlock x:Name="InvestedCaption" Style="{StaticResource FaMutedText}" FontSize="14" Text="R$ 0,00 aportados" />
+                                    <TextBlock x:Name="CurrentCaption" HorizontalAlignment="Right" FontSize="14" Foreground="{StaticResource FaInkBrush}" Text="R$ 0,00 atuais" />
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="2">
+                                    <TextBlock x:Name="HistoryCaption" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource FaMutedBrush}" Text="Histórico em formação ·" Margin="0,0,4,0" />
+                                    <Button x:Name="Range1M" Content="1M" Tag="1M" Style="{StaticResource FaChipButton}" Click="Range_Click" />
+                                    <Button x:Name="Range3M" Content="3M" Tag="3M" Style="{StaticResource FaChipButton}" Click="Range_Click" />
+                                    <Button x:Name="Range1Y" Content="1A" Tag="1Y" Style="{StaticResource FaChipButton}" Click="Range_Click" />
+                                    <Button x:Name="RangeAll" Content="Tudo" Tag="ALL" Style="{StaticResource FaChipButton}" Click="Range_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
 
-            <!-- Error message banner -->
-            <TextBlock Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-                       Foreground="{StaticResource AccentTextBrush}"
-                       TextWrapping="Wrap"
-                       HorizontalAlignment="Center" />
-        </StackPanel>
-    </ScrollViewer>
+                        <Border x:Name="AllocationCard" Grid.Column="1" Background="{StaticResource FaRaisedBrush}" CornerRadius="20" Padding="26,14,20,14" fa:Motion.HoverLift="True">
+                            <Grid ColumnSpacing="28">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid x:Name="Donut" Width="110" Height="110" VerticalAlignment="Center" AutomationProperties.Name="Alocação da carteira" />
+                                <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Top">
+                                    <TextBlock Style="{StaticResource FaSectionText}" Text="Alocação" />
+                                    <Grid x:Name="Legend" RowSpacing="6" ColumnSpacing="16" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <Grid x:Name="AssetsHeader" Grid.Row="2" Margin="0,16,0,8">
+                        <TextBlock Style="{StaticResource FaSectionText}" VerticalAlignment="Center" Text="Meus ativos" />
+                        <Button HorizontalAlignment="Right" Height="44" Padding="20,0" Style="{StaticResource FaRaisedButton}" Content="Rebalanceamento" Click="Rebalance_Click" />
+                    </Grid>
+
+                    <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="AssetList" Spacing="4" />
+                    </ScrollViewer>
+                    <StackPanel x:Name="AssetsEmpty" Grid.Row="3" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" Visibility="Collapsed">
+                        <TextBlock HorizontalAlignment="Center" FontSize="14" Foreground="{StaticResource FaSoftBrush}" Text="—  NENHUM ATIVO  —" />
+                        <TextBlock HorizontalAlignment="Center" Style="{StaticResource FaMutedText}" Text="Registre seu primeiro investimento para acompanhar a carteira." />
+                    </StackPanel>
+                </Grid>
+
+                <!-- ───────── Watchlist ───────── -->
+                <Grid x:Name="WatchlistView" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition x:Name="HeroRow" Height="*" MinHeight="180" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition x:Name="WatchListRow" Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid x:Name="Hero" Margin="0,22,0,0" ColumnSpacing="32">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="508*" />
+                            <ColumnDefinition Width="720*" />
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="OrbitPanel" Background="{StaticResource FaBgBrush}" CornerRadius="24">
+                            <Grid>
+                                <Viewbox Margin="40,30,40,46" Stretch="Uniform">
+                                    <Canvas x:Name="Orbit" Width="330" Height="220" />
+                                </Viewbox>
+                                <TextBlock VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,26" FontSize="11" CharacterSpacing="20"
+                                           Foreground="{StaticResource FaMutedBrush}" Text="ESPAÇO PARA NOVAS POSSIBILIDADES" />
+                            </Grid>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
+                            <TextBlock x:Name="HeroTitle" Style="{StaticResource FaDisplayText}" LineHeight="70" TextWrapping="Wrap">
+                                <Run Text="Sem pressa." /><LineBreak /><Run Text="Com perspectiva." />
+                            </TextBlock>
+                            <TextBlock Margin="0,18,0,0" Style="{StaticResource FaMutedText}" FontSize="15" TextWrapping="Wrap"
+                                       Text="Acompanhe preço e histórico dos ativos que interessam a você, sem misturar com seu patrimônio real." />
+                            <Button x:Name="HeroButton" Margin="0,20,0,0" Height="46" Padding="20,0" Style="{StaticResource FaPrimaryButton}" Content="Adicionar primeiro ativo" Click="AddWatch_Click" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="1" Margin="0,20,0,8">
+                        <TextBlock Style="{StaticResource FaSectionText}" Text="Ativos acompanhados" />
+                        <TextBlock x:Name="WatchCountText" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource FaMutedText}" FontSize="14" Text="0 ativos" />
+                    </Grid>
+                    <Grid Grid.Row="2">
+                        <TextBlock x:Name="WatchEmptyText" Style="{StaticResource FaMutedText}" FontSize="15" Text="Nenhum ativo acompanhado ainda." />
+                        <ScrollViewer x:Name="WatchScroller" MaxHeight="136" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
+                            <StackPanel x:Name="WatchList" Spacing="4" />
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
 </Page>

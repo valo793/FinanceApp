@@ -23,6 +23,9 @@ public sealed partial class AddInvestmentDialog : ContentDialog
     public string RiskLevel => (RiskLevelInput.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "moderate";
     public bool IsWatchlist => IsWatchlistInput.IsChecked ?? false;
 
+    /// <summary>Opening from the Watchlist tab starts the form as a watched asset.</summary>
+    public void PresetWatchlist(bool watchlist) => IsWatchlistInput.IsChecked = watchlist;
+
     public string? IndexerType => IndexerPanel.Visibility == Visibility.Visible ? (IndexerTypeInput.SelectedItem as ComboBoxItem)?.Tag?.ToString() : null;
     public decimal? IndexerRate => IndexerPanel.Visibility == Visibility.Visible ? (decimal?)IndexerRateInput.Value : null;
     public decimal? IndexerAdditionalRate => (IndexerPanel.Visibility == Visibility.Visible && IndexerAdditionalRateInput.Visibility == Visibility.Visible) ? (decimal?)IndexerAdditionalRateInput.Value : null;

@@ -1,47 +1,613 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
-using FinanceApp.Desktop.ViewModels;
-using FinanceApp.Desktop.Services;
 using FinanceApp.Contracts.Investments;
 using FinanceApp.Contracts.Transactions;
+using FinanceApp.Desktop.Controls;
+using FinanceApp.Desktop.Services;
+using FinanceApp.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Shapes;
+using Path = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace FinanceApp.Desktop.Pages;
 
 public sealed partial class InvestmentsPage : Page
 {
+    private static readonly CultureInfo PtBr = new("pt-BR");
+    private const double TabWidth = 210, TabGap = 8, TabInset = 24, TabRadius = 16, TabFillet = 12;
+
+    private Storyboard? _orbitSpin;
+
     public InvestmentsViewModel ViewModel { get; }
+    private DashboardViewModel Values => App.Host.Services.GetRequiredService<DashboardViewModel>();
 
     public InvestmentsPage()
     {
         ViewModel = App.Host.Services.GetRequiredService<InvestmentsViewModel>();
         InitializeComponent();
-        Loaded += async (_, _) => 
+        BuildTabShape();
+        BuildOrbit();
+
+        ViewModel.PropertyChanged += (_, e) =>
         {
-            await ViewModel.LoadCommand.ExecuteAsync(null);
-            ViewModel.LoadRebalanceData();
+            switch (e.PropertyName)
+            {
+                case nameof(InvestmentsViewModel.Investments):
+                case nameof(InvestmentsViewModel.CurrentValue):
+                case nameof(InvestmentsViewModel.TotalInvested):
+                case nameof(InvestmentsViewModel.GainLossPercent):
+                case nameof(InvestmentsViewModel.HistoryPoints):
+                case nameof(InvestmentsViewModel.SelectedRange):
+                    DispatcherQueue.TryEnqueue(Render);
+                    break;
+            }
         };
+        Values.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DashboardViewModel.HideValues)) DispatcherQueue.TryEnqueue(Render);
+        };
+        Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
+        Loaded += async (_, _) =>
+        {
+            ApplyMode(animate: false);
+            Motion.Stagger(new UIElement[] { Header, TabStrip, Container }, 70, 18);
+            StartOrbit();
+            Render();
+            await ViewModel.LoadCommand.ExecuteAsync(null);
+        };
+        Unloaded += (_, _) => _orbitSpin?.Stop();
     }
 
-    private void AssetsContainer_SizeChanged(object sender, Microsoft.UI.Xaml.SizeChangedEventArgs e)
-    {
-        if (sender is Border border && border.ActualWidth > 100)
-        {
-            double availableWidth = border.ActualWidth - 40; // account for 20px padding on each side
-            int targetColumns = (int)Math.Max(1, Math.Floor(availableWidth / 380.0));
-            double itemWidth = Math.Floor((availableWidth - (targetColumns * 8)) / targetColumns);
+    private string Money(decimal value) => Values.HideValues ? "R$ —" : value.ToString("C2", PtBr);
 
-            if (AssetsGridView.ItemsPanelRoot is ItemsWrapGrid wrapGrid)
+    private static Brush Res(string key) => (Brush)Application.Current.Resources[key];
+
+    private void ApplyDensity(Windows.Foundation.Size size)
+    {
+        var compact = size.Width < 1360 || size.Height < 800;
+        Headline.FontSize = compact ? 30 : 40;
+        Header.Margin = new Thickness(0, 0, 0, compact ? 12 : 20);
+        Container.Padding = compact ? new Thickness(20, 12, 20, 14) : new Thickness(24, 18, 24, 20);
+        foreach (var t in new[] { CurrentText, InvestedText, ReturnText }) t.FontSize = compact ? 28 : 36;
+        CardsRow.Margin = new Thickness(0, compact ? 10 : 14, 0, 0);
+        AssetsHeader.Margin = new Thickness(0, compact ? 10 : 16, 0, compact ? 4 : 8);
+        CapitalCard.Padding = AllocationCard.Padding = compact ? new Thickness(18, 10, 18, 10) : new Thickness(20, 14, 20, 14);
+        Donut.Width = Donut.Height = compact ? 92 : 110;
+        HeroTitle.FontSize = compact ? 44 : 64;
+        HeroTitle.LineHeight = compact ? 50 : 70;
+        Hero.Margin = new Thickness(0, compact ? 8 : 22, 0, 0);
+        DrawDonut();
+    }
+
+    // ───────────── Tabs ─────────────
+
+    private void BuildTabShape()
+    {
+        double w = TabWidth + 2 * TabFillet, h = 52, r = TabRadius, f = TabFillet;
+        TabShape.Data = TabGeometry(w, h, r, f, 0, closed: true);
+        TabOutline.Data = TabGeometry(w, h, r, f, 0.5, closed: false);
+        TabShape.Width = TabOutline.Width = w;
+        TabShape.Height = TabOutline.Height = h + 1;
+    }
+
+    /// <summary>Tab with rounded top corners and outward fillets that melt into the container's top edge.</summary>
+    private static PathGeometry TabGeometry(double w, double h, double r, double f, double inset, bool closed)
+    {
+        static Windows.Foundation.Point P(double x, double y) => new(x, y);
+        var fig = new PathFigure { StartPoint = P(0, h - inset), IsClosed = closed, IsFilled = closed };
+        fig.Segments.Add(new QuadraticBezierSegment { Point1 = P(f, h - inset), Point2 = P(f, h - f) });
+        fig.Segments.Add(new LineSegment { Point = P(f, r) });
+        fig.Segments.Add(new QuadraticBezierSegment { Point1 = P(f, inset), Point2 = P(f + r, inset) });
+        fig.Segments.Add(new LineSegment { Point = P(w - f - r, inset) });
+        fig.Segments.Add(new QuadraticBezierSegment { Point1 = P(w - f, inset), Point2 = P(w - f, r) });
+        fig.Segments.Add(new LineSegment { Point = P(w - f, h - f) });
+        fig.Segments.Add(new QuadraticBezierSegment { Point1 = P(w - f, h - inset), Point2 = P(w, h - inset) });
+        var g = new PathGeometry();
+        g.Figures.Add(fig);
+        return g;
+    }
+    private void PortfolioTab_Click(object sender, RoutedEventArgs e) => SelectTab(watchlist: false);
+
+    private void WatchlistTab_Click(object sender, RoutedEventArgs e) => SelectTab(watchlist: true);
+
+    private void SelectTab(bool watchlist)
+    {
+        if (ViewModel.IsWatchlistMode == watchlist) return;
+        ViewModel.IsWatchlistMode = watchlist; // reloads the matching list
+        ApplyMode(animate: true);
+        Render();
+    }
+
+    private void ApplyMode(bool animate)
+    {
+        var watch = ViewModel.IsWatchlistMode;
+        EyebrowText.Text = watch ? "INVESTIMENTOS / OBSERVAR" : "INVESTIMENTOS / CONSTRUIR";
+        Headline.Text = watch ? "Seu próximo movimento começa aqui." : "Patrimônio em movimento.";
+        AddButton.Content = watch ? "+ Acompanhar ativo" : "+ Novo investimento";
+        TabNote.Text = watch ? "SEPARADA DO PATRIMÔNIO" : "POSIÇÃO CONSOLIDADA";
+        PortfolioTab.Foreground = Res(watch ? "FaMutedBrush" : "FaInkBrush");
+        WatchlistTab.Foreground = Res(watch ? "FaInkBrush" : "FaMutedBrush");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(PortfolioTab, watch ? "" : "Selecionada");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(WatchlistTab, watch ? "Selecionada" : "");
+        PortfolioView.Visibility = watch ? Visibility.Collapsed : Visibility.Visible;
+        WatchlistView.Visibility = watch ? Visibility.Visible : Visibility.Collapsed;
+
+        var x = TabInset - TabFillet + (watch ? TabWidth + TabGap : 0);
+        if (!animate || !Motion.AnimationsEnabled)
+        {
+            TabShift.X = TabOutlineShift.X = x;
+        }
+        else
+        {
+            var sb = new Storyboard();
+            foreach (var target in new[] { TabShift, TabOutlineShift })
             {
-                wrapGrid.ItemWidth = itemWidth;
-                wrapGrid.ItemHeight = 280;
+                var anim = new DoubleAnimation { To = x, Duration = TimeSpan.FromMilliseconds(280), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+                Storyboard.SetTarget(anim, target);
+                Storyboard.SetTargetProperty(anim, "X");
+                sb.Children.Add(anim);
             }
+            sb.Begin();
+            Motion.EnterFromBelow(watch ? WatchlistView : PortfolioView, 10, 260);
         }
     }
 
-    private async void AddInvestment_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e) => await OpenCreateAsync();
+    // ───────────── Render ─────────────
+
+    private void Render()
+    {
+        ApplyModeTextsOnly();
+        if (ViewModel.IsWatchlistMode) RenderWatchlist();
+        else RenderPortfolio();
+    }
+
+    private void ApplyModeTextsOnly()
+    {
+        var watch = ViewModel.IsWatchlistMode;
+        PortfolioView.Visibility = watch ? Visibility.Collapsed : Visibility.Visible;
+        WatchlistView.Visibility = watch ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void RenderPortfolio()
+    {
+        CurrentText.Text = Money(ViewModel.CurrentValue);
+        InvestedText.Text = Money(ViewModel.TotalInvested);
+        var ret = ViewModel.GainLossPercent;
+        ReturnText.Text = $"{(ret >= 0 ? "+" : "−")}{Math.Abs(ret).ToString("N2", PtBr)}%";
+        ReturnText.Foreground = Res(ret >= 0 ? "FaGreenBrush" : "FaPinkBrush");
+
+        var gain = ViewModel.CurrentValue - ViewModel.TotalInvested;
+        AppreciationText.Text = $"{(gain >= 0 ? "+" : "−")} {Money(Math.Abs(gain))}";
+        AppreciationText.Foreground = Res(gain >= 0 ? "FaGreenBrush" : "FaSoftBrush");
+        InvestedCaption.Text = $"{Money(ViewModel.TotalInvested)} aportados";
+        CurrentCaption.Text = $"{Money(ViewModel.CurrentValue)} atuais";
+        var capital = ViewModel.CapitalShare;
+        CapitalPart.Width = new GridLength(Math.Max(capital, 0.0001), GridUnitType.Star);
+        GainPart.Width = new GridLength(Math.Max(1 - capital, 0), GridUnitType.Star);
+        CapitalBar.Background = Res(gain >= 0 ? "FaGreenBrush" : "FaRaisedHoverBrush");
+
+        var points = ViewModel.HistoryPoints;
+        if (points.Count > 1 && points.First().Value > 0)
+        {
+            var change = (points.Last().Value - points.First().Value) / points.First().Value * 100;
+            HistoryCaption.Text = $"Histórico {(change >= 0 ? "+" : "−")}{Math.Abs(change).ToString("N2", PtBr)}% ·";
+        }
+        else
+        {
+            HistoryCaption.Text = "Histórico em formação ·";
+        }
+        foreach (var chip in new[] { Range1M, Range3M, Range1Y, RangeAll })
+        {
+            var on = (string)chip.Tag == ViewModel.SelectedRange;
+            chip.Foreground = Res(on ? "FaInkBrush" : "FaMutedBrush");
+            chip.Background = Res(on ? "FaRaisedHoverBrush" : "FaTransparentBrush");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(chip, on ? "Selecionado" : "");
+        }
+
+        DrawDonut();
+
+        AssetList.Children.Clear();
+        foreach (var row in ViewModel.AssetRows) AssetList.Children.Add(BuildAssetRow(row, watch: false));
+        AssetsEmpty.Visibility = ViewModel.AssetRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void RenderWatchlist()
+    {
+        var count = ViewModel.AssetRows.Count;
+        WatchCountText.Text = count == 1 ? "1 ativo" : $"{count} ativos";
+        var empty = count == 0;
+        HeroButton.Content = empty ? "Adicionar primeiro ativo" : "Acompanhar outro ativo";
+        WatchEmptyText.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        WatchScroller.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        WatchList.Children.Clear();
+        foreach (var row in ViewModel.AssetRows) WatchList.Children.Add(BuildAssetRow(row, watch: true));
+    }
+
+    private void DrawDonut()
+    {
+        Donut.Children.Clear();
+        Legend.Children.Clear();
+        Legend.RowDefinitions.Clear();
+        Legend.ColumnDefinitions.Clear();
+        Legend.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Legend.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var size = Donut.Width;
+        const double thickness = 14;
+        var r = (size - thickness) / 2;
+        var center = size / 2;
+        var slices = ViewModel.Allocation.ToList();
+
+        if (slices.Count == 0)
+        {
+            Donut.Children.Add(new Ellipse { Width = size - thickness, Height = size - thickness, Stroke = Res("FaLineBrush"), StrokeThickness = thickness });
+            Legend.RowDefinitions.Add(new RowDefinition());
+            Legend.Children.Add(new TextBlock { Text = "Sem posições na carteira.", Style = (Style)Application.Current.Resources["FaMutedText"], FontSize = 14 });
+            return;
+        }
+
+        double start = -90;
+        var gap = slices.Count > 1 ? 2.5 : 0;
+        foreach (var s in slices)
+        {
+            var sweep = s.Share * 360;
+            if (sweep >= 359.9)
+            {
+                Donut.Children.Add(new Ellipse { Width = size - thickness, Height = size - thickness, Stroke = s.Brush, StrokeThickness = thickness });
+            }
+            else if (sweep - gap > 0.5)
+            {
+                Donut.Children.Add(Arc(center, r, start + gap / 2, sweep - gap, s.Brush, thickness));
+            }
+            start += sweep;
+
+            var row = Legend.RowDefinitions.Count;
+            Legend.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var name = new TextBlock { Text = s.Label, FontSize = 15, Foreground = s.Brush, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160 };
+            var pct = new TextBlock { Text = Values.HideValues ? "—" : s.ShareText, FontSize = 15, Foreground = s.Brush };
+            Grid.SetRow(name, row); Grid.SetRow(pct, row); Grid.SetColumn(pct, 1);
+            Legend.Children.Add(name); Legend.Children.Add(pct);
+        }
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Donut,
+            "Alocação: " + string.Join(", ", slices.Select(s => $"{s.Label} {s.ShareText}")));
+    }
+
+    private static Path Arc(double c, double r, double startDeg, double sweepDeg, Brush brush, double thickness)
+    {
+        static Windows.Foundation.Point At(double c, double r, double deg)
+        {
+            var rad = deg * Math.PI / 180;
+            return new Windows.Foundation.Point(c + r * Math.Cos(rad), c + r * Math.Sin(rad));
+        }
+        var figure = new PathFigure { StartPoint = At(c, r, startDeg), IsClosed = false };
+        figure.Segments.Add(new ArcSegment
+        {
+            Point = At(c, r, startDeg + sweepDeg),
+            Size = new Windows.Foundation.Size(r, r),
+            IsLargeArc = sweepDeg > 180,
+            SweepDirection = SweepDirection.Clockwise
+        });
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        return new Path { Data = geometry, Stroke = brush, StrokeThickness = thickness };
+    }
+
+    private Button BuildAssetRow(AssetRow row, bool watch)
+    {
+        var grid = new Grid { ColumnSpacing = 16 };
+        foreach (var w in new[] { 36.0, 0, 0, 0, 0, 0 })
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = w > 0 ? new GridLength(w) : GridLength.Auto });
+        grid.ColumnDefinitions[1].Width = new GridLength(314, GridUnitType.Star);
+        grid.ColumnDefinitions[2].Width = new GridLength(174, GridUnitType.Star);
+        grid.ColumnDefinitions[3].Width = new GridLength(274, GridUnitType.Star);
+        grid.ColumnDefinitions[4].Width = new GridLength(204, GridUnitType.Star);
+        grid.ColumnDefinitions[5].Width = new GridLength(150, GridUnitType.Star);
+
+        var ticker = row.Ticker == "—" ? row.Name : row.Ticker;
+        var badgeText = new string(ticker.Where(char.IsLetterOrDigit).Take(3).ToArray()).ToUpperInvariant();
+        var badge = new Border
+        {
+            Width = 36, Height = 36, CornerRadius = new CornerRadius(10), Background = Res("FaRaisedBrush"),
+            Child = new TextBlock { Text = badgeText, FontSize = 10, CharacterSpacing = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Res("FaMutedBrush") }
+        };
+        grid.Children.Add(badge);
+
+        void Add(string text, int col, Brush brush)
+        {
+            var tb = new TextBlock { Text = text, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Foreground = brush, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = Microsoft.UI.Text.FontWeights.Normal };
+            Grid.SetColumn(tb, col);
+            grid.Children.Add(tb);
+        }
+        var value = watch ? row.Source.CurrentPrice : row.Source.CurrentValue;
+        Add(row.Name + (row.Source.IsPinned ? "  ★" : ""), 1, Res("FaInkBrush"));
+        Add(row.Ticker, 2, Res("FaInkBrush"));
+        Add(Money(value), 3, Res("FaInkBrush"));
+        Add(watch ? "" : row.ReturnText, 4, row.ReturnBrush);
+        Add("Ver detalhes", 5, Res("FaSoftBrush"));
+
+        var button = new Button
+        {
+            Style = (Style)Application.Current.Resources["FaButtonBase"],
+            Background = Res("FaTransparentBrush"),
+            Padding = new Thickness(0, 2, 8, 2),
+            MinHeight = 40,
+            CornerRadius = new CornerRadius(12),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = grid,
+            Tag = row.Source
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{row.Name}, {row.Ticker}, {Money(value)}{(watch ? "" : ", " + row.ReturnText)}. Ver detalhes");
+        button.Click += async (_, _) => await ShowDetailsAsync(row.Source);
+        button.ContextFlyout = BuildAssetMenu(row.Source);
+        return button;
+    }
+
+    private MenuFlyout BuildAssetMenu(InvestmentDto item)
+    {
+        var menu = new MenuFlyout();
+        void Add(string text, string glyph, Action action)
+        {
+            var mi = new MenuFlyoutItem { Text = text, Icon = new FontIcon { Glyph = glyph } };
+            mi.Click += (_, _) => action();
+            menu.Items.Add(mi);
+        }
+        Add("Ver detalhes", "", () => _ = ShowDetailsAsync(item));
+        if (!item.IsWatchlist)
+        {
+            Add("Registrar compra", "", () => RecordInvestmentTransaction(item, "investment_buy"));
+            Add("Registrar venda", "", () => RecordInvestmentTransaction(item, "investment_sell"));
+            Add("Registrar rendimento", "", () => RecordInvestmentTransaction(item, "investment_yield"));
+        }
+        Add(item.IsPinned ? "Remover destaque" : "Destacar", "", () => _ = ViewModel.TogglePinCommand.ExecuteAsync(item.Id));
+        menu.Items.Add(new MenuFlyoutSeparator());
+        Add("Editar", "", () => EditInvestment(item));
+        Add("Excluir", "", () => DeleteInvestment(item.Id));
+        return menu;
+    }
+
+    // ───────────── Details ─────────────
+
+    private static string AssetTypeLabel(string type) => type.ToLowerInvariant() switch
+    {
+        "stock" => "Ações",
+        "fii" => "FIIs",
+        "cdb" => "CDB",
+        "tesouro" => "Tesouro Direto",
+        "crypto" => "Cripto",
+        "fund" => "Fundos",
+        _ => type
+    };
+
+    private async Task ShowDetailsAsync(InvestmentDto item)
+    {
+        var res = Application.Current.Resources;
+        var body = new StackPanel { Spacing = 20 };
+
+        var facts = new List<(string Label, string Value, Brush? Brush)>
+        {
+            ("TICKER", string.IsNullOrWhiteSpace(item.Ticker) ? "—" : item.Ticker!, null),
+            ("CLASSE", AssetTypeLabel(item.AssetType), null),
+            ("PREÇO ATUAL", Money(item.CurrentPrice), null)
+        };
+        if (!item.IsWatchlist)
+        {
+            facts.Add(("QUANTIDADE", item.Quantity.ToString("0.########", PtBr), null));
+            facts.Add(("PREÇO MÉDIO", Money(item.AveragePrice), null));
+            facts.Add(("VALOR ATUAL", Money(item.CurrentValue), null));
+            facts.Add(("INVESTIDO", Money(item.TotalInvested), null));
+            facts.Add(("RENTABILIDADE", $"{(item.GainLossPercent >= 0 ? "+" : "−")}{Math.Abs(item.GainLossPercent).ToString("N2", PtBr)}%", Res(item.GainLossPercent >= 0 ? "FaGreenBrush" : "FaPinkBrush")));
+            facts.Add(("RENDIMENTOS", Money(item.AccumulatedYield), null));
+        }
+
+        var grid = new Grid { ColumnSpacing = 16, RowSpacing = 18 };
+        for (var c = 0; c < 3; c++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var i = 0; i < facts.Count; i++)
+        {
+            if (i % 3 == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var cell = new StackPanel { Spacing = 4 };
+            cell.Children.Add(new TextBlock { Text = facts[i].Label, FontSize = 11, CharacterSpacing = 20, Foreground = Res("FaMutedBrush") });
+            cell.Children.Add(new TextBlock { Text = facts[i].Value, FontFamily = (FontFamily)res["FaFontDisplay"], FontSize = 23, Foreground = facts[i].Brush ?? Res("FaInkBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
+            Grid.SetRow(cell, i / 3);
+            Grid.SetColumn(cell, i % 3);
+            grid.Children.Add(cell);
+        }
+        body.Children.Add(grid);
+
+        string? chosen = null;
+        ContentDialog? dialogRef = null;
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        void Action(string text, string key)
+        {
+            var b = new Button { Content = text, Height = 40, Padding = new Thickness(16, 0, 16, 0), Style = (Style)res["FaRaisedButton"] };
+            b.Click += (_, _) => { chosen = key; dialogRef?.Hide(); };
+            actions.Children.Add(b);
+        }
+        if (!item.IsWatchlist)
+        {
+            Action("Registrar compra", "buy");
+            Action("Registrar venda", "sell");
+            Action("Rendimento", "yield");
+        }
+        Action(item.IsPinned ? "Remover destaque" : "Destacar", "pin");
+        Action("Excluir", "delete");
+        body.Children.Add(actions);
+
+        var (dialog, frame) = DesignedDialog.Create(XamlRoot, item.IsWatchlist ? "INVESTIMENTOS / OBSERVAR" : "INVESTIMENTOS / CARTEIRA",
+            item.Name, "Editar ativo", body, 820);
+        dialogRef = dialog;
+        frame.ShowRequiredNote = false;
+        var result = await dialog.ShowSafelyAsync(this);
+        if (result == ContentDialogResult.Primary) chosen = "edit";
+
+        switch (chosen)
+        {
+            case "edit": EditInvestment(item); break;
+            case "buy": RecordInvestmentTransaction(item, "investment_buy"); break;
+            case "sell": RecordInvestmentTransaction(item, "investment_sell"); break;
+            case "yield": RecordInvestmentTransaction(item, "investment_yield"); break;
+            case "pin": await ViewModel.TogglePinCommand.ExecuteAsync(item.Id); break;
+            case "delete": DeleteInvestment(item.Id); break;
+        }
+    }
+
+    // ───────────── Range / rebalance ─────────────
+
+    private void Range_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string range }) ViewModel.SelectedRange = range;
+    }
+
+    private async void Rebalance_Click(object sender, RoutedEventArgs e) => await ShowRebalanceAsync();
+
+    /// <summary>Rebalancing planner on top of the existing calculation; it only simulates, nothing is saved.</summary>
+    private async Task ShowRebalanceAsync()
+    {
+        if (ViewModel.Investments.Sum(x => x.CurrentValue) <= 0)
+        {
+            await DesignedDialog.ConfirmAsync(XamlRoot, "INVESTIMENTOS / REBALANCEAMENTO", "Rebalanceamento",
+                "Registre ativos na carteira real para simular o rebalanceamento.", "Entendi");
+            return;
+        }
+
+        ViewModel.LoadRebalanceData();
+        var res = Application.Current.Resources;
+        var body = new Grid { ColumnSpacing = 28 };
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var left = new StackPanel { Spacing = 10 };
+        left.Children.Add(new TextBlock { Text = "Aporte (R$)", Style = (Style)res["FaLabelText"], FontSize = 14 });
+        var aporte = new NumberBox { Value = ViewModel.AporteValue, Minimum = 0, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(aporte, "Aporte");
+        aporte.ValueChanged += (_, a) => { if (!double.IsNaN(a.NewValue)) ViewModel.AporteValue = a.NewValue; };
+        left.Children.Add(aporte);
+        left.Children.Add(new TextBlock { Text = "CLASSE · ATUAL · META", Margin = new Thickness(0, 12, 0, 0), FontSize = 11, CharacterSpacing = 20, Foreground = Res("FaMutedBrush") });
+        foreach (var item in ViewModel.RebalanceItems)
+        {
+            var row = new Grid { ColumnSpacing = 12 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
+            row.Children.Add(new TextBlock { Text = item.CategoryName, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Foreground = Res("FaInkBrush") });
+            var current = new TextBlock { Text = item.CurrentPercentageText, FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Foreground = Res("FaMutedBrush") };
+            Grid.SetColumn(current, 1);
+            row.Children.Add(current);
+            var target = new NumberBox { Value = item.TargetPercentage, Minimum = 0, Maximum = 100, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(target, $"Meta de {item.CategoryName} em porcentagem");
+            target.ValueChanged += (_, a) => { if (!double.IsNaN(a.NewValue)) item.TargetPercentage = a.NewValue; };
+            Grid.SetColumn(target, 2);
+            row.Children.Add(target);
+            left.Children.Add(row);
+        }
+        body.Children.Add(left);
+
+        var right = new StackPanel { Spacing = 8 };
+        Grid.SetColumn(right, 1);
+        right.Children.Add(new TextBlock { Text = "PLANO DE AÇÃO", FontSize = 11, CharacterSpacing = 20, Foreground = Res("FaMutedBrush") });
+        var plan = new StackPanel { Spacing = 6 };
+        right.Children.Add(plan);
+        var projected = new TextBlock { Margin = new Thickness(0, 10, 0, 0), Style = (Style)res["FaMutedText"], FontSize = 14, TextWrapping = TextWrapping.Wrap };
+        right.Children.Add(projected);
+        body.Children.Add(right);
+
+        void RenderPlan()
+        {
+            plan.Children.Clear();
+            foreach (var p in ViewModel.ActionPlanItems)
+            {
+                var g = new Grid { Padding = new Thickness(14, 10, 14, 10), CornerRadius = new CornerRadius(12), Background = Res("FaBgBrush") };
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var key = p.ActionType switch { "APORTAR" => "FaGreenBrush", "EXCESSO" => "FaSoftBrush", _ => "FaMutedBrush" };
+                var l = new StackPanel { Spacing = 2 };
+                l.Children.Add(new TextBlock { Text = p.ActionType, FontSize = 11, CharacterSpacing = 20, Foreground = Res(key) });
+                l.Children.Add(new TextBlock { Text = p.ClassName, FontSize = 15, Foreground = Res("FaInkBrush") });
+                g.Children.Add(l);
+                var v = new TextBlock { Text = Money(p.Value), FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Foreground = Res(key) };
+                Grid.SetColumn(v, 1);
+                g.Children.Add(v);
+                plan.Children.Add(g);
+            }
+            if (ViewModel.ActionPlanItems.Count == 0)
+                plan.Children.Add(new TextBlock { Text = "Carteira alinhada às metas.", Style = (Style)res["FaMutedText"], FontSize = 14 });
+            projected.Text = $"Patrimônio após o aporte: {ViewModel.PatrimonioProjetadoText}. Simulação — nada é registrado.";
+        }
+        NotifyCollectionChangedEventHandler onPlan = (_, _) => DispatcherQueue.TryEnqueue(RenderPlan);
+        ViewModel.ActionPlanItems.CollectionChanged += onPlan;
+        RenderPlan();
+
+        var scroller = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        var (dialog, frame) = DesignedDialog.Create(XamlRoot, "INVESTIMENTOS / REBALANCEAMENTO", "Rebalanceamento", "Concluir", scroller, 900);
+        frame.ShowRequiredNote = false;
+        await dialog.ShowSafelyAsync(this);
+        ViewModel.ActionPlanItems.CollectionChanged -= onPlan;
+    }
+
+    // ───────────── Orbit (Watchlist empty state) ─────────────
+
+    private void BuildOrbit()
+    {
+        var grey = new SolidColorBrush(Windows.UI.Color.FromArgb(0x66, 0xB1, 0xAB, 0xB8));
+        var plum = new SolidColorBrush(Windows.UI.Color.FromArgb(0x99, 0xB0, 0x3C, 0x78));
+        Ellipse Ring(double w, double h, double x, double y, Brush b, double angle = 0)
+        {
+            var e = new Ellipse { Width = w, Height = h, Stroke = b, StrokeThickness = 1, RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5) };
+            if (angle != 0) e.RenderTransform = new RotateTransform { Angle = angle };
+            Canvas.SetLeft(e, x); Canvas.SetTop(e, y);
+            return e;
+        }
+        Orbit.Children.Add(Ring(250, 180, 30, 20, grey, 35));
+        Orbit.Children.Add(Ring(180, 180, 75, 20, grey));
+        Orbit.Children.Add(Ring(72, 72, 129, 74, Res("FaSoftBrush")));
+        var core = new Ellipse { Width = 16, Height = 16, Fill = Res("FaPinkBrush") };
+        Canvas.SetLeft(core, 157); Canvas.SetTop(core, 102);
+        Orbit.Children.Add(core);
+
+        // The tilted pink orbit carries a small planet; it turns slowly unless motion is reduced.
+        var spinner = new Canvas { Width = 330, Height = 220, RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5) };
+        spinner.Children.Add(Ring(330, 120, 0, 50, plum, -22));
+        var planet = new Ellipse { Width = 10, Height = 10, Fill = Res("FaPinkBrush") };
+        Canvas.SetLeft(planet, 300); Canvas.SetTop(planet, 52);
+        spinner.Children.Add(planet);
+        spinner.RenderTransform = new RotateTransform();
+        Orbit.Children.Add(spinner);
+        _orbitSpinTarget = spinner;
+    }
+
+    private Canvas? _orbitSpinTarget;
+
+    private void StartOrbit()
+    {
+        if (!Motion.AnimationsEnabled || _orbitSpinTarget?.RenderTransform is not RotateTransform rotate) return;
+        _orbitSpin ??= CreateSpin(rotate);
+        _orbitSpin.Begin();
+    }
+
+    private static Storyboard CreateSpin(RotateTransform rotate)
+    {
+        var anim = new DoubleAnimation { From = -6, To = 6, Duration = TimeSpan.FromSeconds(9), AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
+        Storyboard.SetTarget(anim, rotate);
+        Storyboard.SetTargetProperty(anim, "Angle");
+        var sb = new Storyboard();
+        sb.Children.Add(anim);
+        return sb;
+    }
+
+    // ───────────── Create / edit / delete (unchanged flows) ─────────────
+
+    private async void AddInvestment_Click(object sender, RoutedEventArgs e) => await OpenCreateAsync();
+
+    private async void AddWatch_Click(object sender, RoutedEventArgs e) => await OpenCreateAsync();
 
     public async Task OpenCreateAsync()
     {
@@ -49,6 +615,7 @@ public sealed partial class InvestmentsPage : Page
         {
             XamlRoot = this.XamlRoot
         };
+        dialog.PresetWatchlist(ViewModel.IsWatchlistMode);
 
         var result = await dialog.ShowSafelyAsync(this);
         if (result == ContentDialogResult.Primary)
@@ -75,39 +642,6 @@ public sealed partial class InvestmentsPage : Page
             };
 
             await ViewModel.CreateInvestmentCommand.ExecuteAsync(request);
-        }
-    }
-
-    private void PortfolioPivot_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (PortfolioPivot == null || ViewModel == null) return;
-        ViewModel.IsWatchlistMode = PortfolioPivot.SelectedIndex == 1;
-        ViewModel.IsRebalanceMode = PortfolioPivot.SelectedIndex == 2;
-    }
-
-    private void BentoCard_EditClicked(object sender, InvestmentDto existing)
-    {
-        EditInvestment(existing);
-    }
-
-    private void BentoCard_DeleteClicked(object sender, Guid id)
-    {
-        DeleteInvestment(id);
-    }
-
-    private void EditInvestment_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
-    {
-        if (sender is Button button && button.Tag is InvestmentDto existing)
-        {
-            EditInvestment(existing);
-        }
-    }
-
-    private void DeleteInvestment_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
-    {
-        if (sender is Button button && button.Tag is Guid id)
-        {
-            DeleteInvestment(id);
         }
     }
 
@@ -149,18 +683,10 @@ public sealed partial class InvestmentsPage : Page
 
     internal async void DeleteInvestment(Guid id)
     {
-        var dialog = new ContentDialog
-        {
-            Title = "Excluir Investimento",
-            Content = "Tem certeza que deseja remover este investimento de sua carteira?",
-            PrimaryButtonText = "Excluir",
-            CloseButtonText = "Cancelar",
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = this.XamlRoot,
-            RequestedTheme = Microsoft.UI.Xaml.ElementTheme.Dark
-        };
-
-        if (await dialog.ShowSafelyAsync(this) == ContentDialogResult.Primary)
+        var name = ViewModel.Investments.FirstOrDefault(x => x.Id == id)?.Name ?? "este ativo";
+        var ok = await DesignedDialog.ConfirmAsync(XamlRoot, "INVESTIMENTOS", "Excluir ativo",
+            $"“{name}” sai da sua lista. Esta ação não pode ser desfeita.", "Excluir");
+        if (ok)
         {
             await ViewModel.DeleteInvestmentCommand.ExecuteAsync(id);
         }
@@ -173,7 +699,7 @@ public sealed partial class InvestmentsPage : Page
             var apiClient = App.Host.Services.GetRequiredService<ApiClient>();
             var accounts = await apiClient.GetAccountsAsync();
             var investments = new List<InvestmentDto> { investment };
-            
+
             var dialog = new AddTransactionDialog(accounts, [], investments, type, investment.Id)
             {
                 XamlRoot = this.XamlRoot,
@@ -209,23 +735,13 @@ public sealed partial class InvestmentsPage : Page
                 };
 
                 await apiClient.CreateTransactionAsync(request);
-                
-                // Refresh investments lists and KPI cards
                 await ViewModel.LoadCommand.ExecuteAsync(null);
-
-                var infoBarService = App.Host.Services.GetRequiredService<InfoBarService>();
-                infoBarService.Success("Transação de investimento registrada com sucesso!");
+                App.Host.Services.GetRequiredService<InfoBarService>().Success("Transação de investimento registrada com sucesso!");
             }
         }
         catch (Exception ex)
         {
-            var infoBarService = App.Host.Services.GetRequiredService<InfoBarService>();
-            infoBarService.Error($"Erro ao registrar transação: {ex.Message}");
+            App.Host.Services.GetRequiredService<InfoBarService>().Error($"Erro ao registrar transação: {ex.Message}");
         }
-    }
-
-    private void ClearSelection_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
-    {
-        ViewModel.SelectedInvestment = null;
     }
 }
