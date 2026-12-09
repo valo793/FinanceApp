@@ -46,8 +46,10 @@ public static class ShellLayout
         if (size.Width <= 0) return;
         var side = SideMargin(size.Width);
         var compact = IsCompactHeight(size.Height);
-        var top = compact ? CompactTopReserve : TopReserve;
-        var bottom = GetIgnoreDock(element) ? side : (compact ? CompactBottomReserve : BottomReserve);
+        // 1920×1080 frame: eyebrow at y≈122 and cards end ≈175 px above the bottom edge.
+        var tall = size.Height >= 1000;
+        var top = compact ? CompactTopReserve : tall ? 114 : TopReserve;
+        var bottom = GetIgnoreDock(element) ? side : (compact ? CompactBottomReserve : tall ? 172 : BottomReserve);
         var padding = new Thickness(side, top, side, bottom);
         switch (element)
         {
