@@ -247,8 +247,7 @@ public sealed partial class TransactionsPage : Page
 
             var dialog = new AddTransactionDialog(accounts, categories, investments, type)
             {
-                XamlRoot = this.XamlRoot,
-                Title = title
+                XamlRoot = this.XamlRoot
             };
 
             var result = await dialog.ShowSafelyAsync(this);

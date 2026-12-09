@@ -2,105 +2,120 @@
     x:Class="FinanceApp.Desktop.Pages.AddTransactionDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Novo Lançamento"
-    PrimaryButtonText="Salvar"
-    CloseButtonText="Cancelar"
-    DefaultButton="Primary"
+    xmlns:fa="using:FinanceApp.Desktop.Controls"
     RequestedTheme="Dark"
-    Style="{ThemeResource DefaultContentDialogStyle}">
+    Style="{StaticResource FaDesignedDialogStyle}">
 
-    <StackPanel Spacing="20" Width="360" Margin="0,10,0,0">
-        <TextBox x:Name="DescriptionInput" 
-                 Header="Descrição *" 
-                 PlaceholderText="Ex: Compra de Supermercado"
-                 ToolTipService.ToolTip="Identificação do lançamento (ex: Supermercado Assaí, Conta de Energia)." />
-                 
-        <NumberBox x:Name="AmountInput" 
-                   Header="Valor (R$) *" 
-                   Value="0" 
-                   SpinButtonPlacementMode="Compact"
-                   ToolTipService.ToolTip="O valor financeiro da transação. Deve ser maior que zero." />
-                   
-        <DatePicker x:Name="DateInput" 
-                    Header="Data de Competência *" 
-                    HorizontalAlignment="Stretch"
-                    ToolTipService.ToolTip="A data em que o fato financeiro ocorre (data da compra ou vencimento)." />
-                    
-        <ComboBox x:Name="AccountInput" 
-                  Header="Conta *" 
-                  HorizontalAlignment="Stretch"
-                  DisplayMemberPath="Name"
-                  SelectedValuePath="Id"
-                  ToolTipService.ToolTip="A conta vinculada a este lançamento (onde o saldo será deduzido ou adicionado)." />
-                  
-        <ComboBox x:Name="CategoryInput" 
-                  Header="Categoria *" 
-                  HorizontalAlignment="Stretch"
-                  DisplayMemberPath="Name"
-                  SelectedValuePath="Id"
-                  ToolTipService.ToolTip="A classificação de gastos ou receitas (ex: Alimentação, Lazer)." />
-                  
-        <!-- Investment Fields -->
-        <StackPanel x:Name="InvestmentFields" Spacing="16" Visibility="Collapsed">
-            <ComboBox x:Name="InvestmentInput" 
-                      Header="Investimento *" 
-                      HorizontalAlignment="Stretch"
-                      DisplayMemberPath="Name"
-                      SelectedValuePath="Id"
-                      ToolTipService.ToolTip="O ativo objeto desta transação de investimento." />
-                      
-            <StackPanel x:Name="BuySellFields" Spacing="16" Visibility="Collapsed">
-                <NumberBox x:Name="QuantityInput" 
-                           Header="Quantidade *" 
-                           Value="0" 
-                           Minimum="0.000001"
-                           SpinButtonPlacementMode="Compact"
-                           ValueChanged="OnBuySellFieldsChanged"
-                           ToolTipService.ToolTip="Quantidade de cotas/ações negociadas." />
-                           
-                <NumberBox x:Name="UnitPriceInput" 
-                           Header="Preço Unitário (R$) *" 
-                           Value="0" 
-                           Minimum="0.000001"
-                           SpinButtonPlacementMode="Compact"
-                           ValueChanged="OnBuySellFieldsChanged"
-                           ToolTipService.ToolTip="O valor unitário pago ou recebido por cota/ação." />
+    <!-- Figma Modal/Novo gasto + Nova receita: glowing value panel | 01 Identificação, 02 Origem/Destino.
+         The same dialog also records investment buy/sell/yield (asset, quantity, unit price). -->
+    <fa:DialogFrame x:Name="Frame" Width="1040" Eyebrow="FINANCEAPP / ORGANIZAÇÃO" Heading="Novo gasto" PrimaryText="Salvar gasto"
+                    ShowRequiredNote="True" PrimaryRequested="Frame_PrimaryRequested">
+        <Grid ColumnSpacing="28">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="316" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Value panel -->
+            <Border x:Name="ValuePanel" Background="{StaticResource FaValueGlowBrush}" CornerRadius="22" Padding="24,26,24,24" VerticalAlignment="Top" MinHeight="334">
+                <StackPanel Spacing="0">
+                    <fa:LineIcon x:Name="KindIcon" Kind="transfer" Width="22" Height="22" HorizontalAlignment="Left" Foreground="{StaticResource FaInkBrush}" />
+                    <TextBlock x:Name="ValueEyebrow" Margin="0,24,0,0" Style="{StaticResource FaEyebrowText}" FontSize="11" Text="VALOR DO GASTO" />
+                    <TextBox x:Name="AmountInput" Margin="-2,18,0,0" Padding="0" MinHeight="0" FontFamily="{StaticResource FaFontDisplay}" FontSize="40"
+                             Background="Transparent" BorderThickness="0" Text="R$ 0,00" InputScope="CurrencyAmount"
+                             AutomationProperties.Name="Valor do lançamento" GotFocus="Amount_GotFocus" LostFocus="Amount_LostFocus">
+                        <TextBox.Resources>
+                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F4EFE7" />
+                            <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#F4EFE7" />
+                            <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="#F4EFE7" />
+                        </TextBox.Resources>
+                    </TextBox>
+                    <Rectangle x:Name="AmountRule" Margin="0,14,0,0" Height="1.5" Fill="{StaticResource FaSoftBrush}" />
+                    <TextBlock Margin="0,22,0,0" Style="{StaticResource FaMutedText}" FontSize="14" Text="BRL · Real brasileiro" />
+                    <TextBlock x:Name="ValueHint" Margin="0,18,0,0" Style="{StaticResource FaMutedText}" FontSize="16" TextWrapping="Wrap" Text="Informe o valor do lançamento." />
+                </StackPanel>
+            </Border>
+
+            <!-- Data -->
+            <StackPanel Grid.Column="1" Spacing="0">
+                <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="11" Text="01 / IDENTIFICAÇÃO" />
+                <TextBlock Margin="0,20,0,8" Style="{StaticResource FaLabelText}" FontSize="14" Text="Descrição *" />
+                <TextBox x:Name="DescriptionInput" PlaceholderText="Ex.: Supermercado" AutomationProperties.Name="Descrição" MaxLength="160" />
+
+                <Grid Margin="0,20,0,0" ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="8">
+                        <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Data de competência *" />
+                        <CalendarDatePicker x:Name="DateInput" HorizontalAlignment="Stretch" DateFormat="{}{day.integer(2)} {month.abbreviated} {year.full}" AutomationProperties.Name="Data de competência" />
+                    </StackPanel>
+                    <StackPanel x:Name="CategoryField" Grid.Column="1" Spacing="8">
+                        <TextBlock x:Name="CategoryLabel" Style="{StaticResource FaLabelText}" FontSize="14" Text="Categoria de despesa" />
+                        <ComboBox x:Name="CategoryInput" PlaceholderText="Selecionar" DisplayMemberPath="Name" SelectedValuePath="Id" AutomationProperties.Name="Categoria" />
+                    </StackPanel>
+                    <StackPanel x:Name="InvestmentField" Grid.Column="1" Spacing="8" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Ativo *" />
+                        <ComboBox x:Name="InvestmentInput" DisplayMemberPath="Name" SelectedValuePath="Id" AutomationProperties.Name="Ativo" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid x:Name="BuySellFields" Margin="0,20,0,0" ColumnSpacing="16" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="8">
+                        <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Quantidade *" />
+                        <NumberBox x:Name="QuantityInput" Minimum="0" SpinButtonPlacementMode="Hidden" AutomationProperties.Name="Quantidade" ValueChanged="OnBuySellFieldsChanged" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="8">
+                        <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Preço unitário (R$) *" />
+                        <NumberBox x:Name="UnitPriceInput" Minimum="0" SpinButtonPlacementMode="Hidden" AutomationProperties.Name="Preço unitário" ValueChanged="OnBuySellFieldsChanged" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock x:Name="OriginEyebrow" Margin="0,26,0,0" Style="{StaticResource FaEyebrowText}" FontSize="11" Text="02 / ORIGEM" />
+                <TextBlock Margin="0,20,0,8" Style="{StaticResource FaLabelText}" FontSize="14" Text="Conta *" />
+                <ComboBox x:Name="AccountInput" PlaceholderText="Selecionar conta" DisplayMemberPath="Name" SelectedValuePath="Id" AutomationProperties.Name="Conta" />
+
+                <CheckBox x:Name="IsFixedInput" Margin="0,18,0,0" Content="Lançamento fixo (recorrente)"
+                          Checked="IsFixed_Changed" Unchecked="IsFixed_Changed"
+                          ToolTipService.ToolTip="Além deste lançamento, cria uma recorrência que se repete a partir do próximo período." />
+
+                <Grid x:Name="RecurrenceFields" Margin="0,12,0,0" ColumnSpacing="16" RowSpacing="12" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Spacing="8">
+                        <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Periodicidade *" />
+                        <ComboBox x:Name="FrequencyInput" SelectedIndex="2" AutomationProperties.Name="Periodicidade">
+                            <ComboBoxItem Content="Diária" Tag="daily" />
+                            <ComboBoxItem Content="Semanal" Tag="weekly" />
+                            <ComboBoxItem Content="Mensal" Tag="monthly" />
+                            <ComboBoxItem Content="Anual" Tag="yearly" />
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="8">
+                        <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="A cada (períodos) *" />
+                        <NumberBox x:Name="IntervalInput" Value="1" Minimum="1" Maximum="99" SpinButtonPlacementMode="Hidden" AutomationProperties.Name="Intervalo" />
+                    </StackPanel>
+                    <CheckBox x:Name="AutoConfirmInput" Grid.Row="1" Grid.ColumnSpan="2" IsChecked="True" Content="Efetivar automaticamente"
+                              ToolTipService.ToolTip="Desmarcado, cada ocorrência entra como prevista para você confirmar." />
+                </Grid>
             </StackPanel>
-        </StackPanel>
-                  
-        <CheckBox x:Name="IsFixedInput" 
-                  Content="Lançamento Fixo (Recorrente)" 
-                  Checked="IsFixedInput_Checked"
-                  Unchecked="IsFixedInput_Unchecked"
-                  Margin="0,8,0,0"
-                  ToolTipService.ToolTip="Se marcado, esta transação servirá de modelo para se repetir ciclicamente no futuro." />
-
-        <StackPanel x:Name="RecurrenceFields" 
-                    Spacing="12" 
-                    Visibility="Collapsed" 
-                    Margin="0,8,0,0">
-            <ComboBox x:Name="FrequencyInput" 
-                      Header="Frequência *" 
-                      HorizontalAlignment="Stretch" 
-                      SelectedIndex="2"
-                      ToolTipService.ToolTip="A periodicidade da repetição (ex: mensal, semanal).">
-                <ComboBoxItem Content="Diário" Tag="daily" />
-                <ComboBoxItem Content="Semanal" Tag="weekly" />
-                <ComboBoxItem Content="Mensal" Tag="monthly" />
-                <ComboBoxItem Content="Anual" Tag="yearly" />
-            </ComboBox>
-            
-            <NumberBox x:Name="IntervalInput" 
-                       Header="Intervalo *" 
-                       Value="1" 
-                       SpinButtonPlacementMode="Compact" 
-                       Minimum="1"
-                       ToolTipService.ToolTip="A cada quantos períodos a transação se repete (ex: Intervalo 2 com frequência Mensal = a cada 2 meses)." />
-                       
-            <CheckBox x:Name="AutoConfirmInput" 
-                      Content="Auto-Confirmar (Efetivar automaticamente)" 
-                      IsChecked="True"
-                      ToolTipService.ToolTip="Se marcado, o sistema efetivará o saldo automaticamente na data de vencimento. Caso contrário, ficará planejado pendente de confirmação." />
-        </StackPanel>
-    </StackPanel>
+        </Grid>
+    </fa:DialogFrame>
 </ContentDialog>

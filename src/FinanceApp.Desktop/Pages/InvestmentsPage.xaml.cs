@@ -702,14 +702,7 @@ public sealed partial class InvestmentsPage : Page
 
             var dialog = new AddTransactionDialog(accounts, [], investments, type, investment.Id)
             {
-                XamlRoot = this.XamlRoot,
-                Title = type switch
-                {
-                    "investment_buy" => $"Comprar {investment.Ticker ?? investment.Name}",
-                    "investment_sell" => $"Vender {investment.Ticker ?? investment.Name}",
-                    "investment_yield" => $"Rendimento de {investment.Ticker ?? investment.Name}",
-                    _ => "Nova Transação de Investimento"
-                }
+                XamlRoot = this.XamlRoot
             };
 
             var result = await dialog.ShowSafelyAsync(this);
