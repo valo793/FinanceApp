@@ -47,7 +47,7 @@ public sealed partial class LineChart : UserControl
             nameof(LineColor),
             typeof(Windows.UI.Color),
             typeof(LineChart),
-            new PropertyMetadata(Windows.UI.Color.FromArgb(255, 59, 130, 246), (d, e) => (d as LineChart)?.UpdateData()));
+            new PropertyMetadata(Windows.UI.Color.FromArgb(255, 243, 79, 153), (d, e) => (d as LineChart)?.UpdateData()));
 
     public Windows.UI.Color LineColor
     {
@@ -58,6 +58,7 @@ public sealed partial class LineChart : UserControl
     public LineChart()
     {
         InitializeComponent();
+        Loaded += (_, _) => Redraw();
         ChartCanvas.PointerMoved += ChartCanvas_PointerMoved;
         ChartCanvas.PointerExited += ChartCanvas_PointerExited;
     }
@@ -89,6 +90,10 @@ public sealed partial class LineChart : UserControl
         LinePath.Data = null;
         AreaPath.Data = null;
 
+        DataHint.Visibility = _points is null || _points.Count < 2 ? Visibility.Visible : Visibility.Collapsed;
+        DataHint.Text = _points?.Count == 1
+            ? "Um registro disponível. A evolução aparece com mais períodos."
+            : "Ainda não há histórico para exibir.";
         if (_points == null || _points.Count == 0) return;
 
         double width = ChartCanvas.ActualWidth;
@@ -135,7 +140,8 @@ public sealed partial class LineChart : UserControl
                 X2 = leftPadding + drawWidth,
                 Y2 = yPos,
                 Stroke = new SolidColorBrush(ColorHelper.FromArgb(25, 255, 255, 255)),
-                StrokeThickness = 1
+                StrokeThickness = 1,
+                StrokeDashArray = new DoubleCollection { 3, 6 }
             };
             GridLinesCanvas.Children.Add(line);
 

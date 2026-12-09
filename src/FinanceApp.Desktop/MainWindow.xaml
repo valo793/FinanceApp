@@ -3,9 +3,19 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="FinanceApp">
-    <Grid Background="{StaticResource BgPrimaryBrush}">
+    <Grid RequestedTheme="Dark" Background="{StaticResource BgPrimaryBrush}">
+        <Grid.Resources>
+            <Style x:Key="DockButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="18" />
+                <Setter Property="MinWidth" Value="72" />
+                <Setter Property="Height" Value="58" />
+                <Setter Property="Padding" Value="16,10" />
+            </Style>
+        </Grid.Resources>
         <Grid.KeyboardAccelerators>
-            <!-- Navigation Shortcuts -->
             <KeyboardAccelerator Key="D" Modifiers="Control" Invoked="NavAccelerator_Invoked" />
             <KeyboardAccelerator Key="T" Modifiers="Control" Invoked="NavAccelerator_Invoked" />
             <KeyboardAccelerator Key="A" Modifiers="Control" Invoked="NavAccelerator_Invoked" />
@@ -13,55 +23,55 @@
             <KeyboardAccelerator Key="I" Modifiers="Control" Invoked="NavAccelerator_Invoked" />
             <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="NavAccelerator_Invoked" />
             <KeyboardAccelerator Key="Q" Modifiers="Control" Invoked="LogoutAccelerator_Invoked" />
-
-            <!-- Global Actions -->
             <KeyboardAccelerator Key="F11" Invoked="FullScreenAccelerator_Invoked" />
             <KeyboardAccelerator Key="B" Modifiers="Control" Invoked="TogglePaneAccelerator_Invoked" />
             <KeyboardAccelerator Key="P" Modifiers="Control" Invoked="OpenCommandPaletteAccelerator_Invoked" />
+            <KeyboardAccelerator Key="K" Modifiers="Control" Invoked="OpenCommandPaletteAccelerator_Invoked" />
             <KeyboardAccelerator Key="H" Modifiers="Control" Invoked="ToggleValuesAccelerator_Invoked" />
         </Grid.KeyboardAccelerators>
-        <NavigationView x:Name="NavView"
-                        PaneDisplayMode="Left"
-                        IsBackButtonVisible="Collapsed"
-                        IsPaneOpen="True"
-                        IsSettingsVisible="False"
-                        Background="{StaticResource BgSurfaceBrush}"
-                        SelectionChanged="NavView_SelectionChanged">
+
+        <NavigationView x:Name="NavView" Visibility="Collapsed" IsPaneVisible="False" IsSettingsVisible="False" SelectionChanged="NavView_SelectionChanged">
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="Dashboard" Tag="dashboard">
-                    <NavigationViewItem.Icon><SymbolIcon Symbol="Home" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Transações" Tag="transactions">
-                    <NavigationViewItem.Icon><SymbolIcon Symbol="List" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Contas" Tag="accounts">
-                    <NavigationViewItem.Icon><SymbolIcon Symbol="Contact" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Recorrências" Tag="recurring">
-                    <NavigationViewItem.Icon><SymbolIcon Symbol="Refresh" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Investimentos" Tag="investments">
-                    <NavigationViewItem.Icon><SymbolIcon Symbol="Globe" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Configurações" Tag="settings">
-                    <NavigationViewItem.Icon><SymbolIcon Symbol="Setting" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
+                <NavigationViewItem Content="Visão geral" Tag="dashboard"><NavigationViewItem.Icon><SymbolIcon Symbol="Home" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Transações" Tag="transactions"><NavigationViewItem.Icon><SymbolIcon Symbol="Switch" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Contas" Tag="accounts"><NavigationViewItem.Icon><SymbolIcon Symbol="Contact" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Recorrências" Tag="recurring"><NavigationViewItem.Icon><SymbolIcon Symbol="Refresh" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Investimentos" Tag="investments"><NavigationViewItem.Icon><SymbolIcon Symbol="Globe" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Configurações" Tag="settings"><NavigationViewItem.Icon><SymbolIcon Symbol="Setting" /></NavigationViewItem.Icon></NavigationViewItem>
             </NavigationView.MenuItems>
-            <NavigationView.FooterMenuItems>
-                <NavigationViewItem Content="Sair" Tag="logout">
-                    <NavigationViewItem.Icon><SymbolIcon Symbol="Import" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-            </NavigationView.FooterMenuItems>
-            <Frame x:Name="RootFrame" />
         </NavigationView>
 
-        <InfoBar x:Name="GlobalInfoBar"
-                 IsOpen="False"
-                 Severity="Informational"
-                 IsIconVisible="True"
-                 Message=""
-                 Margin="24"
-                 VerticalAlignment="Top"
-                 HorizontalAlignment="Right" />
+        <Frame x:Name="RootFrame" Background="{StaticResource BgCanvasBrush}">
+            <Frame.ContentTransitions><TransitionCollection><NavigationThemeTransition><NavigationThemeTransition.DefaultNavigationTransitionInfo><EntranceNavigationTransitionInfo /></NavigationThemeTransition.DefaultNavigationTransitionInfo></NavigationThemeTransition></TransitionCollection></Frame.ContentTransitions>
+        </Frame>
+
+        <Grid x:Name="ShellChrome" Visibility="Collapsed" IsHitTestVisible="True">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <Grid Margin="32,20,32,0" Height="52">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <TextBlock Text="FinanceApp" FontSize="24" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                    <Button Style="{StaticResource QuietButtonStyle}" Click="CommandSearch_Click" ToolTipService.ToolTip="Buscar em tudo (Ctrl+K)">
+                        <StackPanel Orientation="Horizontal" Spacing="16"><TextBlock Text="Buscar em tudo" /><TextBlock Text="Ctrl K" Foreground="{StaticResource TextSecondaryBrush}" /></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource QuietButtonStyle}" Click="QuickAdd_Click" ToolTipService.ToolTip="Adicionar"><FontIcon Glyph="&#xE710;" FontSize="20" /></Button>
+                    <Button Style="{StaticResource QuietButtonStyle}" Click="Profile_Click" ToolTipService.ToolTip="Perfil"><FontIcon Glyph="&#xE77B;" FontSize="20" /></Button>
+                </StackPanel>
+            </Grid>
+
+            <Border Grid.Row="2" Margin="0,0,0,20" Padding="8" HorizontalAlignment="Center" Background="{StaticResource BgElevatedBrush}" BorderBrush="{StaticResource BorderMutedBrush}" BorderThickness="1" CornerRadius="28">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button x:Name="DashboardDockButton" Tag="dashboard" Style="{StaticResource DockButtonStyle}" Click="ShellNav_Click" ToolTipService.ToolTip="Visão geral"><StackPanel Orientation="Horizontal" Spacing="9"><SymbolIcon Symbol="Home" /><TextBlock Text="Visão geral" VerticalAlignment="Center" /></StackPanel></Button>
+                    <Button x:Name="TransactionsDockButton" Tag="transactions" Style="{StaticResource DockButtonStyle}" Click="ShellNav_Click" ToolTipService.ToolTip="Transações"><StackPanel Orientation="Horizontal" Spacing="9"><SymbolIcon Symbol="Switch" /><TextBlock Text="Transações" VerticalAlignment="Center" /></StackPanel></Button>
+                    <Button x:Name="AccountsDockButton" Tag="accounts" Style="{StaticResource DockButtonStyle}" Click="ShellNav_Click" ToolTipService.ToolTip="Contas"><StackPanel Orientation="Horizontal" Spacing="9"><SymbolIcon Symbol="Contact" /><TextBlock Text="Contas" VerticalAlignment="Center" /></StackPanel></Button>
+                    <Button x:Name="RecurringDockButton" Tag="recurring" Style="{StaticResource DockButtonStyle}" Click="ShellNav_Click" ToolTipService.ToolTip="Recorrências"><StackPanel Orientation="Horizontal" Spacing="9"><SymbolIcon Symbol="Refresh" /><TextBlock Text="Recorrências" VerticalAlignment="Center" /></StackPanel></Button>
+                    <Button x:Name="InvestmentsDockButton" Tag="investments" Style="{StaticResource DockButtonStyle}" Click="ShellNav_Click" ToolTipService.ToolTip="Investimentos"><StackPanel Orientation="Horizontal" Spacing="9"><FontIcon Glyph="&#xE9D2;" /><TextBlock Text="Investimentos" VerticalAlignment="Center" /></StackPanel></Button>
+                    <Button x:Name="SettingsDockButton" Tag="settings" Style="{StaticResource DockButtonStyle}" Click="ShellNav_Click" ToolTipService.ToolTip="Configurações"><StackPanel Orientation="Horizontal" Spacing="9"><SymbolIcon Symbol="Setting" /><TextBlock Text="Configurações" VerticalAlignment="Center" /></StackPanel></Button>
+                    <Button Style="{StaticResource DockButtonStyle}" Click="QuickAdd_Click" ToolTipService.ToolTip="Adicionar"><FontIcon Glyph="&#xE710;" FontSize="22" /></Button>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <InfoBar x:Name="GlobalInfoBar" IsOpen="False" Severity="Informational" IsIconVisible="True" Message="" Margin="20,84,20,20" VerticalAlignment="Top" HorizontalAlignment="Right" />
     </Grid>
 </Window>

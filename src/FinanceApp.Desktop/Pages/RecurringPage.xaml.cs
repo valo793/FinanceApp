@@ -98,4 +98,16 @@ public sealed partial class RecurringPage : Page
             }
         }
     }
+
+    private void CalendarGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is not GridView grid || grid.ActualWidth <= 0 || grid.ItemsPanelRoot is not ItemsWrapGrid wrapGrid)
+        {
+            return;
+        }
+
+        const double gapAllowance = 36;
+        wrapGrid.ItemWidth = Math.Max(112, Math.Floor((grid.ActualWidth - gapAllowance) / 7));
+        wrapGrid.ItemHeight = 116;
+    }
 }

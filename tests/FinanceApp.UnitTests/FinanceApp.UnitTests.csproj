@@ -3,6 +3,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\FinanceApp.Api\FinanceApp.Api.csproj" />
     <ProjectReference Include="..\..\src\FinanceApp.Domain\FinanceApp.Domain.csproj" />
     <ProjectReference Include="..\..\src\FinanceApp.Infrastructure\FinanceApp.Infrastructure.csproj" />
   </ItemGroup>

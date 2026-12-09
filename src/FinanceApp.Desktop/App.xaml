@@ -8,6 +8,7 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+            <converters:DisplayValueConverter x:Key="DisplayValueConverter" />
             <converters:StringToVisibilityConverter x:Key="StringToVisibilityConverter" />
             <converters:HexToBrushConverter x:Key="HexToBrushConverter" />
             <converters:AssetTypeConverter x:Key="AssetTypeConverter" />
@@ -17,27 +18,29 @@
             <converters:TransactionTypeToIconConverter x:Key="TransactionTypeToIconConverter" />
             <converters:TransactionTypeToPrefixConverter x:Key="TransactionTypeToPrefixConverter" />
             
-            <!-- ═══ Nexus Capital Palette (Deep Dark Black) ═══ -->
-            <Color x:Key="BgPrimary">#050508</Color>
-            <Color x:Key="BgSurface">#0B0B0F</Color>
-            <Color x:Key="BgElevated">#121217</Color>
-            <Color x:Key="BorderSubtle">#1A1A22</Color>
-            <Color x:Key="BorderMuted">#22222C</Color>
-            <Color x:Key="TextPrimary">#E6EDF3</Color>
-            <Color x:Key="TextSecondary">#7B8A9E</Color>
+            <!-- ═══ COMPOSE / Finance — Noir, paper and rose ═══ -->
+            <Color x:Key="BgPrimary">#0F1016</Color>
+            <Color x:Key="BgSurface">#1C1D25</Color>
+            <Color x:Key="BgElevated">#262731</Color>
+            <Color x:Key="BgCanvas">#0F1016</Color>
+            <Color x:Key="BorderSubtle">#30313B</Color>
+            <Color x:Key="BorderMuted">#45434E</Color>
+            <Color x:Key="TextPrimary">#F4EFE8</Color>
+            <Color x:Key="TextSecondary">#B5AFBC</Color>
             
             <!-- Accents -->
-            <Color x:Key="AccentCyan">#3B82F6</Color>
-            <Color x:Key="AccentViolet">#818CF8</Color>
-            <Color x:Key="AccentEmerald">#10B981</Color>
-            <Color x:Key="AccentRose">#EF4444</Color>
-            <Color x:Key="AccentAmber">#F59E0B</Color>
-            <Color x:Key="AccentSkyBlue">#0EA5E9</Color>
-            <Color x:Key="TextDimmed">#475569</Color>
+            <Color x:Key="AccentCyan">#EF4694</Color>
+            <Color x:Key="AccentViolet">#A487E3</Color>
+            <Color x:Key="AccentEmerald">#75D4B0</Color>
+            <Color x:Key="AccentRose">#EFA9CF</Color>
+            <Color x:Key="AccentAmber">#E7D184</Color>
+            <Color x:Key="AccentSkyBlue">#7EA1E8</Color>
+            <Color x:Key="TextDimmed">#B5AFBC</Color>
 
             <SolidColorBrush x:Key="BgPrimaryBrush" Color="{StaticResource BgPrimary}" />
             <SolidColorBrush x:Key="BgSurfaceBrush" Color="{StaticResource BgSurface}" />
             <SolidColorBrush x:Key="BgElevatedBrush" Color="{StaticResource BgElevated}" />
+            <SolidColorBrush x:Key="BgCanvasBrush" Color="{StaticResource BgCanvas}" />
             <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimary}" />
             <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondary}" />
             <SolidColorBrush x:Key="AccentCyanBrush" Color="{StaticResource AccentCyan}" />
@@ -50,28 +53,174 @@
             <SolidColorBrush x:Key="AccentSkyBlueBrush" Color="{StaticResource AccentSkyBlue}" />
             <SolidColorBrush x:Key="TextDimmedBrush" Color="{StaticResource TextDimmed}" />
 
+            <Color x:Key="Paper">#F4EFE7</Color>
+            <Color x:Key="Ink">#0F1016</Color>
+            <Color x:Key="PaperMuted">#62606A</Color>
+            <SolidColorBrush x:Key="PaperBrush" Color="{StaticResource Paper}" />
+            <SolidColorBrush x:Key="InkBrush" Color="{StaticResource Ink}" />
+            <SolidColorBrush x:Key="PaperMutedBrush" Color="{StaticResource PaperMuted}" />
+            <Style x:Key="EditorialPanel" TargetType="Border">
+                <Setter Property="Background" Value="{StaticResource BgSurfaceBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="22" />
+                <Setter Property="Padding" Value="24" />
+            </Style>
+            <!-- Ledger structure / Orbit palette. Detail accent is not a financial status. -->
+            <Color x:Key="AccentDetail">#E5B2C9</Color>
+            <Color x:Key="AccentText">#E0B7D1</Color>
+            <SolidColorBrush x:Key="AccentDetailBrush" Color="{StaticResource AccentDetail}" />
+            <SolidColorBrush x:Key="AccentTextBrush" Color="{StaticResource AccentText}" />
+            <FontFamily x:Key="MetricFont">Segoe UI Variable Display, Segoe UI</FontFamily>
+            <LinearGradientBrush x:Key="OrbitSurfaceBrush" StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="{StaticResource BgElevated}" Offset="0" />
+                    <GradientStop Color="{StaticResource BgSurface}" Offset="0.6" />
+                    <GradientStop Color="{StaticResource BgPrimary}" Offset="1" />
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="ShellSurfaceBrush" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#18171D" Offset="0" />
+                <GradientStop Color="#0E0F13" Offset="1" />
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="AnalyticalCanvasBrush" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#30232C" Offset="0" />
+                <GradientStop Color="#201A21" Offset="0.55" />
+                <GradientStop Color="#14151A" Offset="1" />
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="SignalWashBrush" StartPoint="0,0" EndPoint="1,0">
+                <GradientStop Color="#2C2029" Offset="0" />
+                <GradientStop Color="#17171D" Offset="1" />
+            </LinearGradientBrush>
             <!-- KPI Card Gradient Brushes -->
             <LinearGradientBrush x:Key="KpiBalanceGradient" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#0C1220" Offset="0" />
-                <GradientStop Color="#0F172A" Offset="1" />
+                    <GradientStop Color="{StaticResource BgSurface}" Offset="0" />
+                    <GradientStop Color="{StaticResource BgElevated}" Offset="1" />
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="KpiProjectedGradient" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#0C1A2A" Offset="0" />
-                <GradientStop Color="#0A1628" Offset="1" />
+                    <GradientStop Color="{StaticResource BgSurface}" Offset="0" />
+                    <GradientStop Color="{StaticResource AccentSkyBlue}" Offset="1" />
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="KpiIncomeGradient" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#071A14" Offset="0" />
-                <GradientStop Color="#0A1F18" Offset="1" />
+                    <GradientStop Color="{StaticResource BgSurface}" Offset="0" />
+                    <GradientStop Color="{StaticResource AccentEmerald}" Offset="1" />
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="KpiExpenseGradient" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#1A0A14" Offset="0" />
-                <GradientStop Color="#1F0C18" Offset="1" />
+                    <GradientStop Color="{StaticResource BgSurface}" Offset="0" />
+                    <GradientStop Color="{StaticResource AccentRose}" Offset="1" />
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="KpiInvestedGradient" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#1A1408" Offset="0" />
-                <GradientStop Color="#1F180A" Offset="1" />
+                    <GradientStop Color="{StaticResource BgSurface}" Offset="0" />
+                    <GradientStop Color="{StaticResource AccentAmber}" Offset="1" />
             </LinearGradientBrush>
 
+            <!-- Native control templates retain keyboard, focus, disabled and pressed behavior. -->
+            <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="{StaticResource AccentCyan}" />
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="{StaticResource AccentCyan}" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="{StaticResource AccentRose}" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="{StaticResource AccentViolet}" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="{StaticResource BgPrimary}" />
+            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="{StaticResource BgSurface}" />
+            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="{StaticResource BgPrimary}" />
+            <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="{StaticResource AccentCyan}" />
+            <SolidColorBrush x:Key="ControlFillColorDefaultBrush" Color="{StaticResource BgElevated}" />
+            <SolidColorBrush x:Key="ControlFillColorSecondaryBrush" Color="{StaticResource BorderSubtle}" />
+            <SolidColorBrush x:Key="ControlStrokeColorDefaultBrush" Color="{StaticResource BorderSubtle}" />
+            <SolidColorBrush x:Key="TextControlBackground" Color="{StaticResource BgSurface}" />
+            <SolidColorBrush x:Key="TextControlBorderBrush" Color="{StaticResource BorderMuted}" />
+            <SolidColorBrush x:Key="ContentDialogBackground" Color="{StaticResource BgSurface}" />
+            <Style TargetType="Button">
+                <Setter Property="CornerRadius" Value="14" />
+                <Setter Property="MinHeight" Value="46" />
+                <Setter Property="Padding" Value="18,11" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style TargetType="TextBox">
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="MinHeight" Value="54" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+            </Style>
+            <Style TargetType="PasswordBox">
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="MinHeight" Value="54" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+            </Style>
+            <Style TargetType="ComboBox">
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="MinHeight" Value="40" />
+            </Style>
+            <Style TargetType="ListViewItem">
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="CornerRadius" Value="10" />
+            </Style>
+            <Style x:Key="EyebrowStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="CharacterSpacing" Value="150" />
+                <Setter Property="Foreground" Value="{StaticResource AccentCyanBrush}" />
+                <Setter Property="Margin" Value="0,0,0,6" />
+            </Style>
+            <Style x:Key="PageTitleStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="42" />
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="CharacterSpacing" Value="-18" />
+                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="SectionTitleStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="24" />
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="MetricStyle" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{StaticResource MetricFont}" />
+                <Setter Property="FontSize" Value="34" />
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="CharacterSpacing" Value="-30" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            </Style>
+            <Style x:Key="SurfacePanel" TargetType="Border">
+                <Setter Property="Background" Value="{StaticResource BgSurfaceBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="22" />
+                <Setter Property="Padding" Value="24" />
+            </Style>
+            <Style x:Key="CompactPanel" TargetType="Border">
+                <Setter Property="Background" Value="{StaticResource BgElevatedBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="18" />
+                <Setter Property="Padding" Value="20" />
+            </Style>
+            <Style x:Key="PrimaryButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="{StaticResource AccentCyanBrush}" />
+                <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+                <Setter Property="CornerRadius" Value="16" />
+                <Setter Property="MinHeight" Value="52" />
+                <Setter Property="Padding" Value="22,12" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style x:Key="GhostButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="{StaticResource BgElevatedBrush}" />
+                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource BorderMutedBrush}" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="16" />
+                <Setter Property="MinHeight" Value="52" />
+                <Setter Property="Padding" Value="18,9" />
+            </Style>
+            <Style x:Key="QuietButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="{StaticResource BgElevatedBrush}" />
+                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="MinHeight" Value="38" />
+                <Setter Property="Padding" Value="16,9" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
             <Style x:Key="RecurringFlyoutStyle" TargetType="FlyoutPresenter">
                 <Setter Property="Background" Value="{StaticResource BgElevatedBrush}" />
                 <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />

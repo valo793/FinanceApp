@@ -9,7 +9,7 @@
     RequestedTheme="Dark"
     Style="{ThemeResource DefaultContentDialogStyle}">
 
-    <StackPanel Spacing="16" Width="320" Margin="0,10,0,0">
+    <StackPanel Spacing="20" Width="360" Margin="0,10,0,0">
         <TextBox x:Name="NameInput" 
                  Header="Nome da Conta *" 
                  PlaceholderText="Ex: Banco do Brasil"

@@ -10,7 +10,7 @@
     <Platforms>x64</Platforms>
     <RootNamespace>FinanceApp.Desktop</RootNamespace>
     <WindowsPackageType>None</WindowsPackageType>
-    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
   </PropertyGroup>
   <ItemGroup>
@@ -23,4 +23,13 @@
   <ItemGroup>
     <ProjectReference Include="..\FinanceApp.Contracts\FinanceApp.Contracts.csproj" />
   </ItemGroup>
+  <Target Name="CopyCompiledXamlToPublishDirectory" AfterTargets="Publish">
+    <ItemGroup>
+      <_CompiledXamlToPublish Include="$(TargetDir)**\*.xbf" />
+    </ItemGroup>
+    <Copy
+      SourceFiles="@(_CompiledXamlToPublish)"
+      DestinationFiles="@(_CompiledXamlToPublish->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')"
+      SkipUnchangedFiles="true" />
+  </Target>
 </Project>

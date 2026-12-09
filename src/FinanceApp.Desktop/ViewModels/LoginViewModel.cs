@@ -7,8 +7,9 @@ namespace FinanceApp.Desktop.ViewModels;
 
 public partial class LoginViewModel(ApiClient apiClient) : ObservableObject
 {
-    [ObservableProperty] private string email = "demo@financeapp.local";
-    [ObservableProperty] private string password = "StrongPassword123!";
+[ObservableProperty] private string email = string.Empty;
+[ObservableProperty] private string password = string.Empty;
+[ObservableProperty] private bool trustDevice;
     [ObservableProperty] private string? statusMessage;
     [ObservableProperty] private bool isBusy;
 
@@ -28,7 +29,7 @@ public partial class LoginViewModel(ApiClient apiClient) : ObservableObject
                 Email = Email,
                 Password = Password,
                 DeviceName = Environment.MachineName,
-                TrustDevice = true
+TrustDevice = this.TrustDevice
             });
 
             if (response is not null && response.RequiresMfa)
@@ -88,7 +89,7 @@ public partial class LoginViewModel(ApiClient apiClient) : ObservableObject
                 Email = Email,
                 Password = Password,
                 DeviceName = Environment.MachineName,
-                TrustDevice = true
+TrustDevice = this.TrustDevice
             });
 
             StatusMessage = "Cadastro realizado com sucesso.";

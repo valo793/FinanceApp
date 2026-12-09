@@ -15,15 +15,19 @@ public sealed partial class DonutChart : UserControl
 {
     private List<ChartDataPoint>? _points;
 
-    private static readonly Color[] PredefinedColors =
-    [
-        ColorHelper.FromArgb(255, 37, 99, 235),   // Blue
-        ColorHelper.FromArgb(255, 99, 102, 241),  // Indigo
-        ColorHelper.FromArgb(255, 5, 150, 105),   // Emerald
-        ColorHelper.FromArgb(255, 217, 119, 6),   // Amber
-        ColorHelper.FromArgb(255, 100, 116, 139),  // Slate
-        ColorHelper.FromArgb(255, 124, 58, 237)   // Violet
-    ];
+    private static readonly string[] PaletteKeys =
+        ["AccentCyan", "Paper", "AccentEmerald", "AccentAmber", "BorderMuted", "AccentViolet"];
+
+    private static Color PaletteColor(int index)
+    {
+        var key = PaletteKeys[index % PaletteKeys.Length];
+        return Application.Current.Resources.TryGetValue(key, out var value) && value is Color color
+            ? color
+            : ColorHelper.FromArgb(255, 243, 79, 153);
+    }
+
+    private static Color WithOpacity(Color color, byte opacity)
+        => ColorHelper.FromArgb(opacity, color.R, color.G, color.B);
 
     public static readonly DependencyProperty ItemsSourceProperty =
         DependencyProperty.Register(
@@ -74,7 +78,7 @@ public sealed partial class DonutChart : UserControl
             {
                 Width = 180,
                 Height = 180,
-                Stroke = new SolidColorBrush(ColorHelper.FromArgb(30, 255, 255, 255)),
+                Stroke = new SolidColorBrush(WithOpacity((Color)Application.Current.Resources["TextPrimary"], 30)),
                 StrokeThickness = 22
             };
             Canvas.SetLeft(placeholder, 30);
@@ -85,7 +89,7 @@ public sealed partial class DonutChart : UserControl
             {
                 Text = "Sem dados",
                 FontSize = 12,
-                Foreground = new SolidColorBrush(ColorHelper.FromArgb(150, 255, 255, 255)),
+                Foreground = new SolidColorBrush(WithOpacity((Color)Application.Current.Resources["TextPrimary"], 150)),
                 Width = 240,
                 TextAlignment = TextAlignment.Center
             };
@@ -104,7 +108,7 @@ public sealed partial class DonutChart : UserControl
         for (int i = 0; i < _points.Count; i++)
         {
             var pt = _points[i];
-            var color = PredefinedColors[i % PredefinedColors.Length];
+            var color = PaletteColor(i);
             var brush = new SolidColorBrush(color);
  
             double percentage = pt.Value / total;

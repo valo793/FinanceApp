@@ -6,11 +6,13 @@ using FinanceApp.Contracts.UserPreferences;
 using FinanceApp.Contracts.Auth;
 using FinanceApp.Desktop.Exceptions;
 using FinanceApp.Desktop.Services;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace FinanceApp.Desktop.ViewModels;
 
-public partial class SettingsViewModel(ApiClient apiClient, InfoBarService infoBarService) : ObservableObject
+public partial class SettingsViewModel(
+    ApiClient apiClient,
+    InfoBarService infoBarService,
+    SessionStorage sessionStorage) : ObservableObject
 {
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private string? errorMessage;
@@ -48,7 +50,6 @@ public partial class SettingsViewModel(ApiClient apiClient, InfoBarService infoB
                 DefaultDashboardPeriod = prefs.DefaultDashboardPeriod;
             }
             
-            var sessionStorage = App.Host.Services.GetRequiredService<SessionStorage>();
             WindowMode = await sessionStorage.LoadWindowStateAsync();
 
             MfaEnabled = apiClient.MfaEnabled;
@@ -83,7 +84,6 @@ public partial class SettingsViewModel(ApiClient apiClient, InfoBarService infoB
 
             await apiClient.UpdatePreferencesAsync(request);
 
-            var sessionStorage = App.Host.Services.GetRequiredService<SessionStorage>();
             await sessionStorage.SaveWindowStateAsync(WindowMode);
 
             if (App.MainWindow is MainWindow mainWindow)

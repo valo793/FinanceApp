@@ -6,10 +6,17 @@ namespace FinanceApp.Desktop;
 
 public partial class App : Application
 {
+    private static readonly string StartupLogPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "FinanceApp",
+        "Logs",
+        "desktop-startup.log");
+
     public static IHost Host { get; } = Microsoft.Extensions.Hosting.Host
         .CreateDefaultBuilder()
         .ConfigureServices((_, services) =>
         {
+            services.AddSingleton<Services.SessionStorage>();
             services.AddSingleton<Services.ApiClient>();
             services.AddSingleton<Services.CacheService>();
             services.AddSingleton<Services.InfoBarService>();
@@ -27,13 +34,64 @@ public partial class App : Application
 
     public App()
     {
-        InitializeComponent();
+        LogStartup("App constructor started.");
+        UnhandledException += (_, eventArgs) =>
+        {
+            LogStartup($"Unhandled XAML exception:{Environment.NewLine}{eventArgs.Exception}");
+            if (Services.ContentDialogExtensions.IsConcurrentDialogException(eventArgs.Exception))
+            {
+                eventArgs.Handled = true;
+            }
+        };
+
+        try
+        {
+            InitializeComponent();
+            LogStartup("App resources initialized.");
+        }
+        catch (Exception exception)
+        {
+            LogStartup($"App resource initialization failed:{Environment.NewLine}{exception}");
+            throw;
+        }
     }
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
-        await Host.StartAsync();
-        MainWindow = new MainWindow();
-        MainWindow.Activate();
+        try
+        {
+            LogStartup("Host startup started.");
+            await Host.StartAsync();
+            LogStartup("Host started; creating main window.");
+            MainWindow = new MainWindow();
+            LogStartup("Main window created; activating.");
+            MainWindow.Activate();
+            LogStartup("Main window activated.");
+        }
+        catch (Exception exception)
+        {
+            LogStartup($"Desktop launch failed:{Environment.NewLine}{exception}");
+            throw;
+        }
+    }
+
+    private static void LogStartup(string message)
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(StartupLogPath)!;
+            Directory.CreateDirectory(directory);
+
+            if (File.Exists(StartupLogPath) && new FileInfo(StartupLogPath).Length > 1_048_576)
+            {
+                File.Move(StartupLogPath, $"{StartupLogPath}.previous", true);
+            }
+
+            File.AppendAllText(StartupLogPath, $"{DateTimeOffset.Now:O} {message}{Environment.NewLine}");
+        }
+        catch
+        {
+            // Startup diagnostics must never cause an application failure.
+        }
     }
 }

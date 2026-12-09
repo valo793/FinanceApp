@@ -2,20 +2,22 @@
     x:Class="FinanceApp.Desktop.Controls.LineChart"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    MinHeight="220"
     SizeChanged="UserControl_SizeChanged">
 
     <UserControl.Resources>
         <LinearGradientBrush x:Key="LineStrokeBrush" StartPoint="0,0" EndPoint="1,0">
-            <GradientStop Color="#00FFFF" Offset="0.0" />
-            <GradientStop Color="#8A2BE2" Offset="1.0" />
+            <GradientStop Color="{StaticResource AccentCyan}" Offset="0.0" />
+            <GradientStop Color="{StaticResource AccentViolet}" Offset="1.0" />
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="AreaFillBrush" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#2500FFFF" Offset="0.0" />
-            <GradientStop Color="#00000000" Offset="1.0" />
+            <GradientStop Color="{StaticResource AccentCyan}" Offset="0.0" />
+            <GradientStop Color="{StaticResource BgPrimary}" Offset="1.0" />
         </LinearGradientBrush>
     </UserControl.Resources>
 
     <Grid x:Name="ChartGrid" Margin="0,10,0,10">
+        <TextBlock x:Name="DataHint" Text="Ainda não há histórico para exibir." Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Top" TextWrapping="Wrap" Margin="48,8,16,0" />
         <!-- Canvas for drawing shapes -->
         <Canvas x:Name="ChartCanvas" Background="Transparent" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
             <!-- Grid Lines and Y-Axis Labels -->
@@ -25,7 +27,7 @@
             <Path x:Name="AreaPath" Fill="{StaticResource AreaFillBrush}" />
 
             <!-- Line Path -->
-            <Path x:Name="LinePath" Stroke="{StaticResource LineStrokeBrush}" StrokeThickness="3.5" StrokeLineJoin="Round" />
+<Path x:Name="LinePath" Stroke="{StaticResource AccentCyanBrush}" StrokeThickness="3.5" StrokeLineJoin="Round" />
 
             <!-- Points Markers (only on Hover or simple small circles) -->
             <Canvas x:Name="MarkersCanvas" />

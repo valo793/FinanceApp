@@ -62,7 +62,7 @@ public sealed partial class TransactionsPage : Page
                 Title = title
             };
 
-            var result = await dialog.ShowAsync();
+            var result = await dialog.ShowSafelyAsync(this);
             if (result == ContentDialogResult.Primary)
             {
                 if (string.IsNullOrWhiteSpace(dialog.Description) || dialog.Amount <= 0)
@@ -138,7 +138,7 @@ public sealed partial class TransactionsPage : Page
                 RequestedTheme = ElementTheme.Dark
             };
 
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            if (await dialog.ShowSafelyAsync(this) == ContentDialogResult.Primary)
             {
                 await ViewModel.DeleteTransactionCommand.ExecuteAsync(id);
                 var infoBarService = App.Host.Services.GetRequiredService<InfoBarService>();
@@ -150,7 +150,7 @@ public sealed partial class TransactionsPage : Page
     private async void NewExpenseCategory_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new AddCategoryDialog { IsExpense = true, XamlRoot = this.XamlRoot };
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        if (await dialog.ShowSafelyAsync(this) == ContentDialogResult.Primary)
         {
             if (!string.IsNullOrWhiteSpace(dialog.CategoryName))
             {
@@ -168,7 +168,7 @@ public sealed partial class TransactionsPage : Page
     private async void NewIncomeCategory_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new AddCategoryDialog { IsExpense = false, XamlRoot = this.XamlRoot };
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        if (await dialog.ShowSafelyAsync(this) == ContentDialogResult.Primary)
         {
             if (!string.IsNullOrWhiteSpace(dialog.CategoryName))
             {
@@ -198,7 +198,7 @@ public sealed partial class TransactionsPage : Page
                 RequestedTheme = ElementTheme.Dark
             };
 
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            if (await dialog.ShowSafelyAsync(this) == ContentDialogResult.Primary)
             {
                 await ViewModel.DeleteExpenseCategoryCommand.ExecuteAsync(id);
                 App.Host.Services.GetRequiredService<InfoBarService>().Success("Categoria de despesa apagada!");
@@ -221,7 +221,7 @@ public sealed partial class TransactionsPage : Page
                 RequestedTheme = ElementTheme.Dark
             };
 
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            if (await dialog.ShowSafelyAsync(this) == ContentDialogResult.Primary)
             {
                 await ViewModel.DeleteIncomeCategoryCommand.ExecuteAsync(id);
                 App.Host.Services.GetRequiredService<InfoBarService>().Success("Categoria de receita apagada!");

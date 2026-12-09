@@ -9,17 +9,17 @@
             <Canvas x:Name="GridLinesCanvas" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
             <Canvas x:Name="CandlesCanvas" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
             
-            <Border x:Name="TooltipBorder" 
-                    Background="#1E1E1E" 
-                    BorderBrush="#333333" 
-                    BorderThickness="1" 
-                    Padding="10,6" 
-                    CornerRadius="6" 
-                    Visibility="Collapsed" 
+            <Border x:Name="TooltipBorder"
+                    Background="{StaticResource BgElevatedBrush}"
+                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    BorderThickness="1"
+                    Padding="10,6"
+                    CornerRadius="6"
+                    Visibility="Collapsed"
                     Canvas.ZIndex="10">
                 <StackPanel>
-                    <TextBlock x:Name="TooltipDate" FontSize="11" Foreground="#888888" />
-                    <TextBlock x:Name="TooltipOHLC" FontSize="12" Foreground="#FFFFFF" />
+                    <TextBlock x:Name="TooltipDate" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                    <TextBlock x:Name="TooltipOHLC" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
                 </StackPanel>
             </Border>
         </Canvas>

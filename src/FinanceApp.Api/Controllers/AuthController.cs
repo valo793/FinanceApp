@@ -27,7 +27,8 @@ public sealed class AuthController(
     {
         await validator.ValidateAndThrowAsync(request, cancellationToken);
 
-        var exists = await dbContext.Users.AnyAsync(x => x.Email == request.Email.Trim().ToLower(), cancellationToken);
+        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
+        var exists = await dbContext.Users.AnyAsync(x => x.Email == normalizedEmail, cancellationToken);
         if (exists)
             return Conflict(new ProblemDetails { Title = "E-mail já cadastrado.", Status = 409 });
 
@@ -37,7 +38,20 @@ public sealed class AuthController(
         dbContext.Users.Add(user);
         dbContext.UserProfiles.Add(profile);
         dbContext.UserPreferences.Add(preference);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            dbContext.ChangeTracker.Clear();
+            if (await dbContext.Users.AsNoTracking().AnyAsync(x => x.Email == normalizedEmail, cancellationToken))
+            {
+                return Conflict(new ProblemDetails { Title = "E-mail já cadastrado.", Status = 409 });
+            }
+
+            throw;
+        }
 
         // Seed default checking account
         var account = new Account(user.Id, "Corretora XP", "checking", "BRL", 50000.00m, true, true);

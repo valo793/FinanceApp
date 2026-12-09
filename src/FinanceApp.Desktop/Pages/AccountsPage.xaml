@@ -1,27 +1,24 @@
 <Page
     x:Class="FinanceApp.Desktop.Pages.AccountsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid Padding="24">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:layout="using:FinanceApp.Desktop.Services"
+    NavigationCacheMode="Required">
+    <Grid Padding="32,92,32,122" MaxWidth="1560" HorizontalAlignment="Stretch" Background="{StaticResource BgCanvasBrush}" layout:EditorialMotion.Enabled="True">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Margin="0,0,0,16">
+        <Grid Grid.Row="0" Margin="0,0,0,14" layout:AdaptiveHeader.Enabled="True">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0" Text="Contas"
-                       FontSize="28" FontWeight="SemiBold"
-                       Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Content="Nova Conta"
-                    Background="{StaticResource AccentCyanBrush}"
-                    Foreground="Black"
-                    Padding="16,8"
-                    CornerRadius="8"
+            <StackPanel Grid.Column="0" Spacing="3" Margin="0,0,16,0"><TextBlock Text="CONTAS / SUA BASE FINANCEIRA" Style="{StaticResource EyebrowStyle}" /><TextBlock Text="Diferentes contas. Uma visão." Style="{StaticResource PageTitleStyle}" VerticalAlignment="Center" /></StackPanel>
+            <Button Grid.Column="1" Content="Nova conta"
+                    Style="{StaticResource PrimaryButtonStyle}"
                     Click="AddAccount_Click"
                     VerticalAlignment="Center"/>
         </Grid>
@@ -30,42 +27,36 @@
                      Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
                      Margin="0,8,0,8" />
 
-        <ListView Grid.Row="2"
+        <GridView Grid.Row="2" SelectionMode="None"
                   ItemsSource="{x:Bind ViewModel.Accounts, Mode=OneWay}"
                   Background="Transparent">
-            <ListView.ItemTemplate>
+            <GridView.ItemsPanel><ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" ItemWidth="330" /></ItemsPanelTemplate></GridView.ItemsPanel>
+            <GridView.ItemContainerStyle><Style TargetType="GridViewItem"><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Margin" Value="0,0,12,12" /><Setter Property="Padding" Value="0" /></Style></GridView.ItemContainerStyle>
+            <GridView.ItemTemplate>
                 <DataTemplate>
-                    <Border Padding="12" Background="{StaticResource BgSurfaceBrush}" CornerRadius="8" Margin="0,4,0,4">
-                        <Grid ColumnSpacing="16">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="{Binding Name}" FontSize="16" Foreground="{StaticResource TextPrimaryBrush}" />
-                                <TextBlock Text="{Binding AccountType}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                    <Border Style="{StaticResource SurfacePanel}" MinHeight="210" layout:HoverMotion.Enabled="True">
+                        <Grid RowSpacing="14">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="{Binding AccountType, Converter={StaticResource DisplayValueConverter}, ConverterParameter=AccountType}" FontSize="11" CharacterSpacing="100" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitleStyle}" />
                             </StackPanel>
-                            <TextBlock Grid.Column="1" Text="{Binding CurrentBalanceCached}" FontSize="16" Foreground="{StaticResource AccentCyanBrush}" VerticalAlignment="Center" />
-                            <Border Grid.Column="2" Padding="8,4" CornerRadius="6" Background="{StaticResource BgElevatedBrush}" VerticalAlignment="Center" Margin="0,0,16,0">
-                                <TextBlock Text="{Binding CurrencyCode}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
-                            </Border>
-                            <ToggleSwitch Grid.Column="3" 
-                                          IsOn="{Binding IsActive, Mode=OneWay}" 
-                                          OnContent="Ativa" 
-                                          OffContent="Inativa" 
-                                          Toggled="AccountActive_Toggled" 
-                                          Tag="{Binding}" 
-                                          VerticalAlignment="Center" />
+                            <StackPanel Grid.Row="1" Spacing="8" Margin="0,8">
+                                <TextBlock Text="SALDO ATUAL" FontSize="10" CharacterSpacing="130" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding CurrentBalanceCached, Converter={StaticResource DisplayValueConverter}}" Style="{StaticResource MetricStyle}" />
+                            </StackPanel>
+                            <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding CurrencyCode}" Foreground="{StaticResource AccentDetailBrush}" VerticalAlignment="Center" />
+                                <ToggleSwitch Grid.Column="1" IsOn="{Binding IsActive, Mode=OneWay}" OnContent="Ativa" OffContent="Inativa" Toggled="AccountActive_Toggled" Tag="{Binding}" />
+                            </Grid>
                         </Grid>
                     </Border>
                 </DataTemplate>
-            </ListView.ItemTemplate>
-        </ListView>
+            </GridView.ItemTemplate>
+        </GridView>
 
         <TextBlock Grid.Row="2" Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-                   Foreground="{StaticResource AccentVioletBrush}"
+                   Foreground="{StaticResource AccentTextBrush}"
                    VerticalAlignment="Bottom" />
     </Grid>
 </Page>

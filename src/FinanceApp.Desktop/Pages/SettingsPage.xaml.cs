@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using FinanceApp.Contracts.Auth;
+using FinanceApp.Desktop.Services;
 
 namespace FinanceApp.Desktop.Pages;
 
@@ -91,7 +92,7 @@ public sealed partial class SettingsPage : Page
                 RequestedTheme = ElementTheme.Dark
             };
 
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            if (await dialog.ShowSafelyAsync(this) == ContentDialogResult.Primary)
             {
                 var code = codeBox.Text.Trim();
                 if (string.IsNullOrEmpty(code)) return;
@@ -158,7 +159,7 @@ public sealed partial class SettingsPage : Page
                 RequestedTheme = ElementTheme.Dark
             };
 
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            if (await dialog.ShowSafelyAsync(this) == ContentDialogResult.Primary)
             {
                 var code = codeBox.Text.Trim();
                 if (string.IsNullOrEmpty(code)) return;

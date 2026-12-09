@@ -1,7 +1,6 @@
-using System;
-using FinanceApp.Desktop.ViewModels;
-using FinanceApp.Desktop.Services;
 using FinanceApp.Contracts.Accounts;
+using FinanceApp.Desktop.Services;
+using FinanceApp.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
 
@@ -9,6 +8,8 @@ namespace FinanceApp.Desktop.Pages;
 
 public sealed partial class AccountsPage : Page
 {
+    private readonly HashSet<Guid> _pendingAccountToggles = [];
+
     public AccountsViewModel ViewModel { get; }
 
     public AccountsPage()
@@ -20,45 +21,49 @@ public sealed partial class AccountsPage : Page
 
     private async void AddAccount_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
-        var dialog = new AddAccountDialog
+        var dialog = new AddAccountDialog();
+        var result = await dialog.ShowSafelyAsync(this);
+        if (result != ContentDialogResult.Primary || string.IsNullOrWhiteSpace(dialog.AccountName))
         {
-            XamlRoot = this.XamlRoot
+            return;
+        }
+
+        var request = new CreateAccountRequest
+        {
+            Name = dialog.AccountName,
+            AccountType = dialog.AccountType,
+            OpeningBalance = dialog.OpeningBalance,
+            CurrencyCode = dialog.CurrencyCode,
+            IncludeInNetWorth = dialog.IncludeInNetWorth,
+            IsManual = true
         };
 
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary)
-        {
-            if (string.IsNullOrWhiteSpace(dialog.AccountName))
-            {
-                return;
-            }
-
-            var request = new CreateAccountRequest
-            {
-                Name = dialog.AccountName,
-                AccountType = dialog.AccountType,
-                OpeningBalance = dialog.OpeningBalance,
-                CurrencyCode = dialog.CurrencyCode,
-                IncludeInNetWorth = dialog.IncludeInNetWorth,
-                IsManual = true
-            };
-            
-            await ViewModel.CreateAccountCommand.ExecuteAsync(request);
-            var infoBarService = App.Host.Services.GetRequiredService<InfoBarService>();
-            infoBarService.Success("Conta criada com sucesso!");
-        }
+        await ViewModel.CreateAccountCommand.ExecuteAsync(request);
+        App.Host.Services.GetRequiredService<InfoBarService>().Success("Conta criada com sucesso!");
     }
 
     private async void AccountActive_Toggled(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
-        if (sender is ToggleSwitch toggle && toggle.Tag is AccountDto dto)
+        if (sender is not ToggleSwitch toggle || toggle.Tag is not AccountDto dto)
         {
-            if (dto.IsActive == toggle.IsOn)
-            {
-                return;
-            }
+            return;
+        }
 
-            // Only confirm when deactivating (turning off)
+        // A binding can raise Toggled while a recycled item is being initialized.
+        // Only a focused control represents an explicit user interaction.
+        if (!toggle.IsLoaded || toggle.FocusState == Microsoft.UI.Xaml.FocusState.Unfocused || dto.IsActive == toggle.IsOn)
+        {
+            return;
+        }
+
+        if (!_pendingAccountToggles.Add(dto.Id))
+        {
+            SetToggleWithoutNotification(toggle, dto.IsActive);
+            return;
+        }
+
+        try
+        {
             if (!toggle.IsOn)
             {
                 var confirmDialog = new ContentDialog
@@ -68,16 +73,12 @@ public sealed partial class AccountsPage : Page
                     PrimaryButtonText = "Desativar",
                     CloseButtonText = "Cancelar",
                     DefaultButton = ContentDialogButton.Close,
-                    XamlRoot = this.XamlRoot,
                     RequestedTheme = Microsoft.UI.Xaml.ElementTheme.Dark
                 };
 
-                if (await confirmDialog.ShowAsync() != ContentDialogResult.Primary)
+                if (await confirmDialog.ShowSafelyAsync(this) != ContentDialogResult.Primary)
                 {
-                    // Revert the toggle state without triggering event
-                    toggle.Toggled -= AccountActive_Toggled;
-                    toggle.IsOn = true;
-                    toggle.Toggled += AccountActive_Toggled;
+                    SetToggleWithoutNotification(toggle, dto.IsActive);
                     return;
                 }
             }
@@ -95,8 +96,25 @@ public sealed partial class AccountsPage : Page
             };
 
             await ViewModel.UpdateAccountCommand.ExecuteAsync((dto.Id, request));
-            var infoBarService = App.Host.Services.GetRequiredService<InfoBarService>();
-            infoBarService.Success(toggle.IsOn ? $"Conta \"{dto.Name}\" reativada!" : $"Conta \"{dto.Name}\" desativada!");
+            App.Host.Services.GetRequiredService<InfoBarService>().Success(
+                toggle.IsOn ? $"Conta \"{dto.Name}\" reativada!" : $"Conta \"{dto.Name}\" desativada!");
         }
+        catch (Exception exception)
+        {
+            SetToggleWithoutNotification(toggle, dto.IsActive);
+            App.Host.Services.GetRequiredService<InfoBarService>()
+                .Error($"Não foi possível alterar a conta: {exception.Message}");
+        }
+        finally
+        {
+            _pendingAccountToggles.Remove(dto.Id);
+        }
+    }
+
+    private void SetToggleWithoutNotification(ToggleSwitch toggle, bool isOn)
+    {
+        toggle.Toggled -= AccountActive_Toggled;
+        toggle.IsOn = isOn;
+        toggle.Toggled += AccountActive_Toggled;
     }
 }

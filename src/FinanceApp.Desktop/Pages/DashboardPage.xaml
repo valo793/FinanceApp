@@ -4,128 +4,127 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:FinanceApp.Desktop.Controls"
     xmlns:converters="using:FinanceApp.Desktop.Converters"
-    xmlns:dash="using:FinanceApp.Contracts.Dashboards">
+    xmlns:layout="using:FinanceApp.Desktop.Services"
+    NavigationCacheMode="Required">
 
     <Page.Resources>
         <converters:NullableDecimalToVisibilityConverter x:Key="NullableDecimalToVisibilityConverter" />
     </Page.Resources>
 
-    <ScrollViewer>
-        <StackPanel Spacing="20" Padding="24">
-            <Grid Margin="0,0,0,16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+    <ScrollViewer x:Name="PageScroll"
+                  Background="{StaticResource BgCanvasBrush}"
+                  HorizontalScrollMode="Disabled"
+                  HorizontalScrollBarVisibility="Disabled"
+                  HorizontalContentAlignment="Stretch">
+        <StackPanel Width="{Binding ActualWidth, ElementName=PageScroll}"
+                    MaxWidth="1560"
+                    HorizontalAlignment="Center"
+Padding="32,92,32,122"
+                    Spacing="14"
+                    layout:EditorialMotion.Enabled="True">
 
-                <TextBlock Grid.Column="0" Text="Dashboard"
-                           FontSize="28"
-                           FontWeight="SemiBold"
-                           Foreground="{StaticResource TextPrimaryBrush}"
-                           VerticalAlignment="Center" />
-
+            <Grid Margin="0,0,0,4" layout:AdaptiveHeader.Enabled="True">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <StackPanel Spacing="3">
+                    <TextBlock Text="DEZEMBRO / 2026" Style="{StaticResource EyebrowStyle}" />
+                    <TextBlock Text="A vida financeira, por inteiro." Style="{StaticResource PageTitleStyle}" />
+                </StackPanel>
                 <Button Grid.Column="1"
+                        Style="{StaticResource GhostButtonStyle}"
                         Command="{x:Bind ViewModel.ToggleValuesVisibilityCommand}"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        Padding="8"
                         VerticalAlignment="Center"
-                        ToolTipService.ToolTip="Alternar visibilidade dos valores do painel (Ocultar/Exibir).">
-                    <FontIcon Glyph="{x:Bind ViewModel.VisibilityGlyph, Mode=OneWay}"
-                              FontFamily="Segoe MDL2 Assets"
-                              FontSize="20" />
+                        ToolTipService.ToolTip="Ocultar ou exibir valores">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="{x:Bind ViewModel.VisibilityGlyph, Mode=OneWay}" FontSize="15" />
+                        <TextBlock Text="{x:Bind ViewModel.VisibilityText, Mode=OneWay}" />
+                    </StackPanel>
                 </Button>
             </Grid>
 
-            <ProgressBar IsIndeterminate="True"
-                          Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+            <ProgressBar Height="2" IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
 
-            <Grid ColumnSpacing="16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+            <Grid ColumnSpacing="14" layout:AdaptiveHeader.Enabled="True">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="1.45*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
 
-                <Border Grid.Column="0" Padding="16" CornerRadius="16" Background="{StaticResource BgSurfaceBrush}">
-                    <StackPanel>
-                        <TextBlock Text="Saldo atual" Foreground="{StaticResource TextSecondaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.CurrentBalanceText, Mode=OneWay}" FontSize="24" Foreground="{StaticResource TextPrimaryBrush}" />
-                    </StackPanel>
+                <Border Grid.Column="0"
+                        MinHeight="216"
+                        Padding="24"
+                        CornerRadius="16"
+                        Background="{StaticResource AnalyticalCanvasBrush}"
+                        BorderBrush="{StaticResource BorderMutedBrush}"
+                        BorderThickness="1"
+                        layout:HoverMotion.Enabled="True">
+                    <Grid>
+                        <controls:OrbitSignature Width="150" Height="150" HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="0.68" IsHitTestVisible="False" />
+                        <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <TextBlock Text="SALDO DISPONÍVEL" FontSize="11" CharacterSpacing="100" FontWeight="SemiBold" Foreground="{StaticResource AccentDetailBrush}" />
+                            <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="4">
+                                <TextBlock Text="{x:Bind ViewModel.CurrentBalanceText, Mode=OneWay}" FontFamily="{StaticResource MetricFont}" FontSize="56" CharacterSpacing="-35" TextWrapping="Wrap" Foreground="{StaticResource TextPrimaryBrush}" />
+                            </StackPanel>
+                            <Grid Grid.Row="2">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="Após pendências" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                <Border Grid.Column="1" Margin="14,0,0,0" Padding="10,5" CornerRadius="12" Background="#160B0C10">
+                                    <TextBlock Text="{x:Bind ViewModel.ProjectedBalanceText, Mode=OneWay}" FontFamily="{StaticResource MetricFont}" FontSize="16" Foreground="{StaticResource TextSecondaryBrush}" />
+                                </Border>
+                            </Grid>
+                        </Grid>
+                    </Grid>
                 </Border>
 
-                <Border Grid.Column="1" Padding="16" CornerRadius="16" Background="{StaticResource BgSurfaceBrush}">
-                    <StackPanel>
-                        <TextBlock Text="Saldo projetado" Foreground="{StaticResource TextSecondaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.ProjectedBalanceText, Mode=OneWay}" FontSize="24" Foreground="{StaticResource TextPrimaryBrush}" />
-                    </StackPanel>
-                </Border>
-
-                <Border Grid.Column="2" Padding="16" CornerRadius="16" Background="{StaticResource BgSurfaceBrush}">
-                    <StackPanel>
-                        <TextBlock Text="Receitas do mês" Foreground="{StaticResource TextSecondaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.MonthIncomeText, Mode=OneWay}" FontSize="24" Foreground="{StaticResource AccentCyanBrush}" />
-                    </StackPanel>
-                </Border>
-
-                <Border Grid.Column="3" Padding="16" CornerRadius="16" Background="{StaticResource BgSurfaceBrush}">
-                    <StackPanel>
-                        <TextBlock Text="Despesas do mês" Foreground="{StaticResource TextSecondaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.MonthExpensesText, Mode=OneWay}" FontSize="24" Foreground="{StaticResource AccentVioletBrush}" />
-                    </StackPanel>
+                <Border Grid.Column="1" MinHeight="216" Padding="24" CornerRadius="22" Background="{StaticResource PaperBrush}" BorderThickness="0" layout:HoverMotion.Enabled="True">
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Text="Patrimônio investido" FontSize="16" Foreground="{StaticResource InkBrush}" />
+                        <TextBlock Grid.Row="1" Text="{x:Bind ViewModel.InvestedNetWorthText, Mode=OneWay}" FontFamily="{StaticResource MetricFont}" FontSize="42" CharacterSpacing="-25" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Row="2" Text="Posição consolidada da sua carteira" FontSize="12" Foreground="{StaticResource PaperMutedBrush}" />
+                    </Grid>
                 </Border>
             </Grid>
 
-            <!-- Row 2: Cash Flow and Expense Distribution Charts -->
-            <Grid ColumnSpacing="16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="2*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+            <Grid ColumnSpacing="14" layout:AdaptiveHeader.Enabled="True">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="2.05*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
 
-                <Border Grid.Column="0" Padding="20" CornerRadius="16" Background="{StaticResource BgSurfaceBrush}">
-                    <StackPanel Spacing="10">
-                        <StackPanel>
-                            <TextBlock Text="Fluxo de Caixa Histórico" FontSize="18" Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock Text="{x:Bind ViewModel.NetResultText, Mode=OneWay}" FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" />
-                        </StackPanel>
-                        <controls:LineChart ItemsSource="{x:Bind ViewModel.CashflowPoints, Mode=OneWay}" />
+                <Border Grid.Column="0"
+                        Padding="20"
+                        CornerRadius="16"
+                        Background="{StaticResource AnalyticalCanvasBrush}"
+                        BorderThickness="0"
+                        layout:HoverMotion.Enabled="True">
+                    <StackPanel Spacing="6">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="EVOLUÇÃO / FLUXO DE CAIXA" FontSize="10" CharacterSpacing="140" FontWeight="SemiBold" Foreground="#DCE7F2" />
+                                <TextBlock Text="Ritmo do seu caixa." FontSize="22" FontWeight="SemiBold" Foreground="White" />
+                            </StackPanel>
+                            <Border Grid.Column="1" Padding="10,5" CornerRadius="12" Background="#33101822" BorderThickness="0" VerticalAlignment="Top">
+                                <TextBlock Text="HISTÓRICO" FontSize="9" CharacterSpacing="100" Foreground="#E2EBF5" />
+                            </Border>
+                        </Grid>
+                        <controls:LineChart Height="286" LineColor="{StaticResource AccentCyan}" ItemsSource="{x:Bind ViewModel.CashflowPoints, Mode=OneWay}" />
                     </StackPanel>
                 </Border>
 
-                <Border Grid.Column="1" Padding="20" CornerRadius="16" Background="{StaticResource BgSurfaceBrush}">
-                    <StackPanel Spacing="10">
-                        <TextBlock Text="Distribuição de Despesas" FontSize="18" Foreground="{StaticResource TextPrimaryBrush}" />
+                <Border Grid.Column="1" Style="{StaticResource SurfacePanel}" layout:HoverMotion.Enabled="True">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="DISTRIBUIÇÃO / DESPESAS" Style="{StaticResource EyebrowStyle}" />
+                        <TextBlock Text="Para onde foi." Style="{StaticResource SectionTitleStyle}" />
                         <controls:DonutChart ItemsSource="{x:Bind ViewModel.ExpenseByCategoryPoints, Mode=OneWay}" />
-
-                        <!-- Category Budget Progress list -->
-                        <ListView ItemsSource="{x:Bind ViewModel.Overview.ExpenseByCategory, Mode=OneWay}"
-                                  SelectionMode="None"
-                                  IsItemClickEnabled="False"
-                                  Margin="0,16,0,0">
+                        <ListView ItemsSource="{x:Bind ViewModel.Overview.ExpenseByCategory, Mode=OneWay}" SelectionMode="None" IsItemClickEnabled="False" Margin="0,6,0,0">
                             <ListView.ItemTemplate>
                                 <DataTemplate>
-                                    <StackPanel Spacing="6" Margin="0,4,0,8">
+                                    <StackPanel Spacing="5" Margin="0,3,0,7">
                                         <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" />
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                                                <TextBlock Text="R$" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Bottom" />
-                                                <TextBlock Text="{Binding Amount}" FontSize="13" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" />
-                                                <TextBlock Text="/" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Visibility="{Binding BudgetLimit, Converter={StaticResource NullableDecimalToVisibilityConverter}}" VerticalAlignment="Bottom" />
-                                                <TextBlock Text="{Binding BudgetLimit}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Visibility="{Binding BudgetLimit, Converter={StaticResource NullableDecimalToVisibilityConverter}}" VerticalAlignment="Bottom" />
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="12" />
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="3">
+                                                <TextBlock Text="R$" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                <TextBlock Text="{Binding Amount}" FontFamily="{StaticResource MetricFont}" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
                                             </StackPanel>
                                         </Grid>
-                                        <ProgressBar Value="{Binding BudgetPercentage}"
-                                                     Maximum="100"
-                                                     Height="4"
-                                                     CornerRadius="2"
-                                                     Foreground="{StaticResource AccentVioletBrush}"
-                                                     Visibility="{Binding BudgetLimit, Converter={StaticResource NullableDecimalToVisibilityConverter}}" />
+                                        <ProgressBar Value="{Binding BudgetPercentage}" Maximum="100" Height="3" CornerRadius="2" Foreground="{StaticResource AccentTextBrush}" Visibility="{Binding BudgetLimit, Converter={StaticResource NullableDecimalToVisibilityConverter}}" />
                                     </StackPanel>
                                 </DataTemplate>
                             </ListView.ItemTemplate>
@@ -134,47 +133,40 @@
                 </Border>
             </Grid>
 
-            <!-- Row 2.5: Fluxo de Caixa e Variação (Gráfico de Cascata) -->
-            <Border Padding="20" CornerRadius="16" Background="{StaticResource BgSurfaceBrush}">
-                <StackPanel Spacing="10">
-                    <TextBlock Text="Conciliação de Patrimônio e Fluxo de Caixa" FontSize="18" Foreground="{StaticResource TextPrimaryBrush}" />
+            <Border Style="{StaticResource SurfacePanel}" layout:HoverMotion.Enabled="True">
+                <StackPanel Spacing="6">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Spacing="3"><TextBlock Text="CONCILIAÇÃO / PATRIMÔNIO" Style="{StaticResource EyebrowStyle}" /><TextBlock Text="Como o saldo se formou." Style="{StaticResource SectionTitleStyle}" /></StackPanel>
+                        <TextBlock Grid.Column="1" Text="ENTRADAS  ·  SAÍDAS  ·  SALDO" FontSize="9" CharacterSpacing="90" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                    </Grid>
                     <controls:WaterfallChart ItemsSource="{x:Bind ViewModel.WaterfallPoints, Mode=OneWay}" />
                 </StackPanel>
             </Border>
 
-            <!-- Row 3: Net Worth Projection and Recurrences -->
-            <Grid ColumnSpacing="16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="2*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <Border Grid.Column="0" Padding="20" CornerRadius="16" Background="{StaticResource BgSurfaceBrush}">
-                    <StackPanel Spacing="10">
-                        <TextBlock Text="Projeção de Patrimônio Líquido (30 dias)" FontSize="18" Foreground="{StaticResource TextPrimaryBrush}" />
-                        <controls:LineChart ItemsSource="{x:Bind ViewModel.NetWorthPoints, Mode=OneWay}" />
+            <Grid ColumnSpacing="14" layout:AdaptiveHeader.Enabled="True">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="2.05*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Style="{StaticResource SurfacePanel}" layout:HoverMotion.Enabled="True">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="PROJEÇÃO / 30 DIAS" Style="{StaticResource EyebrowStyle}" />
+                        <TextBlock Text="Patrimônio líquido projetado." Style="{StaticResource SectionTitleStyle}" />
+                        <controls:LineChart Height="238" LineColor="{StaticResource AccentDetail}" ItemsSource="{x:Bind ViewModel.NetWorthPoints, Mode=OneWay}" />
                     </StackPanel>
                 </Border>
-
-                <Border Grid.Column="1" Padding="20" CornerRadius="16" Background="{StaticResource BgSurfaceBrush}">
-                    <StackPanel Spacing="16" VerticalAlignment="Center">
-                        <StackPanel>
-                            <TextBlock Text="Recorrências Pendentes" FontSize="18" Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock Text="Próximos compromissos agendados" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                <Border Grid.Column="1" Padding="20" CornerRadius="14" Background="{StaticResource SignalWashBrush}" BorderThickness="0" layout:HoverMotion.Enabled="True">
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Text="AGENDA / PRÓXIMOS PASSOS" FontSize="10" CharacterSpacing="120" Foreground="#D6E1EC" />
+                        <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="8">
+                            <TextBlock Text="{x:Bind ViewModel.PendingRecurrencesText, Mode=OneWay}" FontFamily="{StaticResource MetricFont}" FontSize="46" Foreground="White" />
+                            <TextBlock Text="transações aguardando materialização" FontSize="13" Foreground="#CFD9E4" TextWrapping="Wrap" />
                         </StackPanel>
-                        <Border Padding="16" CornerRadius="12" Background="{StaticResource BgElevatedBrush}" BorderThickness="1" BorderBrush="{StaticResource BorderSubtleBrush}">
-                            <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="{x:Bind ViewModel.PendingRecurrencesText, Mode=OneWay}" FontSize="28" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Center" />
-                                <TextBlock Text="transações a materializar" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,4,0,0" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
+                        <TextBlock Grid.Row="2" Text="Revise seus compromissos recorrentes antes do fechamento." FontSize="11" Foreground="#B8C5D2" TextWrapping="Wrap" />
+                    </Grid>
                 </Border>
             </Grid>
 
-            <TextBlock Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-                       Foreground="{StaticResource AccentVioletBrush}"
-                       TextWrapping="Wrap" />
+            <TextBlock Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" Foreground="{StaticResource AccentTextBrush}" TextWrapping="Wrap" />
         </StackPanel>
     </ScrollViewer>
 </Page>

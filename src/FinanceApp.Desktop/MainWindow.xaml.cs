@@ -5,6 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Windowing;
 using System;
 using System.Collections.Generic;
@@ -15,9 +17,16 @@ namespace FinanceApp.Desktop;
 
 public sealed partial class MainWindow : Window
 {
+    private readonly bool _animationsEnabled;
+
     public MainWindow()
     {
         InitializeComponent();
+        _animationsEnabled = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
+
+        // Keep navigation instant when Windows animations are disabled.
+        if (!_animationsEnabled)
+            RootFrame.ContentTransitions.Clear();
 
         // Register InfoBar
         var infoBarService = App.Host.Services.GetRequiredService<InfoBarService>();
@@ -28,7 +37,9 @@ public sealed partial class MainWindow : Window
 
         // Start with login page, hide nav
         NavView.IsPaneVisible = false;
-        RootFrame.Navigate(typeof(LoginPage));
+        NavView.AlwaysShowHeader = false;
+        ShellChrome.Visibility = Visibility.Collapsed;
+        NavigateTo(typeof(LoginPage), clearHistory: true);
 
         // Subscribe to login success
         var loginVm = App.Host.Services.GetRequiredService<LoginViewModel>();
@@ -37,7 +48,9 @@ public sealed partial class MainWindow : Window
             DispatcherQueue.TryEnqueue(() =>
             {
                 NavView.IsPaneVisible = true;
-                RootFrame.Navigate(typeof(DashboardPage));
+                NavView.AlwaysShowHeader = true;
+                ShellChrome.Visibility = Visibility.Visible;
+                NavigateTo(typeof(DashboardPage), clearHistory: true);
             });
         };
 
@@ -90,7 +103,9 @@ public sealed partial class MainWindow : Window
             DispatcherQueue.TryEnqueue(() =>
             {
                 NavView.IsPaneVisible = true;
-                RootFrame.Navigate(typeof(DashboardPage));
+                NavView.AlwaysShowHeader = true;
+                ShellChrome.Visibility = Visibility.Visible;
+                NavigateTo(typeof(DashboardPage), clearHistory: true);
             });
         }
     }
@@ -116,7 +131,7 @@ public sealed partial class MainWindow : Window
                 "settings" => typeof(SettingsPage),
                 _ => typeof(DashboardPage)
             };
-            RootFrame.Navigate(pageType);
+            NavigateTo(pageType);
         }
     }
 
@@ -133,7 +148,7 @@ public sealed partial class MainWindow : Window
             RequestedTheme = ElementTheme.Dark
         };
 
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        if (await dialog.ShowSafelyAsync(Content?.XamlRoot) == ContentDialogResult.Primary)
         {
             await LogoutAsync();
         }
@@ -173,9 +188,98 @@ public sealed partial class MainWindow : Window
         DispatcherQueue.TryEnqueue(() =>
         {
             NavView.IsPaneVisible = false;
-            RootFrame.Navigate(typeof(LoginPage));
+            NavView.AlwaysShowHeader = false;
+            ShellChrome.Visibility = Visibility.Collapsed;
+            NavigateTo(typeof(LoginPage), clearHistory: true);
             NavView.SelectedItem = null;
         });
+    }
+
+    private void NavigateTo(Type pageType, bool clearHistory = false)
+    {
+        if (RootFrame.CurrentSourcePageType == pageType)
+        {
+            return;
+        }
+
+        var navigated = _animationsEnabled
+            ? RootFrame.Navigate(pageType, null, new SlideNavigationTransitionInfo
+            {
+                Effect = SlideNavigationTransitionEffect.FromRight
+            })
+            : RootFrame.Navigate(pageType);
+
+        if (navigated && clearHistory)
+        {
+            RootFrame.BackStack.Clear();
+        }
+
+        if (navigated)
+        {
+            UpdateDockSelection(pageType);
+        }
+    }
+
+    private void ShellNav_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.Tag is string tag)
+        {
+            ExecutePaletteCommand(tag);
+        }
+    }
+
+    private void UpdateDockSelection(Type pageType)
+    {
+        var buttons = new[]
+        {
+            DashboardDockButton, TransactionsDockButton, AccountsDockButton,
+            RecurringDockButton, InvestmentsDockButton, SettingsDockButton
+        };
+
+        var selectedTag = pageType == typeof(DashboardPage) ? "dashboard"
+            : pageType == typeof(TransactionsPage) ? "transactions"
+            : pageType == typeof(AccountsPage) ? "accounts"
+            : pageType == typeof(RecurringPage) ? "recurring"
+            : pageType == typeof(InvestmentsPage) ? "investments"
+            : pageType == typeof(SettingsPage) ? "settings"
+            : null;
+
+        foreach (var button in buttons)
+        {
+            var selected = button.Tag?.ToString() == selectedTag;
+            button.Background = selected
+                ? (Brush)Application.Current.Resources["AccentDetailBrush"]
+                : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            button.Foreground = selected
+                ? (Brush)Application.Current.Resources["InkBrush"]
+                : (Brush)Application.Current.Resources["TextPrimaryBrush"];
+        }
+    }
+
+    private void QuickAdd_Click(object sender, RoutedEventArgs e)
+    {
+        ExecutePaletteCommand("transactions");
+    }
+
+    private async void Profile_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = "Seu espaço",
+            Content = "Acesse Configurações para aparência, privacidade e segurança, ou encerre a sessão atual.",
+            PrimaryButtonText = "Configurações",
+            SecondaryButtonText = "Sair",
+            CloseButtonText = "Fechar",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = RootFrame.XamlRoot,
+            RequestedTheme = ElementTheme.Dark
+        };
+
+        var result = await dialog.ShowSafelyAsync(Content?.XamlRoot);
+        if (result == ContentDialogResult.Primary)
+            ExecutePaletteCommand("settings");
+        else if (result == ContentDialogResult.Secondary)
+            await ConfirmLogoutAsync();
     }
 
     private void NavAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
@@ -218,6 +322,11 @@ public sealed partial class MainWindow : Window
         args.Handled = true;
         if (!NavView.IsPaneVisible) return;
         TogglePane();
+    }
+
+    private async void CommandSearch_Click(object sender, RoutedEventArgs args)
+    {
+        if (NavView.IsPaneVisible) await ShowCommandPaletteAsync();
     }
 
     private async void OpenCommandPaletteAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
@@ -286,7 +395,7 @@ public sealed partial class MainWindow : Window
     {
         var suggestBox = new AutoSuggestBox
         {
-            PlaceholderText = "Pesquise por uma tela ou comando (ex: Transações)...",
+            PlaceholderText = "Pesquise uma tela ou comando (Ctrl+K)",
             Width = 400,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             UpdateTextOnSelect = false
@@ -327,7 +436,7 @@ public sealed partial class MainWindow : Window
 
         var dialog = new ContentDialog
         {
-            Title = "Buscar Tela / Comando (Ctrl+P)",
+            Title = "Buscar tela ou comando (Ctrl+K)",
             Content = suggestBox,
             CloseButtonText = "Fechar",
             XamlRoot = this.Content.XamlRoot,
@@ -364,7 +473,7 @@ public sealed partial class MainWindow : Window
                 </StackPanel>
             </DataTemplate>");
 
-        await dialog.ShowAsync();
+        await dialog.ShowSafelyAsync(Content?.XamlRoot);
     }
 
     private class CommandPaletteItem

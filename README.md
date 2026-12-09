@@ -13,6 +13,7 @@ Scaffold inicial de uma plataforma de finanças pessoais desktop para Windows co
 - `tests`: testes unitários e de integração
 - `docs`: arquitetura, segurança e próximos passos
 - `deploy`: infraestrutura local de desenvolvimento
+- `tools/desktop`: launcher e instalador do atalho para o cliente WinUI em staging
 
 ## Base técnica
 - .NET 10 LTS
@@ -42,3 +43,7 @@ Este pacote entrega:
 3. Completar fluxos de autenticação, MFA, recuperação de senha e auditoria fina.
 4. Implementar os módulos faltantes: categorias, investimentos, projeções, notificações e settings.
 5. Conectar a UI WinUI aos endpoints reais e expandir o design system.
+
+## Executar o cliente Windows em staging
+
+Consulte [`docs/desktop-staging.md`](docs/desktop-staging.md) para publicar o WinUI 3, abrir o tunel SSH local e instalar o atalho de dois cliques.

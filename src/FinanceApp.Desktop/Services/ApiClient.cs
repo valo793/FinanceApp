@@ -14,23 +14,32 @@ using FinanceApp.Contracts.UserPreferences;
 using FinanceApp.Contracts.Projections;
 using FinanceApp.Desktop.Exceptions;
 using Microsoft.Extensions.Configuration;
+using System.Text.Json.Serialization;
 
 namespace FinanceApp.Desktop.Services;
 
 public sealed class ApiClient
 {
+    private const string DefaultStagingBaseUrl = "http://127.0.0.1:5000/";
+
     private readonly HttpClient _httpClient;
 
-    private readonly SessionStorage _sessionStorage = new();
+    private readonly SessionStorage _sessionStorage;
     private string? _refreshToken;
 
     public string? AccessToken { get; private set; }
     public bool IsAuthenticated => !string.IsNullOrWhiteSpace(AccessToken);
     public bool MfaEnabled { get; private set; }
 
-    public ApiClient(IConfiguration configuration)
+    public ApiClient(IConfiguration configuration, SessionStorage sessionStorage)
     {
+        _sessionStorage = sessionStorage;
         var configuredBaseUrl = configuration["Api:BaseUrl"];
+        if (string.IsNullOrWhiteSpace(configuredBaseUrl))
+        {
+            configuredBaseUrl = DefaultStagingBaseUrl;
+        }
+
         if (!Uri.TryCreate(configuredBaseUrl, UriKind.Absolute, out var baseUri))
         {
             throw new InvalidOperationException("Api:BaseUrl must be configured as an absolute URI.");
@@ -89,7 +98,7 @@ public sealed class ApiClient
     public async Task<LoginResponse?> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
         var response = await _httpClient.PostAsJsonAsync("api/v1/auth/login", request, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         var content = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken);
 
         if (content is not null)
@@ -104,7 +113,7 @@ public sealed class ApiClient
     public async Task<LoginResponse?> RegisterAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
         var response = await _httpClient.PostAsJsonAsync("api/v1/auth/register", request, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         var content = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken);
 
         if (content is not null)
@@ -489,7 +498,7 @@ public sealed class ApiClient
     public async Task<LoginResponse?> LoginMfaAsync(MfaVerifyRequest request, CancellationToken cancellationToken = default)
     {
         var response = await _httpClient.PostAsJsonAsync("api/v1/auth/login/mfa", request, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         var content = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken);
 
         if (content is not null)
@@ -511,6 +520,43 @@ public sealed class ApiClient
     }
 
     // ── Private helpers ──────────────────────────────────────────
+
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        ApiProblemDetails? problem = null;
+        try
+        {
+            problem = await response.Content.ReadFromJsonAsync<ApiProblemDetails>(cancellationToken: cancellationToken);
+        }
+        catch
+        {
+            // Fall back to a status-specific message when the response is not problem+json.
+        }
+
+        var message = problem?.Detail ?? problem?.Title ?? response.StatusCode switch
+        {
+            HttpStatusCode.Conflict => "Este e-mail já está cadastrado.",
+            HttpStatusCode.Unauthorized => "Credenciais inválidas.",
+            HttpStatusCode.BadRequest => "Os dados informados são inválidos.",
+            _ => $"A API retornou o status {(int)response.StatusCode} ({response.StatusCode})."
+        };
+
+        throw new ApiProblemException(response.StatusCode, message);
+    }
+
+    private sealed class ApiProblemDetails
+    {
+        [JsonPropertyName("title")]
+        public string? Title { get; init; }
+
+        [JsonPropertyName("detail")]
+        public string? Detail { get; init; }
+    }
 
     private void ApplyTokens(LoginResponse response)
     {

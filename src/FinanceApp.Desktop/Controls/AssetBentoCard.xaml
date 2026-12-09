@@ -9,11 +9,11 @@
     Unloaded="UserControl_Unloaded">
 
     <Border x:Name="CardBorder"
-            CornerRadius="8" 
+CornerRadius="4"
             Background="{StaticResource BgSurfaceBrush}" 
             BorderThickness="1" 
             BorderBrush="{StaticResource BorderMutedBrush}"
-            Padding="14"
+            Padding="20"
             HorizontalAlignment="Stretch"
             VerticalAlignment="Stretch"
             PointerPressed="Card_PointerPressed"
@@ -23,7 +23,7 @@
         <Grid RowSpacing="10" HorizontalAlignment="Stretch">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" /> <!-- Header -->
-                <RowDefinition Height="180" />  <!-- Chart Content: Fixed generous vertical height -->
+                <RowDefinition Height="200" />  <!-- Chart Content: Fixed generous vertical height -->
             </Grid.RowDefinitions>
 
             <!-- Row 0: Header (Name, Details, Position Value & Actions) -->
@@ -35,42 +35,42 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center" Margin="0,0,8,0">
-                    <TextBlock x:Name="NameText" 
-                               FontWeight="Bold" 
-                               FontSize="13" 
-                               Foreground="{StaticResource TextPrimaryBrush}" 
+                    <TextBlock x:Name="NameText"
+                               FontWeight="Bold"
+                               FontSize="14"
+                               Foreground="{StaticResource TextPrimaryBrush}"
                                TextTrimming="CharacterEllipsis"
                                MaxLines="1" />
 
                     <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left" VerticalAlignment="Center">
-                        <TextBlock x:Name="TickerText" 
-                                   FontSize="10" 
-                                   FontWeight="Bold" 
+                        <TextBlock x:Name="TickerText"
+                                   FontSize="11"
+                                   FontWeight="Bold"
                                    Foreground="{StaticResource AccentCyanBrush}" />
 
-                        <TextBlock x:Name="QuantityText" 
-                                   FontSize="10" 
+                        <TextBlock x:Name="QuantityText"
+                                   FontSize="11"
                                    FontFamily="Consolas, Courier New, monospace"
                                    Foreground="{StaticResource TextSecondaryBrush}" />
 
-                        <TextBlock x:Name="PriceDetailsText" 
-                                   FontSize="10" 
+                        <TextBlock x:Name="PriceDetailsText"
+                                   FontSize="11"
                                    FontFamily="Consolas, Courier New, monospace"
                                    Foreground="{StaticResource TextSecondaryBrush}" />
                     </StackPanel>
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center" Margin="8,0,4,0" HorizontalAlignment="Right">
-                    <TextBlock x:Name="PositionValueText" 
-                               FontWeight="Bold" 
-                               FontSize="13" 
+                    <TextBlock x:Name="PositionValueText"
+                               FontWeight="Bold"
+                               FontSize="14"
                                FontFamily="Consolas, Courier New, monospace"
-                               Foreground="{StaticResource TextPrimaryBrush}" 
+                               Foreground="{StaticResource TextPrimaryBrush}"
                                HorizontalAlignment="Right" />
 
-                    <TextBlock x:Name="GainLossText" 
-                               FontSize="10" 
-                               FontWeight="SemiBold" 
+                    <TextBlock x:Name="GainLossText"
+                               FontSize="11"
+                               FontWeight="SemiBold"
                                FontFamily="Consolas, Courier New, monospace"
                                HorizontalAlignment="Right" />
                 </StackPanel>

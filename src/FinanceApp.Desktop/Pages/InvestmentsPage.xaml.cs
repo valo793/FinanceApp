@@ -48,7 +48,7 @@ public sealed partial class InvestmentsPage : Page
             XamlRoot = this.XamlRoot
         };
 
-        var result = await dialog.ShowAsync();
+        var result = await dialog.ShowSafelyAsync(this);
         if (result == ContentDialogResult.Primary)
         {
             if (string.IsNullOrWhiteSpace(dialog.InvestmentName) || dialog.Quantity <= 0 || dialog.AveragePrice < 0)
@@ -116,7 +116,7 @@ public sealed partial class InvestmentsPage : Page
             XamlRoot = this.XamlRoot
         };
 
-        var result = await dialog.ShowAsync();
+        var result = await dialog.ShowSafelyAsync(this);
         if (result == ContentDialogResult.Primary)
         {
             if (string.IsNullOrWhiteSpace(dialog.InvestmentName) || dialog.Quantity <= 0 || dialog.AveragePrice < 0)
@@ -158,7 +158,7 @@ public sealed partial class InvestmentsPage : Page
             RequestedTheme = Microsoft.UI.Xaml.ElementTheme.Dark
         };
 
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        if (await dialog.ShowSafelyAsync(this) == ContentDialogResult.Primary)
         {
             await ViewModel.DeleteInvestmentCommand.ExecuteAsync(id);
         }
@@ -184,7 +184,7 @@ public sealed partial class InvestmentsPage : Page
                 }
             };
 
-            var result = await dialog.ShowAsync();
+            var result = await dialog.ShowSafelyAsync(this);
             if (result == ContentDialogResult.Primary)
             {
                 if (string.IsNullOrWhiteSpace(dialog.Description) || dialog.Amount <= 0)

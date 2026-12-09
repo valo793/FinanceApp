@@ -2,8 +2,10 @@ using FinanceApp.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 
 using FinanceApp.Contracts.Auth;
+using FinanceApp.Desktop.Services;
 
 namespace FinanceApp.Desktop.Pages;
 
@@ -15,6 +17,7 @@ public sealed partial class LoginPage : Page
     {
         ViewModel = App.Host.Services.GetRequiredService<LoginViewModel>();
         InitializeComponent();
+Loaded += (_, _) => EmailInput.Focus(FocusState.Programmatic);
 
         ViewModel.MfaChallengeRequested += async (challengeToken) =>
         {
@@ -47,7 +50,7 @@ public sealed partial class LoginPage : Page
                 RequestedTheme = ElementTheme.Dark
             };
 
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            if (await dialog.ShowSafelyAsync(this) == ContentDialogResult.Primary)
             {
                 var code = codeBox.Text.Trim();
                 if (string.IsNullOrEmpty(code)) return;
@@ -66,4 +69,11 @@ public sealed partial class LoginPage : Page
         if (sender is PasswordBox pb)
             ViewModel.Password = pb.Password;
     }
+
+private void LoginField_KeyDown(object sender, KeyRoutedEventArgs e)
+{
+if (e.Key != Windows.System.VirtualKey.Enter || !ViewModel.LoginCommand.CanExecute(null)) return;
+e.Handled = true;
+ViewModel.LoginCommand.Execute(null);
+}
 }
