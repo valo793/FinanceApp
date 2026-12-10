@@ -159,6 +159,50 @@ function Find-ElementOnce([string]$name, $Pattern = $null) {
     return $null
 }
 
+# Burst capture for motion evidence: grabs the client area as fast as PrintWindow allows (no resize, no sleep),
+# keeps the frames in memory and writes them afterwards as <name>-NNN-<ms>ms.png plus a filmstrip
+# (<name>-strip.png, every Nth frame with its timestamp). Frame interval is limited by PrintWindow (~15-40 ms).
+function Save-Burst([string]$spec) {
+    $parts = $spec.Split(':'); $name = $parts[0]; $count = [int]$parts[1]; $every = if ($parts.Count -gt 2) { [int]$parts[2] } else { 0 }
+    [FaWin32b]::GetClientRect($h, [ref]$cr) | Out-Null
+    $w = $cr.Right - $cr.Left; $hh = $cr.Bottom - $cr.Top
+    $origin = New-Object FaWin32b+POINT; [FaWin32b]::ClientToScreen($h, [ref]$origin) | Out-Null
+    $frames = New-Object System.Collections.Generic.List[object]
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    for ($i = 0; $i -lt $count; $i++) {
+        $t0 = $clock.ElapsedMilliseconds
+        $snap = Get-Snapshot $h
+        if ($null -ne $snap) { $frames.Add([pscustomobject]@{ Snap = $snap; Ms = $t0 }) }
+        if ($every -gt 0) { $left = $every - ($clock.ElapsedMilliseconds - $t0); if ($left -gt 0) { Start-Sleep -Milliseconds $left } }
+    }
+    $i = 0; $saved = @()
+    foreach ($fr in $frames) {
+        $canvas = New-Object System.Drawing.Bitmap $w, $hh
+        $g = [System.Drawing.Graphics]::FromImage($canvas)
+        $g.DrawImage($fr.Snap.Bitmap, $fr.Snap.Rect.Left - $origin.X, $fr.Snap.Rect.Top - $origin.Y)
+        $g.Dispose(); $fr.Snap.Bitmap.Dispose()
+        $file = Join-Path $OutDir ("{0}-{1:000}-{2:0000}ms.png" -f $name, $i, $fr.Ms)
+        $canvas.Save($file, [System.Drawing.Imaging.ImageFormat]::Png); $saved += [pscustomobject]@{ File = $file; Ms = $fr.Ms; Bmp = $canvas }; $i++
+    }
+    # Filmstrip: up to 8 evenly spaced frames, half size, labelled with elapsed time.
+    if ($saved.Count -gt 1) {
+        $pick = 0..([Math]::Min(7, $saved.Count - 1)) | ForEach-Object { $saved[[int][Math]::Round($_ * ($saved.Count - 1) / [Math]::Min(7, $saved.Count - 1))] }
+        $tw = [int]($w / 2); $th = [int]($hh / 2); $cols = 4; $rows = [Math]::Ceiling($pick.Count / $cols)
+        $strip = New-Object System.Drawing.Bitmap ($tw * $cols), (($th + 22) * $rows)
+        $g = [System.Drawing.Graphics]::FromImage($strip); $g.Clear([System.Drawing.Color]::Black)
+        $font = New-Object System.Drawing.Font 'Consolas', 11
+        for ($k = 0; $k -lt $pick.Count; $k++) {
+            $x = ($k % $cols) * $tw; $y = [Math]::Floor($k / $cols) * ($th + 22)
+            $g.DrawImage($pick[$k].Bmp, $x, $y + 22, $tw, $th)
+            $g.DrawString(("t = {0} ms" -f $pick[$k].Ms), $font, [System.Drawing.Brushes]::White, $x + 6, $y + 3)
+        }
+        $g.Dispose(); $strip.Save((Join-Path $OutDir "$name-strip.png"), [System.Drawing.Imaging.ImageFormat]::Png); $strip.Dispose()
+    }
+    foreach ($s in $saved) { $s.Bmp.Dispose() }
+    $span = if ($saved.Count -gt 1) { $saved[-1].Ms - $saved[0].Ms } else { 0 }
+    "burst $name : $($saved.Count) frames over $span ms (avg $([int]($span / [Math]::Max(1, $saved.Count - 1))) ms/frame)"
+}
+
 foreach ($step in $Steps) {
     $kind, $arg = $step.Split(':', 2)
     switch ($kind) {
@@ -186,6 +230,7 @@ foreach ($step in $Steps) {
         }
         'focus' { (Find-Element $arg).SetFocus() }
         'shot' { Save-Shot $arg }
+        'burst' { Save-Burst $arg }
         default { throw "Unknown step '$step' (synthetic mouse/keyboard steps were removed on purpose)." }
     }
 }
