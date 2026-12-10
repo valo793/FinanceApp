@@ -7,7 +7,7 @@
     Style="{StaticResource FaDesignedDialogStyle}">
 
     <!-- Figma Modal/Nova conta: card preview with replaceable logo/image on the left, account data on the right. -->
-    <fa:DialogFrame x:Name="Frame" Width="1000" Eyebrow="FINANCEAPP / ORGANIZAÇÃO" Heading="Nova conta" PrimaryText="Criar conta"
+    <fa:DialogFrame x:Name="Frame" Width="1036" Eyebrow="FINANCEAPP / ORGANIZAÇÃO" Heading="Nova conta" PrimaryText="Criar conta"
                     ShowRequiredNote="True" PrimaryRequested="Frame_PrimaryRequested">
         <Grid ColumnSpacing="28">
             <Grid.ColumnDefinitions>
@@ -22,11 +22,6 @@
                 <Button x:Name="ReplaceButton" Margin="0,20,0,0" Height="46" Padding="20,0" Style="{StaticResource FaRaisedButton}"
                         Content="Substituir logo ou imagem" Flyout="{x:Bind ArtMenu}" />
                 <TextBlock Margin="0,26,0,0" Style="{StaticResource FaMutedText}" FontSize="14" Text="Imagem do cartão · opcional" />
-                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,14,0,0">
-                    <Button x:Name="PlumChip" Content="Ameixa" Tag="plum" Height="36" Padding="14,0" Click="Variant_Click" />
-                    <Button x:Name="RaisedChip" Content="Grafite" Tag="raised" Height="36" Padding="14,0" Click="Variant_Click" />
-                    <Button x:Name="PaperChip" Content="Papel" Tag="paper" Height="36" Padding="14,0" Click="Variant_Click" />
-                </StackPanel>
             </StackPanel>
 
             <StackPanel Grid.Column="1" Spacing="0">

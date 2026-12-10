@@ -8,7 +8,7 @@
 
     <!-- Figma Modal/Novo gasto + Nova receita: glowing value panel | 01 Identificação, 02 Origem/Destino.
          The same dialog also records investment buy/sell/yield (asset, quantity, unit price). -->
-    <fa:DialogFrame x:Name="Frame" Width="1040" Eyebrow="FINANCEAPP / ORGANIZAÇÃO" Heading="Novo gasto" PrimaryText="Salvar gasto"
+    <fa:DialogFrame x:Name="Frame" Width="1036" Eyebrow="FINANCEAPP / ORGANIZAÇÃO" Heading="Novo gasto" PrimaryText="Salvar gasto"
                     ShowRequiredNote="True" PrimaryRequested="Frame_PrimaryRequested">
         <Grid ColumnSpacing="28">
             <Grid.ColumnDefinitions>
@@ -22,7 +22,7 @@
                     <fa:LineIcon x:Name="KindIcon" Kind="transfer" Width="22" Height="22" HorizontalAlignment="Left" Foreground="{StaticResource FaInkBrush}" />
                     <TextBlock x:Name="ValueEyebrow" Margin="0,24,0,0" Style="{StaticResource FaEyebrowText}" FontSize="11" Text="VALOR DO GASTO" />
                     <TextBox x:Name="AmountInput" Margin="-2,18,0,0" Padding="0" MinHeight="0" FontFamily="{StaticResource FaFontDisplay}" FontSize="40"
-                             Background="Transparent" BorderThickness="0" Text="R$ 0,00" InputScope="CurrencyAmount"
+                             Background="Transparent" BorderThickness="0" Text="R$ 0,00" PlaceholderText="R$ 0,00" InputScope="CurrencyAmount"
                              AutomationProperties.Name="Valor do lançamento" GotFocus="Amount_GotFocus" LostFocus="Amount_LostFocus">
                         <TextBox.Resources>
                             <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
@@ -34,6 +34,9 @@
                             <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F4EFE7" />
                             <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#F4EFE7" />
                             <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="#F4EFE7" />
+                            <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#F4EFE7" />
+                            <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#F4EFE7" />
+                            <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#F4EFE7" />
                         </TextBox.Resources>
                     </TextBox>
                     <Rectangle x:Name="AmountRule" Margin="0,14,0,0" Height="1.5" Fill="{StaticResource FaSoftBrush}" />

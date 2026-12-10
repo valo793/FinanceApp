@@ -60,7 +60,7 @@ public sealed partial class LoginPage : Page
         Body.Padding = new Thickness(side, 0, side, 0);
         TopRow.Height = new GridLength(Math.Clamp(h * 0.12, 84, 140));
         BottomRow.Height = new GridLength(Math.Clamp(h * 0.133, 32, 170));
-        Body.ColumnSpacing = w < 1360 ? 48 : 68;
+        GapColumn.Width = new GridLength(w < 1360 ? 48 : 80);
         TrailColumn.Width = new GridLength(w < 1360 ? 60 : 161, GridUnitType.Star);
 
         var compact = h < 800 || w < 1360;
@@ -72,7 +72,8 @@ public sealed partial class LoginPage : Page
         // Short windows: the four-field Cadastro form must fit above the fold (its scrollbar is hidden).
         var shortWindow = h < 800;
         if (shortWindow) BottomRow.Height = new GridLength(Math.Clamp(h * 0.06, 24, 60));
-        FormTitle.Margin = new Thickness(0, shortWindow ? 12 : 22, 0, 0);
+        FormTitle.Margin = new Thickness(0, shortWindow ? 12 : 13, 0, 0);
+        PlaceForm();
         foreach (var child in Form.Children)
         {
             if (child is StackPanel group && group.Margin.Top is 20 or 12)
@@ -82,11 +83,23 @@ public sealed partial class LoginPage : Page
         }
     }
 
+    // Figma 01: the login form hangs from the top third of the paper card (eyebrow ~90 px below its top
+    // at 1440×900) instead of being centred. Cadastro and short windows stay centred so all fields fit.
+    private void PlaceForm()
+    {
+        var h = Root.ActualHeight;
+        if (h <= 0) return;
+        var hang = !_registerMode && h >= 800;
+        Form.VerticalAlignment = hang ? VerticalAlignment.Top : VerticalAlignment.Center;
+        Form.Margin = hang ? new Thickness(0, Math.Round(Math.Max(0, h - TopRow.Height.Value - BottomRow.Height.Value) * 0.11), 0, 0) : new Thickness(0);
+    }
+
     private void SwitchMode_Click(object sender, RoutedEventArgs e) => SetMode(!_registerMode);
 
     private void SetMode(bool register)
     {
         _registerMode = register;
+        PlaceForm();
         ViewModel.StatusMessage = null;
         var show = register ? Visibility.Visible : Visibility.Collapsed;
         NameGroup.Visibility = show;

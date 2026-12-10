@@ -25,9 +25,10 @@
             </StackPanel>
         </Grid>
 
-        <Grid x:Name="Body" Grid.Row="1" Padding="48,0" ColumnSpacing="68">
+        <Grid x:Name="Body" Grid.Row="1" Padding="48,0" ColumnSpacing="0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="ArtColumn" Width="640*" />
+                <ColumnDefinition x:Name="GapColumn" Width="80" />
                 <ColumnDefinition Width="463*" MaxWidth="463" />
                 <ColumnDefinition x:Name="TrailColumn" Width="161*" />
             </Grid.ColumnDefinitions>
@@ -59,10 +60,10 @@
             </Border>
 
             <!-- Form -->
-            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
                 <StackPanel x:Name="Form" VerticalAlignment="Center" Spacing="0" Padding="0,8">
                     <TextBlock x:Name="FormEyebrow" Text="BEM-VINDO DE VOLTA" Style="{StaticResource FaEyebrowText}" FontSize="11" CharacterSpacing="10" />
-                    <TextBlock x:Name="FormTitle" Text="Seu espaço espera." Margin="0,22,0,0" FontFamily="{StaticResource FaFontDisplay}" FontSize="40"
+                    <TextBlock x:Name="FormTitle" Text="Seu espaço espera." Margin="0,13,0,0" FontFamily="{StaticResource FaFontDisplay}" FontSize="40"
                                CharacterSpacing="-6" Foreground="{StaticResource FaInkBrush}" TextWrapping="Wrap" />
                     <TextBlock Text="Gestão pessoal, com uma visão completa." Margin="0,14,0,0" FontSize="16" Foreground="{StaticResource FaMutedBrush}" />
 

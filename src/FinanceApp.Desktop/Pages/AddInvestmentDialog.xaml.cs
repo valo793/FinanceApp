@@ -66,7 +66,10 @@ public sealed partial class AddInvestmentDialog : ContentDialog
     // Short windows (720 px) tighten the two lower panels so the whole form fits without scrolling.
     private void ApplyDensity()
     {
-        if (XamlRoot is null || XamlRoot.Size.Height >= 800) return;
+        if (XamlRoot is null) return;
+        // The Figma width (1236) leaves no margin in a 1280 window: keep at least 24 px each side.
+        Frame.Width = Math.Min(1236, XamlRoot.Size.Width - 50);
+        if (XamlRoot.Size.Height >= 800) return;
         AcquisitionPanel.Padding = RiskPanel.Padding = new Thickness(20, 16, 20, 16);
         AcquisitionGrid.Margin = new Thickness(0, 12, 0, 0);
         AcquisitionGrid.RowSpacing = 10;

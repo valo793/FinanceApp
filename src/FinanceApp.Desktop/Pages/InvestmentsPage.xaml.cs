@@ -305,11 +305,12 @@ public sealed partial class InvestmentsPage : Page
         var grid = new Grid { ColumnSpacing = 16 };
         foreach (var w in new[] { 36.0, 0, 0, 0, 0, 0 })
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = w > 0 ? new GridLength(w) : GridLength.Auto });
-        grid.ColumnDefinitions[1].Width = new GridLength(314, GridUnitType.Star);
-        grid.ColumnDefinitions[2].Width = new GridLength(174, GridUnitType.Star);
-        grid.ColumnDefinitions[3].Width = new GridLength(274, GridUnitType.Star);
-        grid.ColumnDefinitions[4].Width = new GridLength(204, GridUnitType.Star);
-        grid.ColumnDefinitions[5].Width = new GridLength(150, GridUnitType.Star);
+        grid.ColumnDefinitions[1].Width = new GridLength(308, GridUnitType.Star);
+        grid.ColumnDefinitions[2].Width = new GridLength(158, GridUnitType.Star);
+        grid.ColumnDefinitions[3].Width = new GridLength(259, GridUnitType.Star);
+        grid.ColumnDefinitions[4].Width = new GridLength(187, GridUnitType.Star);
+        // Weights from Figma 07 column starts at 1440 (ticker 446, valor 620, % 895, Ver detalhes 1098).
+        grid.ColumnDefinitions[5].Width = new GridLength(256, GridUnitType.Star);
 
         var ticker = row.Ticker == "—" ? row.Name : row.Ticker;
         var badgeText = new string(ticker.Where(char.IsLetterOrDigit).Take(3).ToArray()).ToUpperInvariant();

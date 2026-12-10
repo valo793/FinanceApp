@@ -165,7 +165,7 @@
     <SolidColorBrush x:Key="ContentDialogBorderBrush" Color="#3D3B46" />
     <SolidColorBrush x:Key="ContentDialogTopOverlay" Color="#1C1D25" />
 
-    <x:Double x:Key="ContentDialogMaxWidth">1180</x:Double>
+    <x:Double x:Key="ContentDialogMaxWidth">1240</x:Double>
     <x:Double x:Key="ContentDialogMaxHeight">900</x:Double>
     <x:Double x:Key="ContentDialogMinWidth">420</x:Double>
     <Thickness x:Key="ContentDialogPadding">32,28,32,28</Thickness>
@@ -367,6 +367,8 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource FaRadiusDialog}" />
         <Setter Property="RequestedTheme" Value="Dark" />
+        <!-- DialogFrame carries the Figma's 32 px inset; the native 24 px ContentDialog padding doubled it. -->
+        <Setter Property="Padding" Value="0" />
     </Style>
 
     <!-- Legacy text / panel keys still referenced by charts and secondary views -->

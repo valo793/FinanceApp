@@ -61,11 +61,6 @@ public sealed partial class AddAccountDialog : ContentDialog
 
     private void Balance_Changed(NumberBox sender, NumberBoxValueChangedEventArgs args) => UpdatePreview();
 
-    private void Variant_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: string v }) { _variant = v; UpdatePreview(); }
-    }
-
     private void UpdatePreview()
     {
         if (!_ready) return;
@@ -85,13 +80,6 @@ public sealed partial class AddAccountDialog : ContentDialog
             (null, not null) => "Imagem do cartão selecionada",
             _ => "Adicionar logo ou imagem do cartão"
         };
-
-        foreach (var chip in new[] { PlumChip, RaisedChip, PaperChip })
-        {
-            var selected = (string)chip.Tag == _variant;
-            chip.Style = (Style)Application.Current.Resources[selected ? "FaSoftButton" : "FaRaisedButton"];
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(chip, selected ? "Selecionado" : "");
-        }
     }
 
     private void Frame_PrimaryRequested(object? sender, DialogPrimaryEventArgs e)

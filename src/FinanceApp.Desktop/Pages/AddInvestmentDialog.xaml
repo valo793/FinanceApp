@@ -7,7 +7,7 @@
     Style="{StaticResource FaDesignedDialogStyle}">
 
     <!-- Figma Modal/Novo investimento: 01 identification + identity tile, then 02 acquisition and 03 account/risk panels. -->
-    <fa:DialogFrame x:Name="Frame" Width="1120" Eyebrow="FINANCEAPP / PATRIMÔNIO" Heading="Novo investimento" PrimaryText="Salvar investimento"
+    <fa:DialogFrame x:Name="Frame" Width="1236" Eyebrow="FINANCEAPP / PATRIMÔNIO" Heading="Novo investimento" PrimaryText="Salvar investimento"
                     ShowRequiredNote="True" PrimaryRequested="Frame_PrimaryRequested">
         <Grid x:Name="BodyGrid" RowSpacing="20">
             <Grid.RowDefinitions>
