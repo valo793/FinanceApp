@@ -37,5 +37,4 @@ Reduced: opacity fades of 140 ms, never translate/scale. Off: final state immedi
 | Search / modal pop | Busca global, menus | Open | Short | Pop | scale 0.96, opacity 0 → 1 | — | Fade / none | pending |
 | Card hover lift | Account cards | Pointer enter/exit/cancel/capture lost | Fast | Settle | y 0 → −3 | Exit/cancel animate back | No movement | pending |
 | Orbit signature | Investments | Loaded, window active | 9 s loop | linear | rotation | Stops when window inactive or level changes | Stopped | — |
-
 | Toggle knob | ToggleSwitch (Configurações) | IsOn change | 240 ms | CubicEase out (XAML VisualTransition; no bezier easing in XAML) | knob x 0 → 22, track fade to pink | Next toggle reverses | Not yet gated by the motion level (M4) | — |
