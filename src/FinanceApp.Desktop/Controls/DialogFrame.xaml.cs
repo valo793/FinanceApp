@@ -25,6 +25,8 @@ public sealed partial class DialogFrame : UserControl
     {
         InitializeComponent();
         CloseButton.GotFocus += CloseButton_GotFocus;
+        // Any focus inside the dialog other than the close button means initial focus is settled.
+        Root.GotFocus += (_, e) => { if (!ReferenceEquals(e.OriginalSource, CloseButton)) _initialFocusSettled = true; };
         Loaded += (_, _) =>
         {
             _openedAt = DateTime.UtcNow;
@@ -140,12 +142,15 @@ public sealed partial class DialogFrame : UserControl
     // focus ring and pops its tooltip over the frame. Start on "Cancelar" instead (the safe choice for
     // confirmations such as "Sair"), unless the dialog already moved focus to one of its fields.
     private DateTime _openedAt;
+    private bool _initialFocusSettled;
 
     private void CloseButton_GotFocus(object sender, RoutedEventArgs e)
     {
         // ContentDialog may assign its initial focus after Opened; skip past the close button to the
         // next tab stop (the first field, or "Cancelar") when that happens.
-        if (CloseButton.FocusState == FocusState.Pointer || DateTime.UtcNow - _openedAt > TimeSpan.FromMilliseconds(900)) return;
+        // Only the dialog's initial (non-pointer) focus is moved off the close button, however long opening took.
+        if (CloseButton.FocusState == FocusState.Pointer || _initialFocusSettled) return;
+        _initialFocusSettled = true;
         // Moving focus inside GotFocus is re-entrant and crashes WinUI: defer it.
         DispatcherQueue.TryEnqueue(() =>
         {
@@ -186,7 +191,7 @@ private void Owner_Opened(ContentDialog sender, ContentDialogOpenedEventArgs arg
             if (XamlRoot is null) return;
             var focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot);
             if (focused is null || ReferenceEquals(focused, CloseButton))
-                (CancelButton.Visibility == Visibility.Visible ? CancelButton : PrimaryButton).Focus(FocusState.Programmatic);
+                ((Control?)FirstField(BodyPresenter) ?? (CancelButton.Visibility == Visibility.Visible ? CancelButton : PrimaryButton)).Focus(FocusState.Programmatic);
         });
     }
 

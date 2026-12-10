@@ -168,7 +168,8 @@
     <x:Double x:Key="ContentDialogMaxWidth">1240</x:Double>
     <x:Double x:Key="ContentDialogMaxHeight">900</x:Double>
     <x:Double x:Key="ContentDialogMinWidth">420</x:Double>
-    <Thickness x:Key="ContentDialogPadding">32,28,32,28</Thickness>
+    <!-- Every dialog is a fa:DialogFrame, which carries the Figma inset (32) itself; a template padding would double it. -->
+    <Thickness x:Key="ContentDialogPadding">0</Thickness>
     <Thickness x:Key="ContentDialogCommandSpacePadding">32,0,32,28</Thickness>
 
     <!-- ===== Buttons ===== -->
