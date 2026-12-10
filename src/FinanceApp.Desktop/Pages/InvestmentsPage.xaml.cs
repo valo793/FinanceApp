@@ -674,6 +674,10 @@ public sealed partial class InvestmentsPage : Page
                 IndexerRate = dialog.IndexerRate,
                 IndexerAdditionalRate = dialog.IndexerAdditionalRate,
                 IsWatchlist = dialog.IsWatchlist,
+                // The form is pre-filled with the current account and purchase date; if the account
+                // list failed to load, keep the stored account instead of clearing it.
+                AccountId = dialog.AccountId ?? existing.AccountId,
+                PurchaseDate = dialog.PurchaseDate,
                 // Editing must not change the highlight: keep the asset's current pin state.
                 IsPinned = existing.IsPinned,
                 LockVersion = existing.LockVersion

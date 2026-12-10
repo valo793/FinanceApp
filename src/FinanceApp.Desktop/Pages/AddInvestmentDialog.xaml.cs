@@ -37,6 +37,7 @@ public sealed partial class AddInvestmentDialog : ContentDialog
     public decimal? IndexerAdditionalRate => IndexerPanel.Visibility == Visibility.Visible && AdditionalField.Visibility == Visibility.Visible ? Safe(IndexerAdditionalRateInput.Value) : null;
 
     private Guid? _existingAccountId;
+    private bool _isEditing;
     private DateOnly? _existingPurchaseDate;
 
     public Guid? AccountId => AccountInput.SelectedValue as Guid?;
@@ -88,7 +89,7 @@ public sealed partial class AddInvestmentDialog : ContentDialog
             {
                 AccountInput.SelectedValue = _existingAccountId.Value;
             }
-            else if (accounts.Count == 1)
+            else if (accounts.Count == 1 && !_isEditing)
             {
                 AccountInput.SelectedIndex = 0;
             }
@@ -113,6 +114,7 @@ public sealed partial class AddInvestmentDialog : ContentDialog
         CurrentPriceInput.Value = (double)existing.CurrentPrice;
         IsWatchlistInput.IsChecked = existing.IsWatchlist;
 
+        _isEditing = true;
         _existingAccountId = existing.AccountId;
         _existingPurchaseDate = existing.PurchaseDate;
 

@@ -23,7 +23,7 @@ Prioridade: **P1** afeta função ou leitura · **P2** visível ao comparar lado
 | Prio | Onde | Problema |
 |------|------|----------|
 | ~~P1~~ corrigido | Editar investimento | A edição agora envia o `IsPinned` atual do ativo (aprovado pelo usuário em 10/12). |
-| P1 | Editar investimento | A edição também não envia `AccountId` nem `PurchaseDate`; o backend grava `null` nesses campos ao salvar. Aguardando decisão do usuário. |
+| ~~P1~~ corrigido | Editar investimento | A edição agora envia a conta e a data de compra do formulário (pré-preenchidas com os valores atuais; aprovado pelo usuário em 10/12). |
 | P2 | Validação de ticker | Sair do campo ticker revalida e sobrescreve nome/preço atual já digitados. |
 | P3 | Novo gasto/receita | Ao marcar "fixo", a recorrência começa no período seguinte (regra existente). |
 
