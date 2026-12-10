@@ -34,7 +34,15 @@ Status: Implementado · Compilado · Executado · validated with frame captures 
 Hover and toggle cannot be driven through UI Automation without synthetic input; they are verified by build and code review only.
 
 ## M3 — dashboard, charts, accounts, investments, transactions, recurrences
-Not started.
+
+- New primitives in `Motion`: `CountUp`, `GrowFromLeft`, `TraceIn`, `SweepIn`, `EaseValue` (the bezier evaluated in code).
+- Dashboard: saldo counts up, spend bar grows, cash line traced (when it has ≥ 2 points). Replays on every visit (cached pages reset on Unloaded).
+- Carteira: patrimônio counts up, capital bar grows, allocation ring sweeps in.
+- Recorrências: calendar cells arrive as a diagonal mosaic. Transações: first rows stagger in; system ListView transitions removed (they ignored the motion level).
+- Hover and toggle now use Spline key frames with the exact COMPOSE curve (coordinator note).
+
+Status: Implementado · Compilado · Executado · validated with frame captures at 1440 in Completo, and Reduzido for the dashboard (final values at once).
+Not exercised: cash line trace (current data has one record) and Contas (only page stagger + card hover lift from M1).
 
 ## M4 — operational feedback, preference UI, performance, final validation
 Not started (the preference itself exists since M1; the Configurações control comes in M4).

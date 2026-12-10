@@ -55,6 +55,7 @@ public sealed partial class InvestmentsPage : Page
             if (e.PropertyName == nameof(DashboardViewModel.HideValues)) DispatcherQueue.TryEnqueue(Render);
         };
         Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
+        Unloaded += (_, _) => _portfolioIntroPlayed = false; // cached page: replay on the next visit
         Loaded += async (_, _) =>
         {
             ApplyMode(animate: false);
@@ -179,6 +180,8 @@ public sealed partial class InvestmentsPage : Page
         WatchlistView.Visibility = watch ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    private bool _portfolioIntroPlayed;
+
     private void RenderPortfolio()
     {
         CurrentText.Text = Money(ViewModel.CurrentValue);
@@ -196,6 +199,18 @@ public sealed partial class InvestmentsPage : Page
         CapitalPart.Width = new GridLength(Math.Max(capital, 0.0001), GridUnitType.Star);
         GainPart.Width = new GridLength(Math.Max(1 - capital, 0), GridUnitType.Star);
         CapitalBar.Background = Res(gain >= 0 ? "FaGreenBrush" : "FaRaisedHoverBrush");
+
+        // First portfolio data of this visit: the figure counts up, the capital bar grows, the ring sweeps in.
+        if (!_portfolioIntroPlayed && ViewModel.CurrentValue != 0)
+        {
+            _portfolioIntroPlayed = true;
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                Motion.CountUp(CurrentText);
+                Motion.GrowFromLeft(CapitalBar, MotionTokens.Long, 120);
+                Motion.SweepIn(Donut);
+            });
+        }
 
         var points = ViewModel.HistoryPoints;
         if (points.Count > 1 && points.First().Value > 0)

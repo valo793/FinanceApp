@@ -232,6 +232,127 @@ public static class Motion
         Fade(visual, 0f, 1f, (int)(durationMs * 0.8));
     }
 
+    /// <summary>
+    /// Hero number count-up (COMPOSE "riseLine" for figures): animates the currency value already shown in
+    /// <paramref name="text"/> from zero, keeping its prefix/sign, then restores the exact original string.
+    /// Masked values ("R$ •••••") and Reduced/Off levels are left untouched.
+    /// </summary>
+    public static void CountUp(Microsoft.UI.Xaml.Controls.TextBlock text, int durationMs = MotionTokens.Long)
+    {
+        if (!AnimationsEnabled) return;
+        var final = text.Text ?? string.Empty;
+        var match = System.Text.RegularExpressions.Regex.Match(final, @"\d[\d.]*,\d{2}");
+        if (!match.Success) return;
+        if (!decimal.TryParse(match.Value, System.Globalization.NumberStyles.Number, PtBr, out var target) || target == 0) return;
+
+        var prefix = final[..match.Index];
+        var suffix = final[(match.Index + match.Length)..];
+        var shown = prefix + 0m.ToString("N2", PtBr) + suffix;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        void OnFrame(object? s, object e)
+        {
+            // Stop if the binding replaced the text with something else (new data, values hidden).
+            if (text.Text != shown)
+            {
+                // The binding wrote a newer value: stop and keep it.
+                Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= OnFrame;
+                return;
+            }
+            var t = Math.Min(1.0, clock.Elapsed.TotalMilliseconds / durationMs);
+            if (t >= 1.0 || !text.IsLoaded)
+            {
+                Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= OnFrame;
+                text.Text = final;
+                return;
+            }
+            var v = target * (decimal)EaseValue(t);
+            shown = prefix + v.ToString("N2", PtBr) + suffix;
+            text.Text = shown;
+        }
+        text.Text = shown;
+        Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += OnFrame;
+    }
+
+    private static readonly System.Globalization.CultureInfo PtBr = new("pt-BR");
+
+    /// <summary>Evaluates the primary ease cubic-bezier(.22,1,.36,1) at time t ∈ [0,1].</summary>
+    public static double EaseValue(double t)
+    {
+        double x1 = MotionTokens.EaseP1.X, y1 = MotionTokens.EaseP1.Y, x2 = MotionTokens.EaseP2.X, y2 = MotionTokens.EaseP2.Y;
+        static double Bez(double a, double b, double u) => 3 * a * u * (1 - u) * (1 - u) + 3 * b * u * u * (1 - u) + u * u * u;
+        double lo = 0, hi = 1, u = t;
+        for (var i = 0; i < 24; i++)
+        {
+            u = (lo + hi) / 2;
+            if (Bez(x1, x2, u) < t) lo = u; else hi = u;
+        }
+        return Bez(y1, y2, u);
+    }
+
+    /// <summary>Bars and rules grow from their left edge (COMPOSE "growRule").</summary>
+    public static void GrowFromLeft(FrameworkElement element, int durationMs = MotionTokens.Long, int delayMs = 0)
+    {
+        if (!FadesEnabled) return;
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        if (!AnimationsEnabled)
+        {
+            Fade(visual, 0f, 1f, MotionTokens.ReducedFade);
+            return;
+        }
+        var c = visual.Compositor;
+        visual.CenterPoint = new Vector3(0, (float)element.ActualHeight / 2, 0);
+        var grow = c.CreateVector3KeyFrameAnimation();
+        grow.InsertKeyFrame(0f, new Vector3(0f, 1f, 1f));
+        grow.InsertKeyFrame(1f, Vector3.One, Ease(c));
+        grow.Duration = TimeSpan.FromMilliseconds(durationMs);
+        grow.DelayTime = TimeSpan.FromMilliseconds(delayMs);
+        grow.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+        visual.StartAnimation("Scale", grow);
+    }
+
+    /// <summary>Lines and series are drawn left to right by opening an inset clip (COMPOSE "trace").</summary>
+    public static void TraceIn(FrameworkElement element, int durationMs = MotionTokens.Long + 400, int delayMs = 0)
+    {
+        if (!FadesEnabled) return;
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        if (!AnimationsEnabled)
+        {
+            Fade(visual, 0f, 1f, MotionTokens.ReducedFade);
+            return;
+        }
+        var c = visual.Compositor;
+        var width = (float)Math.Max(1, element.ActualWidth);
+        var clip = c.CreateInsetClip(0, 0, width, 0);
+        visual.Clip = clip;
+        var open = c.CreateScalarKeyFrameAnimation();
+        open.InsertKeyFrame(0f, width);
+        open.InsertKeyFrame(1f, 0f, Settle(c));
+        open.Duration = TimeSpan.FromMilliseconds(durationMs);
+        open.DelayTime = TimeSpan.FromMilliseconds(delayMs);
+        open.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+        clip.StartAnimation("RightInset", open);
+    }
+
+    /// <summary>Ring charts sweep into place: a quarter-turn rotation with fade around their centre.</summary>
+    public static void SweepIn(FrameworkElement element, int durationMs = MotionTokens.Long + 200)
+    {
+        if (!FadesEnabled) return;
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        if (!AnimationsEnabled)
+        {
+            Fade(visual, 0f, 1f, MotionTokens.ReducedFade);
+            return;
+        }
+        var c = visual.Compositor;
+        visual.CenterPoint = new Vector3((float)element.ActualWidth / 2, (float)element.ActualHeight / 2, 0);
+        var turn = c.CreateScalarKeyFrameAnimation();
+        turn.InsertKeyFrame(0f, -90f);
+        turn.InsertKeyFrame(1f, 0f, Ease(c));
+        turn.Duration = TimeSpan.FromMilliseconds(durationMs);
+        visual.StartAnimation("RotationAngleInDegrees", turn);
+        Fade(visual, 0f, 1f, durationMs / 2);
+    }
+
     /// <summary>Staggered entrance for the direct children of a panel (Bento cards, table rows).</summary>
     public static void Stagger(IEnumerable<UIElement> elements, int stepMs = MotionTokens.StaggerStep, float distance = 14)
     {

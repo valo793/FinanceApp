@@ -50,6 +50,7 @@ public sealed partial class RecurringPage : Page
             if (e.PropertyName == nameof(DashboardViewModel.HideValues)) DispatcherQueue.TryEnqueue(Render);
         };
         Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
+        Unloaded += (_, _) => _mosaicMonth = default; // cached page: the mosaic replays on the next visit
         Loaded += async (_, _) =>
         {
             Motion.Stagger(new UIElement[] { Header, CalendarCard, SummaryCard, DayCard }, 70, 18);
@@ -142,8 +143,14 @@ public sealed partial class RecurringPage : Page
             Grid.SetRow(cell, i / 7);
             Grid.SetColumn(cell, i % 7);
             DayGrid.Children.Add(cell);
+            // New month (or first build): the cells arrive as a diagonal mosaic (COMPOSE "mosaicIn").
+            if (month != _mosaicMonth)
+                Motion.EnterFromBelow(cell, 8, MotionTokens.Short, (i / 7 + i % 7) * 22);
         }
+        _mosaicMonth = month;
     }
+
+    private DateOnly _mosaicMonth;
 
     private Button BuildDay(DateOnly date, bool inMonth, bool isToday, bool isSelected, List<PlannedOccurrence> items)
     {

@@ -141,7 +141,10 @@
                     </Grid>
 
                     <ListView x:Name="RowsList" Grid.Row="3" ItemsSource="{x:Bind ViewModel.Rows}" SelectionMode="None" IsItemClickEnabled="False"
-                              Padding="0" Margin="-4,0,-4,0" KeyDown="RowsList_KeyDown">
+                              Padding="0" Margin="-4,0,-4,0" KeyDown="RowsList_KeyDown"
+                              ContainerContentChanging="RowsList_ContainerContentChanging">
+                        <!-- System item transitions ignore the app motion level; rows use Motion instead. -->
+                        <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                         <ListView.ItemContainerStyle>
                             <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                                 <Setter Property="Padding" Value="14,0" />

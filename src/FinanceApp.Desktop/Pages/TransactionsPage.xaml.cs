@@ -325,4 +325,10 @@ public sealed partial class TransactionsPage : Page
         else await ViewModel.CreateIncomeCategoryCommand.ExecuteAsync(request);
         App.Host.Services.GetRequiredService<InfoBarService>().Success(expense ? "Categoria criada." : "Fonte criada.");
     }
-}
+
+    // Rows rise in staggered the first time each container is realised (first screenful only).
+    private void RowsList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.InRecycleQueue || args.Phase != 0 || args.ItemIndex > 12) return;
+        Motion.EnterFromBelow(args.ItemContainer, 10, MotionTokens.Short, args.ItemIndex * MotionTokens.StaggerStep);
+    }}
