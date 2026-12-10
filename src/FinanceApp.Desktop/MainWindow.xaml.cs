@@ -19,7 +19,6 @@ namespace FinanceApp.Desktop;
 
 public sealed partial class MainWindow : Window
 {
-    private readonly bool _animationsEnabled;
     private bool _signedIn;
     private string? _selectedTag;
     private readonly List<PaletteEntry> _paletteEntries = [];
@@ -41,8 +40,6 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _animationsEnabled = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
-        Motion.AnimationsEnabled = _animationsEnabled;
 
         ConfigureTitleBar();
         App.Host.Services.GetRequiredService<InfoBarService>().Register(GlobalInfoBar);
@@ -166,9 +163,9 @@ public sealed partial class MainWindow : Window
     {
         if (RootFrame.CurrentSourcePageType == pageType) return;
 
-        var navigated = _animationsEnabled
-            ? RootFrame.Navigate(pageType, null, new EntranceNavigationTransitionInfo())
-            : RootFrame.Navigate(pageType, null, new SuppressNavigationTransitionInfo());
+        // Pages run their own staggered entrance (Motion.Stagger) on Loaded; the frame's built-in
+        // entrance transition would animate the same content twice with a different curve.
+        var navigated = RootFrame.Navigate(pageType, null, new SuppressNavigationTransitionInfo());
 
         if (navigated && clearHistory) RootFrame.BackStack.Clear();
     }
@@ -200,7 +197,10 @@ public sealed partial class MainWindow : Window
             var selected = Equals(button.Tag, tag);
             if (button.Content is StackPanel panel && panel.Children.Count == 2 && panel.Children[1] is TextBlock label)
             {
+                var reveal = selected && label.Visibility == Visibility.Collapsed;
                 label.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+                // The label unfolds next to the icon while the indicator glides over.
+                if (reveal) Motion.SlideIn(label, -8, MotionTokens.Short);
                 label.Foreground = (Brush)Application.Current.Resources["FaSoftBrush"];
             }
             ToolTipService.SetToolTip(button, selected ? null : $"{Destinations.First(d => d.Tag == (string)button.Tag).Label} · {Array.FindIndex(Destinations, d => d.Tag == (string)button.Tag) + 1}");
@@ -225,17 +225,16 @@ public sealed partial class MainWindow : Window
         var wasHidden = DockIndicator.Opacity == 0;
         DockIndicator.Opacity = 1;
 
-        if (!animate || wasHidden || !_animationsEnabled)
+        if (!animate || wasHidden || !Motion.AnimationsEnabled)
         {
             DockIndicatorShift.X = origin.X;
             DockIndicator.Width = width;
             return;
         }
 
-        var ease = new ExponentialEase { EasingMode = EasingMode.EaseOut, Exponent = 5 };
-        var duration = new Duration(TimeSpan.FromMilliseconds(340));
-        var moveX = new DoubleAnimation { To = origin.X, Duration = duration, EasingFunction = ease };
-        var resize = new DoubleAnimation { To = width, Duration = duration, EasingFunction = ease, EnableDependentAnimation = true };
+        // Indicator glides to the new item and resizes to its label (COMPOSE ease, Short).
+        var moveX = Motion.EasedTo(origin.X, MotionTokens.Short);
+        var resize = Motion.EasedTo(width, MotionTokens.Short, dependent: true);
         Storyboard.SetTarget(moveX, DockIndicatorShift);
         Storyboard.SetTargetProperty(moveX, "X");
         Storyboard.SetTarget(resize, DockIndicator);
@@ -369,7 +368,7 @@ public sealed partial class MainWindow : Window
             _ => "transactions",
         };
         Navigate(tag);
-        await Task.Delay(_animationsEnabled ? 260 : 30);
+        await Task.Delay(Motion.FadesEnabled ? 260 : 30);
         switch (RootFrame.Content)
         {
             case TransactionsPage transactions when kind is "income" or "expense":

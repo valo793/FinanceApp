@@ -22,7 +22,7 @@ public static class EditorialMotion
     }
     private static void Enter(object sender, RoutedEventArgs args)
     {
-        if (!new UISettings().AnimationsEnabled) return;
+        if (!FinanceApp.Desktop.Controls.Motion.AnimationsEnabled) return;
         if (sender is not Panel panel) return;
         var index = 0;
         foreach (var child in panel.Children)

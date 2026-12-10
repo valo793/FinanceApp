@@ -90,7 +90,7 @@ public static class HoverMotion
 
     private static void AnimateScale(FrameworkElement element, float scale, int durationMilliseconds)
     {
-        if (!new UISettings().AnimationsEnabled)
+        if (!FinanceApp.Desktop.Controls.Motion.AnimationsEnabled)
         {
             return;
         }

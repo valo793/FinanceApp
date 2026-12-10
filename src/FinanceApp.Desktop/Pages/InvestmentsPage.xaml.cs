@@ -144,19 +144,22 @@ public sealed partial class InvestmentsPage : Page
         if (!animate || !Motion.AnimationsEnabled)
         {
             TabShift.X = TabOutlineShift.X = x;
+            // Reduzido: the new panel only cross-fades in; Desativado: it simply appears.
+            if (animate) Motion.SlideIn(watch ? WatchlistView : PortfolioView, 0);
         }
         else
         {
+            // The organic tab shape glides under the label while the panel slides in from the side it came from.
             var sb = new Storyboard();
             foreach (var target in new[] { TabShift, TabOutlineShift })
             {
-                var anim = new DoubleAnimation { To = x, Duration = TimeSpan.FromMilliseconds(280), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+                var anim = Motion.EasedTo(x, MotionTokens.Medium);
                 Storyboard.SetTarget(anim, target);
                 Storyboard.SetTargetProperty(anim, "X");
                 sb.Children.Add(anim);
             }
             sb.Begin();
-            Motion.EnterFromBelow(watch ? WatchlistView : PortfolioView, 10, 260);
+            Motion.SlideIn(watch ? WatchlistView : PortfolioView, watch ? 28 : -28, MotionTokens.Medium);
         }
     }
 
