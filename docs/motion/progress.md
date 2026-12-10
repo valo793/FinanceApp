@@ -13,14 +13,14 @@ Branch `ui/figma-fidelity` (local). Spec and tokens: `docs/motion/spec.md`.
 - Carteira/Watchlist: organic tab glides (Medium) and the panel slides in from the side it comes from.
 
 Status: Implementado · Compilado · Executado (signed-out). Validated in the app: Login ↔ Cadastro, Full and Reduced (frame captures in
-`evidence/`, ~190 ms between frames: the capture tool cannot record faster). Dock, tabs and signed-in pages: **pending** — the stored session
-was cleared (see below), validation resumes after the user signs in again.
+`evidence/`, ~190 ms between frames: the capture tool cannot record faster). After the user signed in again (10/12): Carteira tab and page entrance validated with
+frame captures (`evidence/m1-carteira-tab`, `evidence/m1-page-entrance`). The dock indicator glide (380 ms) finishes before the first frame
+the capture tool can take; its end state is verified.
 
 ### Blocker found during M1
 
 `ApiClient.TryRestoreSessionAsync` deletes the stored session on *any* failure, including a network error. The staging tunnel was down
-while the app was launched for a capture, so the trusted-device session was erased. Fixing it touches auth/session handling and needs the
-user's approval.
+while the app was launched for a capture, so the trusted-device session was erased. Fixed with the user's approval in de1ffc6 (only a 401/403/400 from the server clears it).
 
 ## M2 — typography, shared controls, modals, microinteractions
 Not started.

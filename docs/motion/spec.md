@@ -28,12 +28,14 @@ Reduced: opacity fades of 140 ms, never translate/scale. Off: final state immedi
 
 | Name | Component | Trigger | Duration | Easing | Start → end | Cancellation | Reduced / Off | Evidence |
 |------|-----------|---------|----------|--------|-------------|--------------|---------------|----------|
-| Page entrance | Every page (`Motion.Stagger`) | Page Loaded | Medium, step 55–70 ms | Ease | opacity 0, y+14–18 → 1, 0 | New navigation restarts it; frame transition suppressed | Fade 140 / none | m1-login-switch-* |
+| Page entrance | Every page (`Motion.Stagger`) | Page Loaded | Medium, step 55–70 ms | Ease | opacity 0, y+14–18 → 1, 0 | New navigation restarts it; frame transition suppressed | Fade 140 / none | `evidence/m1-page-entrance` (Contas via dock) |
 | Login ↔ Cadastro | LoginPage | "Criar conta" / "Entrar" | Medium, step 60 | Ease | opacity 0, y+12 → 1, 0 | Next switch restarts | Fade / none | `evidence/m1-login-switch-full`, `-reduced` |
-| Dock indicator | MainWindow dock | Navigation | Short | Ease (KeySpline) | x/width of previous item → new item | New Storyboard replaces running one | Jumps | pending (needs signed-in session) |
+| Dock indicator | MainWindow dock | Navigation | Short | Ease (KeySpline) | x/width of previous item → new item | New Storyboard replaces running one | Jumps | Final state in `m1-page-entrance`; the 380 ms glide ends before the first capturable frame |
 | Dock label reveal | Dock selected label | Navigation | Short | Ease | opacity 0, x−8 → 1, 0 | Restarts | Fade / none | pending |
 | Dock arrival | Dock | Sign-in | Medium (delay 120) | Ease | y+24, opacity 0 → 0, 1 | — | Fade / none | pending |
-| Carteira/Watchlist tab | InvestmentsPage | Tab click | Medium | Ease | organic tab x → new tab; panel x ±28, opacity 0 → 0, 1 | New Storyboard replaces running one | Panel fade / none | pending |
+| Carteira/Watchlist tab | InvestmentsPage | Tab click | Medium | Ease | organic tab x → new tab; panel x ±28, opacity 0 → 0, 1 | New Storyboard replaces running one | Panel fade / none | `evidence/m1-carteira-tab` (frame 1: tab between the two labels) |
 | Search / modal pop | Busca global, menus | Open | Short | Pop | scale 0.96, opacity 0 → 1 | — | Fade / none | pending |
 | Card hover lift | Account cards | Pointer enter/exit/cancel/capture lost | Fast | Settle | y 0 → −3 | Exit/cancel animate back | No movement | pending |
 | Orbit signature | Investments | Loaded, window active | 9 s loop | linear | rotation | Stops when window inactive or level changes | Stopped | — |
+
+| Toggle knob | ToggleSwitch (Configurações) | IsOn change | 240 ms | CubicEase out (XAML VisualTransition; no bezier easing in XAML) | knob x 0 → 22, track fade to pink | Next toggle reverses | Not yet gated by the motion level (M4) | — |
