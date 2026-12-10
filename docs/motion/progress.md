@@ -54,4 +54,19 @@ Not exercised: cash line trace (current data has one record).
 - Every remaining item of the brief is listed in `spec.md` as not applicable or not implemented, with the reason.
 
 ## M4 — operational feedback, preference UI, performance, final validation
-Not started (the preference itself exists since M1; the Configurações control comes in M4).
+
+- **Preference UI**: Configurações › 01 / Aparência › **Movimento** (Completo / Reduzido / Desativado). Device setting,
+  applied and stored at once (`motion.txt`), not part of "Salvar alterações". When Windows animation effects are off,
+  a note says the app uses Reduzido. Validated through UI Automation: choosing Reduzido wrote the file and the next page
+  (Contas) opened with final values and no movement (`evidence/m4-preference`). The user's preference file was removed
+  afterwards (default Completo).
+- **Operational feedback**: the global toast drops in on the Pop curve, re-settles when a new message replaces it, and
+  success/info leave by themselves after 4.5 s (errors/warnings stay). Not triggered in the app: every action that shows a
+  toast changes real data.
+- **Performance** (Debug build, 1440×900, 5 s samples of process CPU):
+  - Visão geral idle: 0.0 % of one core.
+  - Carteira idle: was 16.2 % (Watchlist orbit loop kept running while hidden) → 1.6 % after gating the loop.
+  - Watchlist idle with the orbit swaying: 13.1 % → 0.0 % after caching the art as a bitmap.
+  - Count-up uses `CompositionTarget.Rendering` only while a figure changes (unsubscribes at the end); every other
+    animation runs on the compositor (Composition or independent Storyboards).
+- **Capture tool**: `select:` step (SelectionItemPattern) added; `expand:` prefers the element that can expand.

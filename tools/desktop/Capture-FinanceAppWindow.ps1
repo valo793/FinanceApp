@@ -168,7 +168,9 @@ foreach ($step in $Steps) {
             $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         }
         'expand' {
-            $el = Find-Element $arg
+            # Prefer the element that can expand (a label with the same name may come first in the tree).
+            $el = Find-ElementOnce $arg ([System.Windows.Automation.AutomationElement]::IsExpandCollapsePatternAvailableProperty)
+            if (-not $el) { $el = Find-Element $arg }
             $p = $null
             if ($el.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$p)) { $p.Expand() }
             else { $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
@@ -176,6 +178,11 @@ foreach ($step in $Steps) {
         'toggle' {
             $el = Find-Element $arg
             $el.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+        }
+        'select' {
+            # ComboBox / list items: SelectionItemPattern (no synthetic input).
+            $el = Find-Element $arg -Pattern ([System.Windows.Automation.AutomationElement]::IsSelectionItemPatternAvailableProperty)
+            $el.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         }
         'focus' { (Find-Element $arg).SetFocus() }
         'shot' { Save-Shot $arg }

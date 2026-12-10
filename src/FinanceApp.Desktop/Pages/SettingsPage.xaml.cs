@@ -27,6 +27,7 @@ public sealed partial class SettingsPage : Page
         Loaded += async (_, _) =>
         {
             Motion.Stagger(new UIElement[] { Header, IndexCard, AppearanceCard, DashboardCard, SecurityCard }, 60, 16);
+            SyncMotion();
             await ViewModel.LoadCommand.ExecuteAsync(null);
 
             SelectComboBoxTag(ThemeInput, ViewModel.Theme);
@@ -39,6 +40,25 @@ public sealed partial class SettingsPage : Page
                 root.RequestedTheme = ViewModel.Theme == "light" ? ElementTheme.Light : ElementTheme.Dark;
             }
         };
+    }
+
+    private bool _syncingMotion;
+
+    private void SyncMotion()
+    {
+        _syncingMotion = true;
+        SelectComboBoxTag(MotionInput, Motion.Preference.ToString());
+        _syncingMotion = false;
+        MotionNote.Visibility = !Motion.SystemAnimationsEnabled && Motion.Preference != MotionPreference.Off
+            ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // Motion preference is a device setting: applied and stored immediately (motion.txt), no server call.
+    private void MotionInput_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingMotion || MotionInput.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+        if (Enum.TryParse<MotionPreference>(tag, out var pref)) Motion.Preference = pref;
+        SyncMotion();
     }
 
     private void UpdateMfaText() =>

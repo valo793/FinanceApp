@@ -59,6 +59,7 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Spacing="8">
                                 <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Tema visual" />
@@ -74,6 +75,17 @@
                                     <ComboBoxItem Tag="maximized" Content="Maximizada" />
                                     <ComboBoxItem Tag="fullscreen" Content="Tela cheia" />
                                 </ComboBox>
+                            </StackPanel>
+                            <!-- Local to this device and applied at once (not part of "Salvar alterações"). -->
+                            <StackPanel Grid.Column="2" Spacing="8">
+                                <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Movimento" />
+                                <ComboBox x:Name="MotionInput" AutomationProperties.Name="Movimento" SelectionChanged="MotionInput_SelectionChanged">
+                                    <ComboBoxItem Tag="Full" Content="Completo" />
+                                    <ComboBoxItem Tag="Reduced" Content="Reduzido" />
+                                    <ComboBoxItem Tag="Off" Content="Desativado" />
+                                </ComboBox>
+                                <TextBlock x:Name="MotionNote" Style="{StaticResource FaMicroText}" TextWrapping="Wrap" Visibility="Collapsed"
+                                           Text="O Windows está com efeitos de animação desligados: o app usa Reduzido." />
                             </StackPanel>
                         </Grid>
                     </StackPanel>

@@ -155,6 +155,40 @@ public static class Motion
         visual.StartAnimation("Opacity", fade);
     }
 
+    /// <summary>
+    /// Exit: fade out (and rise by <paramref name="lift"/> at Completo), then run <paramref name="done"/>.
+    /// Off: runs <paramref name="done"/> at once. The visual's opacity is restored afterwards.
+    /// </summary>
+    public static void ExitThen(UIElement element, Action done, float lift = 8, int durationMs = MotionTokens.Fast)
+    {
+        if (!FadesEnabled) { done(); return; }
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        var c = visual.Compositor;
+        var batch = c.CreateScopedBatch(CompositionBatchTypes.Animation);
+        var ms = AnimationsEnabled ? durationMs : MotionTokens.ReducedFade;
+        var fade = c.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(1f, 0f, Settle(c));
+        fade.Duration = TimeSpan.FromMilliseconds(ms);
+        visual.StartAnimation("Opacity", fade);
+        if (AnimationsEnabled && lift != 0)
+        {
+            ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+            var move = c.CreateVector3KeyFrameAnimation();
+            move.InsertKeyFrame(1f, new Vector3(0, -lift, 0), Settle(c));
+            move.Duration = TimeSpan.FromMilliseconds(ms);
+            visual.StartAnimation("Translation", move);
+        }
+        batch.End();
+        batch.Completed += (_, _) =>
+        {
+            done();
+            visual.StopAnimation("Opacity");
+            visual.StopAnimation("Translation");
+            visual.Opacity = 1f;
+            visual.Properties.InsertVector3("Translation", Vector3.Zero);
+        };
+    }
+
     /// <summary>Fade + rise. Page sections (staggered), the dock on sign-in, revealed form groups.</summary>
     public static void EnterFromBelow(UIElement element, float distance = 16, int durationMs = MotionTokens.Medium, int delayMs = 0)
     {

@@ -57,6 +57,9 @@ Reduced: opacity fades of 140 ms, never translate/scale. Off: final state immedi
 | Collapse / reposition | Transações rows | Item removed (confirmed delete) or filter | system RepositionThemeTransition | system | remaining rows slide into place | — | Not added below Completo | — (no delete performed: it would change real data) |
 | Insert reveal | Transações rows | Container realised (first 12 indices, incl. a new row at the top) | Short, step 55 | Ease | opacity 0, y+10 → 1, 0 | Recycled containers do not replay | Fade / none | `m3-transactions-rows` |
 
+| Toast arrival / exit | Global InfoBar (top right) | Show / auto-dismiss | Short in, Fast out; success and info leave after 4.5 s | Pop in, Settle out | from y−12, opacity 0 → 0, 1; exit fade + rise 8; a new message while open settles (scale 0.97 → 1) | New message restarts the timer; errors and warnings stay until closed | Fade / instant | — (no safe action triggers a toast without changing data; build and review only) |
+| Watchlist orbit sway | InvestmentsPage Watchlist art | Watchlist visible, window active | 9 s, alternate, forever | SineEase | rotation −6° ↔ 6° on a bitmap-cached canvas | Stops on Carteira tab, window deactivated, page unloaded or level below Completo | Stopped | `evidence/m4-performance` (two frames 2 s apart differ only in the art) |
+
 ### Items from the brief not implemented (with reason)
 
 | Item | Status | Reason |

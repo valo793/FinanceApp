@@ -63,11 +63,19 @@ public sealed partial class InvestmentsPage : Page
         {
             ApplyMode(animate: false);
             Motion.Stagger(new UIElement[] { Header, TabStrip, Container }, 70, 18);
+            if (App.MainWindow is { } w) { w.Activated -= Window_Activated; w.Activated += Window_Activated; }
+            Motion.LevelChanged -= MotionLevel_Changed;
+            Motion.LevelChanged += MotionLevel_Changed;
             StartOrbit();
             Render();
             await ViewModel.LoadCommand.ExecuteAsync(null);
         };
-        Unloaded += (_, _) => _orbitSpin?.Stop();
+        Unloaded += (_, _) =>
+        {
+            _orbitSpin?.Stop();
+            if (App.MainWindow is { } w) w.Activated -= Window_Activated;
+            Motion.LevelChanged -= MotionLevel_Changed;
+        };
     }
 
     private string Money(decimal value) => Values.HideValues ? "R$ —" : value.ToString("C2", PtBr);
@@ -128,6 +136,7 @@ public sealed partial class InvestmentsPage : Page
         ViewModel.IsWatchlistMode = watchlist; // reloads the matching list
         ApplyMode(animate: true);
         Render();
+        StartOrbit();
     }
 
     private void ApplyMode(bool animate)
@@ -606,18 +615,37 @@ public sealed partial class InvestmentsPage : Page
         Canvas.SetLeft(planet, 300); Canvas.SetTop(planet, 52);
         spinner.Children.Add(planet);
         spinner.RenderTransform = new RotateTransform();
+        // Rasterise the vector art once; the sway then only transforms a cached bitmap (lower CPU per frame).
+        spinner.CacheMode = new BitmapCache();
         Orbit.Children.Add(spinner);
         _orbitSpinTarget = spinner;
     }
 
     private Canvas? _orbitSpinTarget;
 
+    // Performance: the ambient orbit only runs while the Watchlist art is on screen, the window is active and
+    // the motion level is Completo. A constant loop elsewhere cost ~16 % of a core with the page idle.
     private void StartOrbit()
     {
-        if (!Motion.AnimationsEnabled || _orbitSpinTarget?.RenderTransform is not RotateTransform rotate) return;
+        var shouldRun = IsLoaded && ViewModel.IsWatchlistMode && Motion.AnimationsEnabled && _windowActive;
+        if (!shouldRun || _orbitSpinTarget?.RenderTransform is not RotateTransform rotate)
+        {
+            _orbitSpin?.Stop();
+            return;
+        }
         _orbitSpin ??= CreateSpin(rotate);
         _orbitSpin.Begin();
     }
+
+    private bool _windowActive = true;
+
+    private void Window_Activated(object sender, WindowActivatedEventArgs args)
+    {
+        _windowActive = args.WindowActivationState != WindowActivationState.Deactivated;
+        StartOrbit();
+    }
+
+    private void MotionLevel_Changed(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(StartOrbit);
 
     private static Storyboard CreateSpin(RotateTransform rotate)
     {
