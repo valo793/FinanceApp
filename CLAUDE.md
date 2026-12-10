@@ -1,0 +1,33 @@
+# FinanceApp — notes for Claude
+
+## Desktop UI (WinUI 3, .NET 10, WindowsAppSDK 1.8)
+
+- **The Figma in `docs/design/figma/` is the spec** (PNG exports at 2×: 2880×1800 → 1440×900 DIP). Code is the functional reference only. No SVG exports exist.
+- Progress and known divergences: `docs/design/progress.md`, `docs/design/divergence-matrix.md`. Before/after captures: `docs/design/validation/`.
+- Do not change API contracts, backend, DB, auth or financial rules from the desktop work. ViewModel changes only for presentation.
+
+### Build / run
+
+```powershell
+dotnet build src/FinanceApp.Desktop/FinanceApp.Desktop.csproj -c Debug -p:Platform=x64 -v q -nologo
+dotnet test tests/FinanceApp.UnitTests
+dotnet publish .\src\FinanceApp.Desktop\FinanceApp.Desktop.csproj -c Release -r win-x64 --self-contained false -o .\artifacts\desktop-staging\win-x64
+```
+
+- A XAML compiler failure shows only as `MSB3073` (XamlCompiler.exe exited 1) — look for the real error above it, or for a missing StaticResource at runtime.
+- The app talks to the **remote staging API** through an SSH tunnel: `Api__BaseUrl=http://127.0.0.1:5000/`. Never start a local API instead.
+- Launchers: `run_app.ps1` / `run_app.vbs` / the "FinanceApp Staging" shortcut all go through `tools/desktop/Start-FinanceAppStaging.ps1`, which runs the **published** build in `artifacts/desktop-staging/win-x64` — republish after UI changes.
+
+### Visual validation
+
+- `tools/desktop/Capture-FinanceAppWindow.ps1 -Executable <exe> -Width 1280 -Height 720 -OutDir <dir> -Steps 'wait:6000','invoke:Transações','shot:name'`
+  - Drives the app **only through UI Automation** (`invoke:`, `toggle:`, `expand:`, `focus:` by automation name). Never add synthetic mouse/keyboard input — it lands in whatever window the user has focused.
+  - `-SignedOut` starts without restoring the session (login screens) without logging the user out.
+- Validate at 1280×720, 1440×900 and 1920×1080. Compact density kicks in below 1360 wide or 800 tall.
+
+### Conventions
+
+- Tokens/styles: `Themes/Tokens.xaml`, `Themes/Controls.xaml` (`Fa*` keys). Buttons derive from `FaButtonBase` (hover/press layers, 0.97 press scale).
+- Dialogs: `Style="{StaticResource FaDesignedDialogStyle}"` + `fa:DialogFrame` (eyebrow, heading, primary text, `PrimaryRequested` for validation). From code: `DesignedDialog.Create(...)` / `DesignedDialog.ConfirmAsync(...)`. No native `ContentDialog` look anywhere. Only one dialog can be open at a time.
+- Motion goes through `Controls/Motion` and must respect `Motion.AnimationsEnabled` (reduced motion).
+- Repository files are CRLF; when scripting replacements, normalise line endings or use the Edit tool.
