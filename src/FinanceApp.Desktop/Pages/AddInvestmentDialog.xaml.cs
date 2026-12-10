@@ -1,25 +1,31 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using FinanceApp.Contracts.Investments;
+using FinanceApp.Desktop.Controls;
+using FinanceApp.Desktop.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.Extensions.DependencyInjection;
-using FinanceApp.Contracts.Investments;
-using FinanceApp.Desktop.Services;
+using Microsoft.UI.Xaml.Media;
+using Windows.Globalization.NumberFormatting;
 
 namespace FinanceApp.Desktop.Pages;
 
+/// <summary>Figma Modal/Novo investimento. Same public surface the Investments page already reads.</summary>
 public sealed partial class AddInvestmentDialog : ContentDialog
 {
     private readonly ApiClient _apiClient;
-    private bool _isValidating = false;
+    private bool _isValidating;
 
-    public string InvestmentName => NameInput.Text;
+    private static decimal Safe(double v) => double.IsNaN(v) ? 0m : (decimal)v;
+
+    public string InvestmentName => NameInput.Text.Trim();
     public string? Ticker => string.IsNullOrWhiteSpace(TickerInput.Text) ? null : TickerInput.Text.Trim().ToUpper();
     public string AssetType => (AssetTypeInput.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "stock";
-    public decimal Quantity => (decimal)QuantityInput.Value;
-    public decimal AveragePrice => (decimal)AveragePriceInput.Value;
-    public decimal CurrentPrice => (decimal)CurrentPriceInput.Value;
+    public decimal Quantity => Safe(QuantityInput.Value);
+    public decimal AveragePrice => Safe(AveragePriceInput.Value);
+    public decimal CurrentPrice => Safe(CurrentPriceInput.Value);
     public string RiskLevel => (RiskLevelInput.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "moderate";
     public bool IsWatchlist => IsWatchlistInput.IsChecked ?? false;
 
@@ -27,20 +33,49 @@ public sealed partial class AddInvestmentDialog : ContentDialog
     public void PresetWatchlist(bool watchlist) => IsWatchlistInput.IsChecked = watchlist;
 
     public string? IndexerType => IndexerPanel.Visibility == Visibility.Visible ? (IndexerTypeInput.SelectedItem as ComboBoxItem)?.Tag?.ToString() : null;
-    public decimal? IndexerRate => IndexerPanel.Visibility == Visibility.Visible ? (decimal?)IndexerRateInput.Value : null;
-    public decimal? IndexerAdditionalRate => (IndexerPanel.Visibility == Visibility.Visible && IndexerAdditionalRateInput.Visibility == Visibility.Visible) ? (decimal?)IndexerAdditionalRateInput.Value : null;
+    public decimal? IndexerRate => IndexerPanel.Visibility == Visibility.Visible ? Safe(IndexerRateInput.Value) : null;
+    public decimal? IndexerAdditionalRate => IndexerPanel.Visibility == Visibility.Visible && AdditionalField.Visibility == Visibility.Visible ? Safe(IndexerAdditionalRateInput.Value) : null;
 
     private Guid? _existingAccountId;
     private DateOnly? _existingPurchaseDate;
 
     public Guid? AccountId => AccountInput.SelectedValue as Guid?;
-    public DateOnly? PurchaseDate => PurchaseDateInput.Date.HasValue ? DateOnly.FromDateTime(PurchaseDateInput.Date.Value.DateTime) : (DateOnly?)null;
+    public DateOnly? PurchaseDate => PurchaseDateInput.Date.HasValue ? DateOnly.FromDateTime(PurchaseDateInput.Date.Value.DateTime) : null;
 
     public AddInvestmentDialog()
     {
         InitializeComponent();
+        Frame.Owner = this;
+        var pt = new[] { "pt-BR" };
+        AveragePriceInput.NumberFormatter = new DecimalFormatter(pt, "BR") { FractionDigits = 2, IsGrouped = true };
+        CurrentPriceInput.NumberFormatter = new DecimalFormatter(pt, "BR") { FractionDigits = 2, IsGrouped = true };
+        QuantityInput.NumberFormatter = new DecimalFormatter(pt, "BR") { FractionDigits = 0, IsGrouped = true };
+        IndexerRateInput.NumberFormatter = new DecimalFormatter(pt, "BR") { FractionDigits = 0 };
+        IndexerAdditionalRateInput.NumberFormatter = new DecimalFormatter(pt, "BR") { FractionDigits = 2 };
         _apiClient = App.Host.Services.GetRequiredService<ApiClient>();
         Loaded += AddInvestmentDialog_Loaded;
+        Opened += (_, _) =>
+        {
+            ApplyDensity();
+            Ticker_TextChanged(this, null!);
+            (TickerPanel.Visibility == Visibility.Visible ? (Control)TickerInput : NameInput).Focus(FocusState.Programmatic);
+        };
+    }
+
+    // Short windows (720 px) tighten the two lower panels so the whole form fits without scrolling.
+    private void ApplyDensity()
+    {
+        if (XamlRoot is null || XamlRoot.Size.Height >= 800) return;
+        AcquisitionPanel.Padding = RiskPanel.Padding = new Thickness(20, 16, 20, 16);
+        AcquisitionGrid.Margin = new Thickness(0, 12, 0, 0);
+        AcquisitionGrid.RowSpacing = 10;
+        BodyGrid.RowSpacing = 12;
+        IsWatchlistInput.Margin = new Thickness(0, 8, 0, 0);
+        if (RiskPanel.Child is StackPanel risk)
+        {
+            foreach (var label in risk.Children.OfType<TextBlock>().Where(t => t.Margin.Top >= 18))
+                label.Margin = new Thickness(0, 10, 0, 6);
+        }
     }
 
     private async void AddInvestmentDialog_Loaded(object sender, RoutedEventArgs e)
@@ -53,7 +88,7 @@ public sealed partial class AddInvestmentDialog : ContentDialog
             {
                 AccountInput.SelectedValue = _existingAccountId.Value;
             }
-            else if (accounts.Count > 0)
+            else if (accounts.Count == 1)
             {
                 AccountInput.SelectedIndex = 0;
             }
@@ -68,9 +103,11 @@ public sealed partial class AddInvestmentDialog : ContentDialog
 
     public AddInvestmentDialog(InvestmentDto existing) : this()
     {
-        Title = "Editar Investimento";
+        Frame.Eyebrow = "INVESTIMENTOS / CARTEIRA";
+        Frame.Heading = "Editar investimento";
+        Frame.PrimaryText = "Salvar alterações";
         NameInput.Text = existing.Name;
-        TickerInput.Text = existing.Ticker;
+        TickerInput.Text = existing.Ticker ?? string.Empty;
         QuantityInput.Value = (double)existing.Quantity;
         AveragePriceInput.Value = (double)existing.AveragePrice;
         CurrentPriceInput.Value = (double)existing.CurrentPrice;
@@ -91,14 +128,14 @@ public sealed partial class AddInvestmentDialog : ContentDialog
                 IndexerRateInput.Value = (double)(existing.IndexerRate ?? 0m);
                 if (existing.IndexerType == "ipca")
                 {
-                    IndexerAdditionalRateInput.Visibility = Visibility.Visible;
+                    ShowAdditional(true);
                     IndexerAdditionalRateInput.Value = (double)(existing.IndexerAdditionalRate ?? 0m);
                 }
             }
         }
     }
 
-    private void SetComboBoxSelectedTag(ComboBox comboBox, string tagValue)
+    private static void SetComboBoxSelectedTag(ComboBox comboBox, string tagValue)
     {
         for (int i = 0; i < comboBox.Items.Count; i++)
         {
@@ -131,27 +168,36 @@ public sealed partial class AddInvestmentDialog : ContentDialog
 
     private void IndexerTypeInput_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (IndexerAdditionalRateInput == null) return;
-
-        var selectedTag = (IndexerTypeInput.SelectedItem as ComboBoxItem)?.Tag?.ToString();
-        if (selectedTag == "ipca")
-        {
-            IndexerAdditionalRateInput.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            IndexerAdditionalRateInput.Visibility = Visibility.Collapsed;
-        }
+        if (AdditionalField == null) return;
+        ShowAdditional((IndexerTypeInput.SelectedItem as ComboBoxItem)?.Tag?.ToString() == "ipca");
     }
 
-    private async void TickerInput_LostFocus(object sender, RoutedEventArgs e)
+    private void ShowAdditional(bool on)
     {
-        await RunTickerValidationAsync();
+        AdditionalField.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        AdditionalColumn.Width = on ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
     }
 
-    private async void ValidateTickerButton_Click(object sender, RoutedEventArgs e)
+    // The identity tile previews the badge the asset gets in the lists (ticker or name initials).
+    private void Ticker_TextChanged(object sender, TextChangedEventArgs e)
     {
-        await RunTickerValidationAsync();
+        if (IdentityBadge is null || IdentityPlus is null || TickerInput is null || NameInput is null) return;
+        var source = !string.IsNullOrWhiteSpace(TickerInput.Text) ? TickerInput.Text.Trim() : NameInput.Text.Trim();
+        var letters = new string(source.Where(char.IsLetterOrDigit).Take(3).ToArray()).ToUpperInvariant();
+        IdentityBadge.Text = letters;
+        IdentityBadge.Visibility = letters.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        IdentityPlus.Visibility = letters.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void TickerInput_LostFocus(object sender, RoutedEventArgs e) => await RunTickerValidationAsync();
+
+    private async void ValidateTickerButton_Click(object sender, RoutedEventArgs e) => await RunTickerValidationAsync();
+
+    private void ShowStatus(string text, string brushKey)
+    {
+        ValidationStatusText.Text = text;
+        ValidationStatusText.Foreground = (Brush)Application.Current.Resources[brushKey];
+        ValidationStatusText.Visibility = Visibility.Visible;
     }
 
     private async Task RunTickerValidationAsync()
@@ -173,23 +219,16 @@ public sealed partial class AddInvestmentDialog : ContentDialog
                 NameInput.Text = result.Name;
                 CurrentPriceInput.Value = (double)result.CurrentPrice;
                 SetComboBoxSelectedTag(AssetTypeInput, result.AssetType);
-
-                ValidationStatusText.Text = "Ticker validado com sucesso!";
-                ValidationStatusText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 200, 83)); // Green
-                ValidationStatusText.Visibility = Visibility.Visible;
+                ShowStatus("Ticker validado. Nome e preço atual preenchidos.", "FaGreenBrush");
             }
             else
             {
-                ValidationStatusText.Text = "Ticker inválido ou não encontrado.";
-                ValidationStatusText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 244, 67, 54)); // Red
-                ValidationStatusText.Visibility = Visibility.Visible;
+                ShowStatus("Ticker não encontrado. Confira o código (ex.: PETR4.SA).", "FaSoftBrush");
             }
         }
         catch
         {
-            ValidationStatusText.Text = "Erro ao validar o ticker.";
-            ValidationStatusText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 244, 67, 54)); // Red
-            ValidationStatusText.Visibility = Visibility.Visible;
+            ShowStatus("Não foi possível validar agora. Você pode preencher manualmente.", "FaSoftBrush");
         }
         finally
         {
@@ -197,6 +236,22 @@ public sealed partial class AddInvestmentDialog : ContentDialog
             ValidationProgress.Visibility = Visibility.Collapsed;
             ValidateTickerButton.IsEnabled = true;
             _isValidating = false;
+        }
+    }
+
+    private void Frame_PrimaryRequested(object? sender, DialogPrimaryEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(NameInput.Text))
+        {
+            e.Cancel = true; e.Error = "Informe o nome do ativo."; NameInput.Focus(FocusState.Programmatic);
+        }
+        else if (Quantity <= 0)
+        {
+            e.Cancel = true; e.Error = "A quantidade precisa ser maior que zero."; QuantityInput.Focus(FocusState.Programmatic);
+        }
+        else if (AveragePrice < 0 || CurrentPrice < 0)
+        {
+            e.Cancel = true; e.Error = "Os preços não podem ser negativos."; AveragePriceInput.Focus(FocusState.Programmatic);
         }
     }
 }

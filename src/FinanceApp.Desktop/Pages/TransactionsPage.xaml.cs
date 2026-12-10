@@ -318,7 +318,8 @@ public sealed partial class TransactionsPage : Page
         {
             Name = dialog.CategoryName,
             Color = dialog.CategoryColor,
-            Icon = dialog.CategoryIcon
+            Icon = dialog.CategoryIcon,
+            MonthlyBudgetLimit = expense ? dialog.CategoryBudgetLimit : null
         };
         if (expense) await ViewModel.CreateExpenseCategoryCommand.ExecuteAsync(request);
         else await ViewModel.CreateIncomeCategoryCommand.ExecuteAsync(request);

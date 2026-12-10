@@ -2,44 +2,46 @@
     x:Class="FinanceApp.Desktop.Pages.AddCategoryDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Nova Categoria"
-    PrimaryButtonText="Criar"
-    CloseButtonText="Cancelar"
-    DefaultButton="Primary"
+    xmlns:fa="using:FinanceApp.Desktop.Controls"
     RequestedTheme="Dark"
-    Style="{ThemeResource DefaultContentDialogStyle}">
+    Style="{StaticResource FaDesignedDialogStyle}">
 
-    <StackPanel Spacing="16" Width="300" Margin="0,10,0,0">
-        <TextBox x:Name="NameInput" 
-                 Header="Nome da Categoria *" 
-                 PlaceholderText="Ex: Alimentação, Transporte"
-                 ToolTipService.ToolTip="Nome de identificação amigável para classificar seus lançamentos." />
-                 
-        <TextBlock Text="Cor da Categoria *" 
-                   Style="{StaticResource BodyTextBlockStyle}" 
-                   Foreground="{StaticResource TextSecondaryBrush}"
-                   ToolTipService.ToolTip="Cor utilizada nos gráficos do Dashboard para diferenciar esta categoria." />
-        <ColorPicker x:Name="ColorPickerInput" 
-                     IsAlphaEnabled="False"
-                     IsAlphaSliderVisible="False"
-                     IsAlphaTextInputVisible="False"
-                     IsHexInputVisible="True"
-                     IsColorSliderVisible="True"
-                     IsColorChannelTextInputVisible="False"
-                     Height="200" />
-                 
-        <TextBox x:Name="IconInput" 
-                 Header="Ícone (Nome do Símbolo - opcional)" 
-                 PlaceholderText="Ex: Shop, Folder"
-                 ToolTipService.ToolTip="Insira o nome de um símbolo do Windows para o ícone (ex: Shop, Folder, Heart, Home)." />
+    <!-- Figma Modal/Nova categoria + Nova fonte: identification and personalization | live preview card. -->
+    <fa:DialogFrame x:Name="Frame" Width="1000" Eyebrow="FINANCEAPP / ORGANIZAÇÃO" Heading="Nova categoria" PrimaryText="Criar categoria"
+                    ShowRequiredNote="True" PrimaryRequested="Frame_PrimaryRequested">
+        <Grid ColumnSpacing="28">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="340" />
+            </Grid.ColumnDefinitions>
 
-        <StackPanel x:Name="BudgetPanel" Spacing="8" Visibility="Collapsed">
-            <NumberBox x:Name="BudgetLimitInput"
-                       Header="Limite de Orçamento Mensal (opcional)"
-                       PlaceholderText="Ex: 500.00"
-                       AcceptsExpression="True"
-                       SpinButtonPlacementMode="Compact"
-                       ToolTipService.ToolTip="Define o teto de gastos mensais para esta categoria, exibindo um progresso visual no Dashboard." />
-        </StackPanel>
-    </StackPanel>
+            <StackPanel Spacing="0">
+                <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="11" Text="01 / IDENTIFICAÇÃO" />
+                <TextBlock x:Name="NameLabel" Margin="0,22,0,8" Style="{StaticResource FaLabelText}" FontSize="14" Text="Nome da categoria *" />
+                <TextBox x:Name="NameInput" PlaceholderText="Ex.: Alimentação" MaxLength="60" AutomationProperties.Name="Nome" TextChanged="Name_TextChanged" />
+
+                <TextBlock Margin="0,26,0,0" Style="{StaticResource FaEyebrowText}" FontSize="11" Text="02 / PERSONALIZAÇÃO" />
+                <TextBlock Margin="0,22,0,12" Style="{StaticResource FaLabelText}" FontSize="14" Text="Cor" />
+                <StackPanel x:Name="Swatches" Orientation="Horizontal" Spacing="12" />
+                <TextBlock Margin="0,24,0,12" Style="{StaticResource FaLabelText}" FontSize="14" Text="Galeria de ícones" />
+                <StackPanel x:Name="IconGallery" Orientation="Horizontal" Spacing="8" />
+            </StackPanel>
+
+            <!-- Preview -->
+            <Border Grid.Column="1" Background="{StaticResource FaBgBrush}" CornerRadius="24" Padding="24,28,24,24" VerticalAlignment="Top" MinHeight="276">
+                <StackPanel Spacing="0">
+                    <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="11" Text="PRÉVIA" />
+                    <fa:LineIcon x:Name="PreviewIcon" Margin="0,28,0,0" Kind="food" Width="26" Height="26" HorizontalAlignment="Left" />
+                    <TextBlock x:Name="PreviewName" Margin="0,26,0,0" FontFamily="{StaticResource FaFontDisplay}" FontSize="34" TextTrimming="CharacterEllipsis"
+                               Foreground="{StaticResource FaInkBrush}" Text="Alimentação" />
+                    <TextBlock x:Name="PreviewKind" Margin="0,18,0,0" Style="{StaticResource FaMutedText}" FontSize="14" Text="Categoria de despesa" />
+                    <StackPanel x:Name="BudgetPanel" Margin="0,24,0,0" Spacing="8" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Limite mensal (opcional)" />
+                        <NumberBox x:Name="BudgetLimitInput" PlaceholderText="R$ 0,00" Minimum="0" SpinButtonPlacementMode="Hidden" AutomationProperties.Name="Limite mensal"
+                                   ToolTipService.ToolTip="Teto de gastos do mês para esta categoria; o painel mostra o progresso." />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </fa:DialogFrame>
 </ContentDialog>

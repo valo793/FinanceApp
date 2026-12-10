@@ -2,96 +2,156 @@
     x:Class="FinanceApp.Desktop.Pages.AddInvestmentDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Novo Investimento"
-    PrimaryButtonText="Salvar"
-    CloseButtonText="Cancelar"
-    DefaultButton="Primary"
-    RequestedTheme="Dark">
+    xmlns:fa="using:FinanceApp.Desktop.Controls"
+    RequestedTheme="Dark"
+    Style="{StaticResource FaDesignedDialogStyle}">
 
-    <StackPanel Spacing="16" Width="360">
-        <StackPanel x:Name="TickerPanel" Spacing="8">
-            <Grid ColumnSpacing="8">
+    <!-- Figma Modal/Novo investimento: 01 identification + identity tile, then 02 acquisition and 03 account/risk panels. -->
+    <fa:DialogFrame x:Name="Frame" Width="1120" Eyebrow="FINANCEAPP / PATRIMÔNIO" Heading="Novo investimento" PrimaryText="Salvar investimento"
+                    ShowRequiredNote="True" PrimaryRequested="Frame_PrimaryRequested">
+        <Grid x:Name="BodyGrid" RowSpacing="20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- 01 -->
+            <Grid ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="300*" />
+                    <ColumnDefinition Width="510*" />
+                    <ColumnDefinition Width="230" />
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="TickerInput" Grid.Column="0" Header="Ticker (opcional)" PlaceholderText="Ex: PETR4.SA" LostFocus="TickerInput_LostFocus"
-                         ToolTipService.ToolTip="Ticker do ativo (ex: PETR4.SA, MXRF11.SA). Se preenchido, os dados de preço e nome serão atualizados automaticamente via Yahoo Finance." />
-                <Button x:Name="ValidateTickerButton" Grid.Column="1" Content="Validar" VerticalAlignment="Bottom" Click="ValidateTickerButton_Click"
-                        ToolTipService.ToolTip="Valida o ticker digitado na API do Yahoo Finance e autocompleta as informações do ativo." />
+
+                <StackPanel Grid.ColumnSpan="2" Spacing="0">
+                    <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="11" Text="01 / IDENTIFICAÇÃO DO ATIVO" />
+                </StackPanel>
+
+                <StackPanel x:Name="TickerPanel" Margin="0,36,0,0" Spacing="8">
+                    <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Ticker (opcional)" />
+                    <TextBox x:Name="TickerInput" PlaceholderText="Ex.: PETR4.SA" CharacterCasing="Upper" AutomationProperties.Name="Ticker" TextChanged="Ticker_TextChanged" LostFocus="TickerInput_LostFocus" />
+                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+                        <Button x:Name="ValidateTickerButton" Style="{StaticResource FaRaisedButton}" Height="42" Padding="18,0" Content="Validar ticker" Click="ValidateTickerButton_Click"
+                                ToolTipService.ToolTip="Com ticker, nome e preço atual vêm da cotação e são atualizados automaticamente." />
+                        <ProgressRing x:Name="ValidationProgress" IsActive="False" Width="18" Height="18" Visibility="Collapsed" Foreground="{StaticResource FaPinkBrush}" />
+                    </StackPanel>
+                    <TextBlock x:Name="ValidationStatusText" FontSize="13" TextWrapping="Wrap" Visibility="Collapsed" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Margin="0,22,0,0" Spacing="0">
+                    <TextBlock Margin="0,0,0,8" Style="{StaticResource FaLabelText}" FontSize="14" Text="Nome do ativo *" />
+                    <TextBox x:Name="NameInput" PlaceholderText="Ex.: Ações Petrobras" MaxLength="120" AutomationProperties.Name="Nome do ativo" TextChanged="Ticker_TextChanged" />
+                    <TextBlock Margin="0,18,0,8" Style="{StaticResource FaLabelText}" FontSize="14" Text="Tipo de ativo *" />
+                    <ComboBox x:Name="AssetTypeInput" SelectedIndex="0" AutomationProperties.Name="Tipo de ativo" SelectionChanged="AssetTypeInput_SelectionChanged">
+                        <ComboBoxItem Tag="stock" Content="Ações" />
+                        <ComboBoxItem Tag="fii" Content="FIIs" />
+                        <ComboBoxItem Tag="cdb" Content="CDB" />
+                        <ComboBoxItem Tag="tesouro" Content="Tesouro Direto" />
+                        <ComboBoxItem Tag="crypto" Content="Cripto" />
+                        <ComboBoxItem Tag="fund" Content="Outros fundos" />
+                    </ComboBox>
+                </StackPanel>
+
+                <!-- Identity tile: no logo field exists in the API, so it previews the badge the asset will use. -->
+                <Border Grid.Column="2" Background="{StaticResource FaRaisedBrush}" CornerRadius="22" Padding="16,22,16,20">
+                    <StackPanel Spacing="0" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock HorizontalAlignment="Center" Style="{StaticResource FaMicroText}" Text="IDENTIDADE DO ATIVO" />
+                        <Border Margin="0,18,0,0" Width="62" Height="56" CornerRadius="16" Background="{StaticResource FaBgBrush}" HorizontalAlignment="Center">
+                            <Grid>
+                                <fa:LineIcon x:Name="IdentityPlus" Kind="plus" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <TextBlock x:Name="IdentityBadge" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold" Visibility="Collapsed" />
+                            </Grid>
+                        </Border>
+                        <TextBlock Margin="0,18,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Style="{StaticResource FaMutedText}" FontSize="14" Text="Logo ou símbolo da empresa" />
+                    </StackPanel>
+                </Border>
             </Grid>
-            
-            <ProgressRing x:Name="ValidationProgress" IsActive="False" HorizontalAlignment="Left" Width="20" Height="20" Visibility="Collapsed" />
-            <TextBlock x:Name="ValidationStatusText" FontSize="12" Foreground="Red" Visibility="Collapsed" />
-        </StackPanel>
 
-        <TextBox x:Name="NameInput" Header="Nome do Ativo *" PlaceholderText="Ex: Ações Petrobras, CDB Banco Inter"
-                 ToolTipService.ToolTip="Nome amigável de exibição do ativo na sua carteira de investimentos." />
+            <!-- 02 + 03 -->
+            <Grid Grid.Row="1" ColumnSpacing="20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="735*" />
+                    <ColumnDefinition Width="320*" />
+                </Grid.ColumnDefinitions>
 
-        <ComboBox x:Name="AssetTypeInput" Header="Tipo de Ativo *" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="AssetTypeInput_SelectionChanged"
-                  ToolTipService.ToolTip="Classificação do ativo para divisão e agrupamento no gráfico de alocação de carteira.">
-            <ComboBoxItem Tag="stock">Ações</ComboBoxItem>
-            <ComboBoxItem Tag="fii">FIIs</ComboBoxItem>
-            <ComboBoxItem Tag="cdb">CDB</ComboBoxItem>
-            <ComboBoxItem Tag="tesouro">Tesouro Direto</ComboBoxItem>
-            <ComboBoxItem Tag="crypto">Cripto</ComboBoxItem>
-            <ComboBoxItem Tag="fund">Outros Fundos</ComboBoxItem>
-        </ComboBox>
+                <Border x:Name="AcquisitionPanel" Background="{StaticResource FaRaisedBrush}" CornerRadius="22" Padding="22,24,22,22" VerticalAlignment="Top">
+                    <StackPanel Spacing="0">
+                        <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="11" Text="02 / AQUISIÇÃO E POSIÇÃO" />
+                        <Grid x:Name="AcquisitionGrid" Margin="0,20,0,0" ColumnSpacing="16" RowSpacing="18">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Spacing="8">
+                                <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Quantidade *" />
+                                <NumberBox x:Name="QuantityInput" Value="1" Minimum="0" SpinButtonPlacementMode="Hidden" AutomationProperties.Name="Quantidade" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="8">
+                                <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Preço pago (R$) *" />
+                                <NumberBox x:Name="AveragePriceInput" Value="0" Minimum="0" SpinButtonPlacementMode="Hidden" AutomationProperties.Name="Preço pago"
+                                           ToolTipService.ToolTip="Preço médio unitário pago na aquisição." />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Spacing="8">
+                                <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Preço atual (R$) *" />
+                                <NumberBox x:Name="CurrentPriceInput" Value="0" Minimum="0" SpinButtonPlacementMode="Hidden" AutomationProperties.Name="Preço atual"
+                                           ToolTipService.ToolTip="Com ticker, a cotação é atualizada automaticamente a cada 4 horas." />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="8">
+                                <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Data de compra" />
+                                <CalendarDatePicker x:Name="PurchaseDateInput" HorizontalAlignment="Stretch" PlaceholderText="Selecionar data"
+                                                    DateFormat="{}{day.integer(2)} {month.abbreviated} {year.full}" AutomationProperties.Name="Data de compra" />
+                            </StackPanel>
 
-        <!-- Fixed Income Indexers Panel -->
-        <StackPanel x:Name="IndexerPanel" Spacing="12" Visibility="Collapsed">
-            <ComboBox x:Name="IndexerTypeInput" Header="Indexador (opcional)" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="IndexerTypeInput_SelectionChanged"
-                      ToolTipService.ToolTip="O indexador de rentabilidade contratado para fins de projeção de saldo.">
-                <ComboBoxItem Tag="cdi">CDI</ComboBoxItem>
-                <ComboBoxItem Tag="ipca">IPCA+</ComboBoxItem>
-                <ComboBoxItem Tag="pre">Pré-fixado</ComboBoxItem>
-            </ComboBox>
+                            <!-- Fixed income only (CDB / Tesouro) -->
+                            <Grid x:Name="IndexerPanel" Grid.Row="2" Grid.ColumnSpan="2" ColumnSpacing="16" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition x:Name="AdditionalColumn" Width="0" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="8">
+                                    <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Indexador" />
+                                    <ComboBox x:Name="IndexerTypeInput" SelectedIndex="0" AutomationProperties.Name="Indexador" SelectionChanged="IndexerTypeInput_SelectionChanged">
+                                        <ComboBoxItem Tag="cdi" Content="CDI" />
+                                        <ComboBoxItem Tag="ipca" Content="IPCA+" />
+                                        <ComboBoxItem Tag="pre" Content="Pré-fixado" />
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="8">
+                                    <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Taxa / percentual (%)" />
+                                    <NumberBox x:Name="IndexerRateInput" Value="100" SpinButtonPlacementMode="Hidden" AutomationProperties.Name="Taxa ou percentual"
+                                               ToolTipService.ToolTip="Percentual do indexador (ex.: 120% do CDI) ou taxa anual pré-fixada (ex.: 12,5%)." />
+                                </StackPanel>
+                                <StackPanel x:Name="AdditionalField" Grid.Column="2" Spacing="8" Margin="16,0,0,0" Visibility="Collapsed">
+                                    <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Taxa adicional (% a.a.)" />
+                                    <NumberBox x:Name="IndexerAdditionalRateInput" Value="0" SpinButtonPlacementMode="Hidden" AutomationProperties.Name="Taxa adicional" />
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </StackPanel>
+                </Border>
 
-            <NumberBox x:Name="IndexerRateInput" Header="Taxa / Percentual (%)" Value="100" SmallChange="1" LargeChange="10"
-                       ToolTipService.ToolTip="Percentual do indexador (ex: 120% do CDI) ou taxa anual pré-fixada (ex: 12.5%)." />
-            
-            <NumberBox x:Name="IndexerAdditionalRateInput" Header="Taxa Adicional (% a.a.)" Value="0.00" SmallChange="0.1" LargeChange="1.0" Visibility="Collapsed"
-                       ToolTipService.ToolTip="Taxa fixa adicional somada à variação da inflação (ex: IPCA + 6.5%)." />
-        </StackPanel>
-
-        <Grid ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <NumberBox x:Name="QuantityInput" Grid.Column="0" Header="Quantidade *" Value="1" SmallChange="1" LargeChange="10"
-                       ToolTipService.ToolTip="Quantidade total de cotas ou títulos que você possui deste ativo." />
-            <NumberBox x:Name="AveragePriceInput" Grid.Column="1" Header="Preço Pago (R$) *" Value="0.00" SmallChange="0.1" LargeChange="1.0"
-                       ToolTipService.ToolTip="Preço médio unitário pago na aquisição das cotas." />
+                <Border x:Name="RiskPanel" Grid.Column="1" Background="{StaticResource FaRaisedBrush}" CornerRadius="22" Padding="22,24,22,22" VerticalAlignment="Top">
+                    <StackPanel Spacing="0">
+                        <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="11" Text="03 / CONTA E RISCO" />
+                        <TextBlock Margin="0,20,0,8" Style="{StaticResource FaLabelText}" FontSize="14" Text="Conta *" />
+                        <ComboBox x:Name="AccountInput" PlaceholderText="Selecionar conta" DisplayMemberPath="Name" SelectedValuePath="Id" AutomationProperties.Name="Conta" />
+                        <TextBlock Margin="0,18,0,8" Style="{StaticResource FaLabelText}" FontSize="14" Text="Nível de risco *" />
+                        <ComboBox x:Name="RiskLevelInput" SelectedIndex="1" AutomationProperties.Name="Nível de risco">
+                            <ComboBoxItem Tag="low" Content="Baixo" />
+                            <ComboBoxItem Tag="moderate" Content="Moderado" />
+                            <ComboBoxItem Tag="high" Content="Alto" />
+                        </ComboBox>
+                        <CheckBox x:Name="IsWatchlistInput" Margin="0,16,0,0" Content="Adicionar à Watchlist"
+                                  ToolTipService.ToolTip="Só acompanha o ativo: ele não entra no patrimônio nem na rentabilidade da carteira." />
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Grid>
-
-        <NumberBox x:Name="CurrentPriceInput" Header="Preço Atual (R$) *" Value="0.00" SmallChange="0.1" LargeChange="1.0"
-                   ToolTipService.ToolTip="Cotação atual do ativo. Para ativos com ticker, este valor é atualizado automaticamente a cada 4 horas." />
-
-        <Grid ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <ComboBox x:Name="AccountInput" Grid.Column="0" Header="Conta *" HorizontalAlignment="Stretch"
-                      DisplayMemberPath="Name" SelectedValuePath="Id"
-                      ToolTipService.ToolTip="A conta vinculada a este investimento." />
-            
-            <CalendarDatePicker x:Name="PurchaseDateInput" Grid.Column="1" Header="Data de Compra" HorizontalAlignment="Stretch"
-                                PlaceholderText="Selecione"
-                                ToolTipService.ToolTip="A data em que o investimento foi realizado." />
-        </Grid>
-
-        <CheckBox x:Name="IsWatchlistInput" Content="Adicionar à Watchlist (Acompanhamento)" Margin="0,4,0,4"
-                  ToolTipService.ToolTip="Se marcado, este ativo servirá apenas para monitoramento e não fará parte dos cálculos gerais de saldo e rentabilidade de sua carteira." />
-
-        <ComboBox x:Name="RiskLevelInput" Header="Nível de Risco *" HorizontalAlignment="Stretch" SelectedIndex="1"
-                  ToolTipService.ToolTip="Selecione o nível de risco associado para análise de perfil de carteira.">
-            <ComboBoxItem Tag="low">Baixo</ComboBoxItem>
-            <ComboBoxItem Tag="moderate">Moderado</ComboBoxItem>
-            <ComboBoxItem Tag="high">Alto</ComboBoxItem>
-        </ComboBox>
-    </StackPanel>
+    </fa:DialogFrame>
 </ContentDialog>
