@@ -30,6 +30,10 @@ public sealed partial class TransactionsPage : Page
         Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
         Loaded += async (_, _) =>
         {
+            // Rows that remain slide up to close the gap after a confirmed delete or a filter change (Completo only;
+            // the system transition ignores the app motion level, so it is added per visit).
+            RowsList.ItemContainerTransitions.Clear();
+            if (Motion.AnimationsEnabled) RowsList.ItemContainerTransitions.Add(new Microsoft.UI.Xaml.Media.Animation.RepositionThemeTransition());
             Motion.Stagger(new UIElement[] { Header, Kpis, MainRow }, 70, 18);
             SyncTypeMenu();
             RenderOrganization();
@@ -42,6 +46,16 @@ public sealed partial class TransactionsPage : Page
         if (e.PropertyName is nameof(TransactionsViewModel.ExpenseCategories) or nameof(TransactionsViewModel.IncomeCategories))
         {
             DispatcherQueue.TryEnqueue(RenderOrganization);
+        }
+        else if (e.PropertyName is nameof(TransactionsViewModel.IncomeTotalText) or nameof(TransactionsViewModel.ExpenseTotalText) or nameof(TransactionsViewModel.ResultTotalText))
+        {
+            // Metric count on the month totals: first reveal from zero, then from the last value shown.
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                Motion.CountUp(IncomeTotal, "tx.income");
+                Motion.CountUp(ExpenseTotal, "tx.expense");
+                Motion.CountUp(ResultTotal, "tx.result");
+            });
         }
         else if (e.PropertyName == nameof(TransactionsViewModel.ErrorMessage) && !string.IsNullOrEmpty(ViewModel.ErrorMessage))
         {

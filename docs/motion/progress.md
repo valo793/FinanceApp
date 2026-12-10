@@ -42,7 +42,16 @@ Hover and toggle cannot be driven through UI Automation without synthetic input;
 - Hover and toggle now use Spline key frames with the exact COMPOSE curve (coordinator note).
 
 Status: Implementado · Compilado · Executado · validated with frame captures at 1440 in Completo, and Reduzido for the dashboard (final values at once).
-Not exercised: cash line trace (current data has one record) and Contas (only page stagger + card hover lift from M1).
+Not exercised: cash line trace (current data has one record).
+
+### M3 gaps (coordinator review, 10/12)
+
+- Counters no longer restart from zero on every visit: per figure, the last value shown in the session is remembered.
+  First reveal counts from 0, later changes interpolate from the last value, an unchanged value does not animate
+  (`evidence/m3-revisit-no-recount`). Bars, ring and line play once per session.
+- Added: grid stagger per card, privacy reveal, Contas metric count and live preview settle, Transações totals count and
+  reposition after delete, Recorrências continuous month track, selection morph and event reveal.
+- Every remaining item of the brief is listed in `spec.md` as not applicable or not implemented, with the reason.
 
 ## M4 — operational feedback, preference UI, performance, final validation
 Not started (the preference itself exists since M1; the Configurações control comes in M4).

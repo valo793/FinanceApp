@@ -233,28 +233,34 @@ public static class Motion
     }
 
     /// <summary>
-    /// Hero number count-up (COMPOSE "riseLine" for figures): animates the currency value already shown in
-    /// <paramref name="text"/> from zero, keeping its prefix/sign, then restores the exact original string.
-    /// Masked values ("R$ •••••") and Reduced/Off levels are left untouched.
+    /// Metric count (COMPOSE "riseLine" for figures). Animates the currency value already shown in
+    /// <paramref name="text"/>, keeping its prefix/sign, and ends on the exact original string.
+    /// Financial counters never restart from zero on updates: per <paramref name="key"/> the last value shown
+    /// in this session is remembered; the first reveal counts from zero, later changes interpolate from the
+    /// last value, and an unchanged value does not animate. Masked values and Reduced/Off levels are left as is.
     /// </summary>
-    public static void CountUp(Microsoft.UI.Xaml.Controls.TextBlock text, int durationMs = MotionTokens.Long)
+    public static void CountUp(Microsoft.UI.Xaml.Controls.TextBlock text, string key, int durationMs = MotionTokens.Long)
     {
-        if (!AnimationsEnabled) return;
         var final = text.Text ?? string.Empty;
         var match = System.Text.RegularExpressions.Regex.Match(final, @"\d[\d.]*,\d{2}");
-        if (!match.Success) return;
-        if (!decimal.TryParse(match.Value, System.Globalization.NumberStyles.Number, PtBr, out var target) || target == 0) return;
+        if (!match.Success) return; // masked ("R$ •••••") or not a figure
+        if (!decimal.TryParse(match.Value, System.Globalization.NumberStyles.Number, PtBr, out var target)) return;
+
+        var hadPrevious = LastShown.TryGetValue(key, out var from);
+        LastShown[key] = target;
+        if (!AnimationsEnabled) return;
+        if (!hadPrevious) from = 0m;
+        if (from == target) return;
 
         var prefix = final[..match.Index];
         var suffix = final[(match.Index + match.Length)..];
-        var shown = prefix + 0m.ToString("N2", PtBr) + suffix;
+        var shown = prefix + from.ToString("N2", PtBr) + suffix;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         void OnFrame(object? s, object e)
         {
-            // Stop if the binding replaced the text with something else (new data, values hidden).
             if (text.Text != shown)
             {
-                // The binding wrote a newer value: stop and keep it.
+                // The binding (or a newer count) wrote another value: stop and keep it.
                 Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= OnFrame;
                 return;
             }
@@ -265,7 +271,7 @@ public static class Motion
                 text.Text = final;
                 return;
             }
-            var v = target * (decimal)EaseValue(t);
+            var v = from + (target - from) * (decimal)EaseValue(t);
             shown = prefix + v.ToString("N2", PtBr) + suffix;
             text.Text = shown;
         }
@@ -273,6 +279,26 @@ public static class Motion
         Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += OnFrame;
     }
 
+    private static readonly Dictionary<string, decimal> LastShown = new();
+    private static readonly HashSet<string> Revealed = new();
+
+    /// <summary>True only the first time <paramref name="key"/> is revealed in this app session (intro gestures).</summary>
+    public static bool FirstReveal(string key) => Revealed.Add(key);
+
+    /// <summary>
+    /// Privacy reveal: after values are hidden or shown, the affected figures fade back in (Fast) instead of
+    /// swapping abruptly. Reduced: short fade. Off: nothing.
+    /// </summary>
+    public static void PrivacyReveal(params UIElement?[] elements)
+    {
+        if (!FadesEnabled) return;
+        foreach (var el in elements)
+        {
+            if (el is null) continue;
+            var visual = ElementCompositionPreview.GetElementVisual(el);
+            Fade(visual, 0.15f, 1f, AnimationsEnabled ? MotionTokens.Fast : MotionTokens.ReducedFade);
+        }
+    }
     private static readonly System.Globalization.CultureInfo PtBr = new("pt-BR");
 
     /// <summary>Evaluates the primary ease cubic-bezier(.22,1,.36,1) at time t ∈ [0,1].</summary>

@@ -35,7 +35,11 @@ public sealed partial class AccountsPage : Page
         };
         Values.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(DashboardViewModel.HideValues)) DispatcherQueue.TryEnqueue(Render);
+            if (e.PropertyName == nameof(DashboardViewModel.HideValues))
+            {
+                DispatcherQueue.TryEnqueue(Render);
+                DispatcherQueue.TryEnqueue(() => Motion.PrivacyReveal(TotalText, CardStrip));
+            }
         };
         Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
         Loaded += async (_, _) =>
@@ -77,6 +81,9 @@ public sealed partial class AccountsPage : Page
         var accounts = Ordered(ViewModel.Accounts ?? []).ToList();
         var counted = accounts.Where(a => a.IsActive && a.IncludeInNetWorth).ToList();
         TotalText.Text = Money(counted.Sum(a => a.CurrentBalanceCached));
+        // Metric count: from zero on the first reveal of the session, then from the last total shown.
+        if (ViewModel.Accounts is { Count: > 0 })
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => Motion.CountUp(TotalText, "accounts.total"));
         var active = accounts.Count(a => a.IsActive);
         ActiveCountText.Text = active == 1 ? "1 conta ativa" : $"{active} contas ativas";
 
@@ -217,6 +224,8 @@ public sealed partial class AccountsPage : Page
             preview.Meta = $"{a.CurrencyCode} · {(a.IsActive ? "Ativa" : "Inativa")}";
             preview.Logo = clearLogo ? null : logoPath is not null ? CardArtStore.FromPath(logoPath) : CardArtStore.Load(a.Id, CardArtStore.Slot.Logo);
             preview.CardImage = clearImage ? null : imagePath is not null ? CardArtStore.FromPath(imagePath) : CardArtStore.Load(a.Id, CardArtStore.Slot.Card);
+            // Live preview: the card answers each change with a short settle.
+            if (preview.IsLoaded) Motion.PopIn(preview, MotionTokens.Fast, 0.98f, 0.5f);
             foreach (var b in variantButtons.Children.OfType<Button>())
             {
                 var selected = (string)b.Tag == variant;

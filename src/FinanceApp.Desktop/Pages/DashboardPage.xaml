@@ -93,7 +93,7 @@
                         <TextBlock Text="Patrimônio investido" FontSize="16" Foreground="{StaticResource FaOnPaperBrush}" />
                         <fa:LineIcon Kind="trend" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Top" Foreground="{StaticResource FaOnPaperBrush}" />
                         <Grid Grid.Row="1" Margin="0,12,0,0">
-                            <TextBlock Style="{StaticResource FaNumberText}" Foreground="{StaticResource FaOnPaperBrush}"
+                            <TextBlock x:Name="InvestedText" Style="{StaticResource FaNumberText}" Foreground="{StaticResource FaOnPaperBrush}"
                                        Text="{x:Bind ViewModel.InvestedNetWorthText, Mode=OneWay}" AutomationProperties.Name="Patrimônio investido" />
                             <TextBlock x:Name="AccumulatedText" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="14"
                                        Foreground="{StaticResource FaOnPaperBrush}" Text="" />

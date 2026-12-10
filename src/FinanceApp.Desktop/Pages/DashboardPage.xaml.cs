@@ -30,19 +30,17 @@ public sealed partial class DashboardPage : Page
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
         SaldoCard.SizeChanged += (_, _) => ApplyDensity(new Size(Root.ActualWidth, Root.ActualHeight));
-        Unloaded += (_, _) => _introPlayed = false; // cached page: replay on the next visit
         Loaded += async (_, _) =>
         {
             UpdateMonth();
-            Motion.Stagger(new UIElement[] { Header, RowOne, (UIElement)Root.Children[2] }, 70, 18);
+            // Grid stagger: each Bento card arrives on its own beat.
+            Motion.Stagger(new UIElement[] { Header, SaldoCard, PaperCard, ResultCard, CashCard, SpendCard, RecurringCard }, 55, 18);
             Render();
-            PlayIntro();
+            PlayMetrics();
             await ViewModel.LoadCommand.ExecuteAsync(null);
             await LoadAccumulatedAsync();
         };
     }
-
-    private bool _introPlayed;
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -51,23 +49,30 @@ public sealed partial class DashboardPage : Page
         {
             DispatcherQueue.TryEnqueue(Render);
         }
-        if (e.PropertyName == nameof(DashboardViewModel.Overview)) PlayIntro();
+        if (e.PropertyName == nameof(DashboardViewModel.HideValues))
+            DispatcherQueue.TryEnqueue(() => Motion.PrivacyReveal(SaldoContent, InvestedText, ResultGrid, SpendList));
+        // Every figure change goes through the metric count so the remembered value is always the one on screen.
+        if (e.PropertyName is nameof(DashboardViewModel.Overview) or nameof(DashboardViewModel.CurrentBalanceText)
+            or nameof(DashboardViewModel.InvestedNetWorthText) or nameof(DashboardViewModel.HideValues)) PlayMetrics();
     }
 
-    // First data of this visit (fresh load, or data the shared ViewModel already holds):
-    // the balance counts up, the spend bar grows and the cash line is traced.
-    private void PlayIntro()
+    // Metric count on the figures (from zero on the first reveal of the session, then from the last value shown),
+    // and the intro gestures (spend bar growth, cash line trace) once per session when data first arrives.
+    private void PlayMetrics()
     {
-        if (_introPlayed || ViewModel.Overview is null) return;
-        _introPlayed = true;
+        if (ViewModel.Overview is null) return;
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
-            Motion.CountUp(BalanceText);
-            Motion.GrowFromLeft(SpendBar, MotionTokens.Long, 120);
-            if (CashChartHost.Visibility == Visibility.Visible) Motion.TraceIn(CashChartHost, delayMs: 200);
+            Motion.CountUp(BalanceText, "dash.balance");
+            Motion.CountUp(InvestedText, "dash.invested");
+            Motion.CountUp(NetResultValue, "dash.net");
+            if (Motion.FirstReveal("dash.charts"))
+            {
+                Motion.GrowFromLeft(SpendBar, MotionTokens.Long, 120);
+                if (CashChartHost.Visibility == Visibility.Visible) Motion.TraceIn(CashChartHost, delayMs: 200);
+            }
         });
     }
-
     // The 1280×720 frame keeps body type and shrinks only the display type (headline 40→30, saldo 64→46).
     private void ApplyDensity(Size size)
     {

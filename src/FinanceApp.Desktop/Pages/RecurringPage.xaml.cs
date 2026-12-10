@@ -47,7 +47,11 @@ public sealed partial class RecurringPage : Page
         };
         Values.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(DashboardViewModel.HideValues)) DispatcherQueue.TryEnqueue(Render);
+            if (e.PropertyName == nameof(DashboardViewModel.HideValues))
+            {
+                DispatcherQueue.TryEnqueue(Render);
+                DispatcherQueue.TryEnqueue(() => Motion.PrivacyReveal(SummaryCard, DayCard));
+            }
         };
         Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
         Unloaded += (_, _) => _mosaicMonth = default; // cached page: the mosaic replays on the next visit
@@ -143,10 +147,13 @@ public sealed partial class RecurringPage : Page
             Grid.SetRow(cell, i / 7);
             Grid.SetColumn(cell, i % 7);
             DayGrid.Children.Add(cell);
-            // New month (or first build): the cells arrive as a diagonal mosaic (COMPOSE "mosaicIn").
-            if (month != _mosaicMonth)
+            // First build of a visit: the cells arrive as a diagonal mosaic (COMPOSE "mosaicIn").
+            if (_mosaicMonth == default)
                 Motion.EnterFromBelow(cell, 8, MotionTokens.Short, (i / 7 + i % 7) * 22);
         }
+        // Continuous track: moving to another month slides the grid in from the side of travel.
+        if (_mosaicMonth != default && month != _mosaicMonth)
+            Motion.SlideIn(DayGrid, month > _mosaicMonth ? 36 : -36, MotionTokens.Medium);
         _mosaicMonth = month;
     }
 
@@ -248,7 +255,10 @@ public sealed partial class RecurringPage : Page
         BuildDays(month, ViewModel.Occurrences ?? []);
         RenderDay(ViewModel.Occurrences ?? []);
         // Keep keyboard focus on the day that was picked after the grid is rebuilt.
-        DayGrid.Children.OfType<Button>().FirstOrDefault(b => b.Tag is DateOnly d && d == date)?.Focus(FocusState.Programmatic);
+        var picked = DayGrid.Children.OfType<Button>().FirstOrDefault(b => b.Tag is DateOnly d && d == date);
+        picked?.Focus(FocusState.Programmatic);
+        // Selection morph: the newly selected day settles into its highlighted state.
+        if (picked is not null) Motion.PopIn(picked, MotionTokens.Short, 0.92f, 0.5f);
     }
 
     private void RenderDay(IReadOnlyCollection<PlannedOccurrence> occurrences)
@@ -264,6 +274,8 @@ public sealed partial class RecurringPage : Page
         DayListScroller.Visibility = items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         DayList.Children.Clear();
         foreach (var o in items) DayList.Children.Add(BuildOccurrenceRow(o));
+        // Event reveal: the day's commitments rise in, one after another.
+        Motion.Stagger(new UIElement[] { DayEyebrow }.Concat(items.Count == 0 ? new UIElement[] { DayEmpty } : DayList.Children).ToList(), 50, 10);
     }
 
     private FrameworkElement BuildOccurrenceRow(PlannedOccurrence o)

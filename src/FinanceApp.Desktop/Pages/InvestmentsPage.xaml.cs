@@ -52,10 +52,13 @@ public sealed partial class InvestmentsPage : Page
         };
         Values.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(DashboardViewModel.HideValues)) DispatcherQueue.TryEnqueue(Render);
+            if (e.PropertyName == nameof(DashboardViewModel.HideValues))
+            {
+                DispatcherQueue.TryEnqueue(Render);
+                DispatcherQueue.TryEnqueue(() => Motion.PrivacyReveal(Container));
+            }
         };
         Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
-        Unloaded += (_, _) => _portfolioIntroPlayed = false; // cached page: replay on the next visit
         Loaded += async (_, _) =>
         {
             ApplyMode(animate: false);
@@ -180,8 +183,6 @@ public sealed partial class InvestmentsPage : Page
         WatchlistView.Visibility = watch ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private bool _portfolioIntroPlayed;
-
     private void RenderPortfolio()
     {
         CurrentText.Text = Money(ViewModel.CurrentValue);
@@ -200,15 +201,19 @@ public sealed partial class InvestmentsPage : Page
         GainPart.Width = new GridLength(Math.Max(1 - capital, 0), GridUnitType.Star);
         CapitalBar.Background = Res(gain >= 0 ? "FaGreenBrush" : "FaRaisedHoverBrush");
 
-        // First portfolio data of this visit: the figure counts up, the capital bar grows, the ring sweeps in.
-        if (!_portfolioIntroPlayed && ViewModel.CurrentValue != 0)
+        // Metric count on the indicators (first reveal of the session from zero, then from the last value shown);
+        // capital bar growth and allocation ring sweep once per session when the portfolio first appears.
+        if (ViewModel.CurrentValue != 0)
         {
-            _portfolioIntroPlayed = true;
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
             {
-                Motion.CountUp(CurrentText);
-                Motion.GrowFromLeft(CapitalBar, MotionTokens.Long, 120);
-                Motion.SweepIn(Donut);
+                Motion.CountUp(CurrentText, "inv.current");
+                Motion.CountUp(InvestedText, "inv.invested");
+                if (Motion.FirstReveal("inv.charts"))
+                {
+                    Motion.GrowFromLeft(CapitalBar, MotionTokens.Long, 120);
+                    Motion.SweepIn(Donut);
+                }
             });
         }
 
@@ -234,6 +239,8 @@ public sealed partial class InvestmentsPage : Page
 
         AssetList.Children.Clear();
         foreach (var row in ViewModel.AssetRows) AssetList.Children.Add(BuildAssetRow(row, watch: false));
+        // Grid stagger: asset rows arrive in sequence the first time the portfolio appears in the session.
+        if (AssetList.Children.Count > 0 && Motion.FirstReveal("inv.assets")) Motion.Stagger(AssetList.Children.ToList(), 45, 10);
         AssetsEmpty.Visibility = ViewModel.AssetRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -247,6 +254,7 @@ public sealed partial class InvestmentsPage : Page
         WatchScroller.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         WatchList.Children.Clear();
         foreach (var row in ViewModel.AssetRows) WatchList.Children.Add(BuildAssetRow(row, watch: true));
+        if (WatchList.Children.Count > 0 && Motion.FirstReveal("inv.watch")) Motion.Stagger(WatchList.Children.ToList(), 45, 10);
     }
 
     private void DrawDonut()

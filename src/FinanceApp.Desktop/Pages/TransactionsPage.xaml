@@ -36,19 +36,19 @@
             <Border Style="{StaticResource FaCard}" Padding="21,0" fa:Motion.HoverLift="True">
                 <StackPanel VerticalAlignment="Center" Spacing="6">
                     <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Entradas" />
-                    <TextBlock Style="{StaticResource FaNumberText}" Foreground="{StaticResource FaGreenBrush}" Text="{x:Bind ViewModel.IncomeTotalText, Mode=OneWay}" />
+                    <TextBlock x:Name="IncomeTotal" Style="{StaticResource FaNumberText}" Foreground="{StaticResource FaGreenBrush}" Text="{x:Bind ViewModel.IncomeTotalText, Mode=OneWay}" />
                 </StackPanel>
             </Border>
             <Border Grid.Column="1" Style="{StaticResource FaCard}" Padding="21,0" fa:Motion.HoverLift="True">
                 <StackPanel VerticalAlignment="Center" Spacing="6">
                     <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Saídas" />
-                    <TextBlock Style="{StaticResource FaNumberText}" Foreground="{StaticResource FaSoftBrush}" Text="{x:Bind ViewModel.ExpenseTotalText, Mode=OneWay}" />
+                    <TextBlock x:Name="ExpenseTotal" Style="{StaticResource FaNumberText}" Foreground="{StaticResource FaSoftBrush}" Text="{x:Bind ViewModel.ExpenseTotalText, Mode=OneWay}" />
                 </StackPanel>
             </Border>
             <Border Grid.Column="2" Style="{StaticResource FaCard}" Padding="21,0" fa:Motion.HoverLift="True">
                 <StackPanel VerticalAlignment="Center" Spacing="6">
                     <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Resultado" />
-                    <TextBlock Style="{StaticResource FaNumberText}" Text="{x:Bind ViewModel.ResultTotalText, Mode=OneWay}" />
+                    <TextBlock x:Name="ResultTotal" Style="{StaticResource FaNumberText}" Text="{x:Bind ViewModel.ResultTotalText, Mode=OneWay}" />
                 </StackPanel>
             </Border>
         </Grid>
