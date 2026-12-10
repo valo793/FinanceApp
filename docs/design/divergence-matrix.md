@@ -30,3 +30,20 @@ Prioridade: **P1** afeta função ou leitura · **P2** visível ao comparar lado
 ## Corrigido nesta rodada (cola de apresentação, contrato inalterado)
 
 - Nova categoria: o "Limite mensal" digitado era descartado; agora vai em `MonthlyBudgetLimit` (campo já existente no contrato).
+
+## Revisão independente (rodada 2, 10/12/2026)
+
+Revisor independente comparou as capturas reais com o Figma. Correções no commit 7c7ae12:
+
+| Prio | Tela | Achado | Status |
+|------|------|--------|--------|
+| P0 | Nova receita / Nova recorrência | Valor "R$ 0,00" sumia do bloco de valor (campo focado ficava vazio) | Corrigido; aguarda captura com API |
+| P1 | Todos os diálogos | Recuo ~64 px em vez de 32 (padding nativo do ContentDialog somado) | Corrigido; aguarda captura com API |
+| P1 | Novo investimento | Largura 1178 em vez de 1238 e conteúdo espremido | Corrigido (1236, limitado à janela); aguarda captura |
+| P1 | Nova conta | Chips Ameixa/Grafite/Papel que não existem no Figma | Removidos |
+| P1 | Login / Cadastro | Divisão 611/463 e formulário centralizado | Corrigido: 640/80/463/161 e formulário a ~90 px do topo do cartão (login, 1440) — validado |
+| P1 | Carteira / Watchlist | Colunas da lista de ativos espalhadas para a direita | Corrigido (pesos do Figma); aguarda captura |
+
+Pendentes (P2, polimento): checkbox pequeno do Figma; forma das ondas do Login; colunas de Transações 15–35 px à esquerda; espaçamentos do calendário de Recorrências e "Neste mês"; tamanho do saldo em Contas; larguras do grid inferior em 1920; trilho do toggle em Configurações; prefixo "R$ " nos campos de dinheiro; amostras de cor 26 vs 32 e nome da prévia em Nova categoria; altura das linhas da Busca global.
+
+Divergência mantida de propósito: o rodapé do Login mostra "Conectado a 127.0.0.1:5000" em vez de "Dados demonstrativos · ambiente de apresentação", porque o app usa dados reais e o texto do Figma seria falso.
