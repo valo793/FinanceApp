@@ -131,7 +131,7 @@
                             <ColumnDefinition Width="210*" />
                             <ColumnDefinition Width="100*" />
                             <ColumnDefinition Width="165*" />
-                            <ColumnDefinition Width="130*" />
+                            <ColumnDefinition Width="90*" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource FaMicroText}" FontSize="11" CharacterSpacing="20" Text="DESCRIÇÃO" />
                         <TextBlock Grid.Column="1" Style="{StaticResource FaMicroText}" FontSize="11" CharacterSpacing="20" Text="CATEGORIA" />
@@ -160,7 +160,7 @@
                                         <ColumnDefinition Width="210*" />
                                         <ColumnDefinition Width="100*" />
                                         <ColumnDefinition Width="165*" />
-                                        <ColumnDefinition Width="130*" />
+                                        <ColumnDefinition Width="90*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{x:Bind Description}" FontSize="16" VerticalAlignment="Center" Foreground="{StaticResource FaInkBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
                                     <TextBlock Grid.Column="1" Text="{x:Bind Category}" FontSize="16" VerticalAlignment="Center" Foreground="{StaticResource FaInkBrush}" TextTrimming="CharacterEllipsis" />

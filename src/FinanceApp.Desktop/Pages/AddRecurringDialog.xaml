@@ -21,7 +21,7 @@
                 <StackPanel Spacing="0">
                     <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="11" Text="VALOR DO LANÇAMENTO" />
                     <TextBox x:Name="AmountInput" Margin="-2,18,0,0" Padding="0" MinHeight="0" FontFamily="{StaticResource FaFontDisplay}" FontSize="40"
-                             Background="Transparent" BorderThickness="0" Text="R$ 0,00" PlaceholderText="R$ 0,00" InputScope="CurrencyAmount"
+                             Background="Transparent" BorderThickness="0" Text="R$ 0,00" PlaceholderText="R$ 0,00" PlaceholderForeground="#F4EFE7" InputScope="CurrencyAmount"
                              AutomationProperties.Name="Valor do lançamento" GotFocus="Amount_GotFocus" LostFocus="Amount_LostFocus">
                         <TextBox.Resources>
                             <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />

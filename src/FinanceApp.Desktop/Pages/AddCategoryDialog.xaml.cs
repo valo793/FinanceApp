@@ -82,11 +82,11 @@ public sealed partial class AddCategoryDialog : ContentDialog
             var button = new Button
             {
                 Style = style,
-                Width = 34, Height = 34, Padding = new Thickness(0),
-                CornerRadius = new CornerRadius(17),
+                Width = 40, Height = 40, Padding = new Thickness(0),
+                CornerRadius = new CornerRadius(20),
                 Background = new SolidColorBrush(Colors.Transparent),
                 BorderThickness = new Thickness(2),
-                Content = new Ellipse { Width = 26, Height = 26, Fill = new SolidColorBrush(ToColor(hex)) }
+                Content = new Ellipse { Width = 32, Height = 32, Fill = new SolidColorBrush(ToColor(hex)) }
             };
             AutomationProperties.SetName(button, $"Cor {name}");
             ToolTipService.SetToolTip(button, name);
@@ -195,7 +195,8 @@ public sealed partial class AddCategoryDialog : ContentDialog
         if (PreviewName is null) return;
         var name = NameInput.Text.Trim();
         PreviewName.Text = name.Length > 0 ? name : (_expense ? "Alimentação" : "Dividendos");
-        PreviewName.Opacity = name.Length > 0 ? 1 : 0.55;
+        // Figma shows the sample name in full cream until the user types one.
+        PreviewName.Opacity = 1;
         PreviewIcon.Kind = _icon;
         PreviewIcon.Foreground = new SolidColorBrush(ToColor(_color));
     }

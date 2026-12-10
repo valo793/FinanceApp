@@ -44,6 +44,10 @@ Revisor independente comparou as capturas reais com o Figma. Correções no comm
 | P1 | Login / Cadastro | Divisão 611/463 e formulário centralizado | Corrigido: 640/80/463/161 e formulário a ~90 px do topo do cartão (login, 1440) — validado |
 | P1 | Carteira / Watchlist | Colunas da lista de ativos espalhadas para a direita | Corrigido (pesos do Figma); aguarda captura |
 
-Pendentes (P2, polimento): checkbox pequeno do Figma; forma das ondas do Login; colunas de Transações 15–35 px à esquerda; espaçamentos do calendário de Recorrências e "Neste mês"; tamanho do saldo em Contas; larguras do grid inferior em 1920; trilho do toggle em Configurações; prefixo "R$ " nos campos de dinheiro; amostras de cor 26 vs 32 e nome da prévia em Nova categoria; altura das linhas da Busca global.
+Revalidado logado em 10/12 (build publicado e capturas em `validation/after/`): valor da receita/recorrência, recuo dos diálogos (a causa real era `ContentDialogPadding` = 32,28 global, agora 0), Novo investimento sem corte em 1280 e 1440, colunas da Carteira, Nova conta sem chips. O botão Fechar deixou de ser parada de Tab (Esc fecha): os diálogos abrem no primeiro campo e a dica "Fechar · Esc" não cobre mais a moldura.
+
+P2 corrigidos e validados (1440): toggle de Configurações com trilho 48×26 e botão grande; amostras de cor 32 px e nome da prévia em creme (Nova categoria); placeholder creme na Busca global e no valor dos diálogos; colunas de Transações (Categoria 389, Valor 700, Status 865 vs Figma 390/700/865).
+
+P2 ainda pendentes: checkbox pequeno do Figma; forma das ondas do Login; espaçamentos do calendário de Recorrências e "Neste mês"; tamanho do saldo em Contas; larguras do grid inferior em 1920; prefixo "R$ " nos campos numéricos; altura das linhas da Busca global (o estilo já define 40 px; não reproduzi os 46 medidos).
 
 Divergência mantida de propósito: o rodapé do Login mostra "Conectado a 127.0.0.1:5000" em vez de "Dados demonstrativos · ambiente de apresentação", porque o app usa dados reais e o texto do Figma seria falso.

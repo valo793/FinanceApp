@@ -127,7 +127,7 @@
                     <Grid ColumnSpacing="4">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <fa:LineIcon Kind="search" Width="22" Height="22" Foreground="{StaticResource FaInkBrush}" VerticalAlignment="Center" />
-                        <TextBox x:Name="PaletteQuery" Grid.Column="1" PlaceholderText="Buscar tela, ativo ou comando…" FontSize="22" FontFamily="{StaticResource FaFontDisplay}"
+                        <TextBox x:Name="PaletteQuery" Grid.Column="1" PlaceholderText="Buscar tela, ativo ou comando…" PlaceholderForeground="#F4EFE7" FontSize="22" FontFamily="{StaticResource FaFontDisplay}"
                                  Background="Transparent" BorderThickness="0" Padding="4,4,4,4" MinHeight="40"
                                  TextChanged="PaletteQuery_TextChanged" KeyDown="PaletteQuery_KeyDown" AutomationProperties.Name="Buscar tela, ativo ou comando">
                             <TextBox.Resources>

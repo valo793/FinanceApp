@@ -339,10 +339,97 @@
         <Setter Property="MinHeight" Value="28" />
         <Setter Property="CornerRadius" Value="3" />
     </Style>
+    <!-- Figma 09 / Sistema de componentes: 48×26 pill track with a large round knob (20) that glides on the
+         COMPOSE ease. Hover brightens the track, press squashes the knob, keyboard focus draws the pink ring. -->
     <Style TargetType="ToggleSwitch">
         <Setter Property="OnContent" Value="" />
         <Setter Property="OffContent" Value="" />
-        <Setter Property="MinWidth" Value="40" />
+        <Setter Property="MinWidth" Value="48" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleSwitch">
+                    <Grid Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="TrackOff.Stroke" Value="#5A5766" />
+                                        <Setter Target="TrackOn.Fill" Value="#F566AB" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="KnobScale.ScaleX" Value="1.18" />
+                                        <Setter Target="TrackOn.Fill" Value="#D9438A" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="SwitchArea.Opacity" Value="0.4" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="ToggleStates">
+                                <VisualStateGroup.Transitions>
+                                    <VisualTransition GeneratedDuration="0:0:0.24">
+                                        <VisualTransition.GeneratedEasingFunction>
+                                            <CubicEase EasingMode="EaseOut" />
+                                        </VisualTransition.GeneratedEasingFunction>
+                                    </VisualTransition>
+                                </VisualStateGroup.Transitions>
+                                <VisualState x:Name="Dragging" />
+                                <VisualState x:Name="Off" />
+                                <VisualState x:Name="On">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="KnobTranslateTransform" Storyboard.TargetProperty="X" To="22" Duration="0" />
+                                        <DoubleAnimation Storyboard.TargetName="TrackOn" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
+                                        <ColorAnimation Storyboard.TargetName="KnobFill" Storyboard.TargetProperty="Color" To="#101116" Duration="0" />
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="FocusStates">
+                                <VisualState x:Name="Focused">
+                                    <VisualState.Setters>
+                                        <Setter Target="FocusRing.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerFocused" />
+                                <VisualState x:Name="Unfocused" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid x:Name="SwitchArea" Width="48" Height="26" HorizontalAlignment="Left">
+                            <Rectangle x:Name="FocusRing" Margin="-3" RadiusX="16" RadiusY="16" Stroke="#F34E9C" StrokeThickness="1.5" Opacity="0" />
+                            <Rectangle x:Name="TrackOff" RadiusX="13" RadiusY="13" Fill="#101116" Stroke="#3D3B46" StrokeThickness="1" />
+                            <Rectangle x:Name="TrackOn" RadiusX="13" RadiusY="13" Fill="#F34E9C" Opacity="0" />
+                            <Grid x:Name="SwitchKnobBounds" Margin="3">
+                                <Grid x:Name="SwitchKnob" Width="20" Height="20" HorizontalAlignment="Left" RenderTransformOrigin="0.5,0.5">
+                                    <Grid.RenderTransform>
+                                        <TransformGroup>
+                                            <ScaleTransform x:Name="KnobScale" />
+                                            <TranslateTransform x:Name="KnobTranslateTransform" />
+                                        </TransformGroup>
+                                    </Grid.RenderTransform>
+                                    <Ellipse>
+                                        <Ellipse.Fill>
+                                            <SolidColorBrush x:Name="KnobFill" Color="#B1ABB8" />
+                                        </Ellipse.Fill>
+                                    </Ellipse>
+                                </Grid>
+                            </Grid>
+                            <Thumb x:Name="SwitchThumb" Opacity="0" AutomationProperties.AccessibilityView="Raw">
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Rectangle Fill="Transparent" />
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Grid>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style TargetType="ListViewItem">
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
