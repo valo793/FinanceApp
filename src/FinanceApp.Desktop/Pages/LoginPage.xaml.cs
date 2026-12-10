@@ -68,6 +68,18 @@ public sealed partial class LoginPage : Page
         ArtHeadline.LineHeight = compact ? 54 : 70;
         ArtCard.Padding = compact ? new Thickness(32, 32, 32, 28) : new Thickness(40, 44, 40, 36);
         FormTitle.FontSize = compact ? 34 : 40;
+
+        // Short windows: the four-field Cadastro form must fit above the fold (its scrollbar is hidden).
+        var shortWindow = h < 800;
+        if (shortWindow) BottomRow.Height = new GridLength(Math.Clamp(h * 0.06, 24, 60));
+        FormTitle.Margin = new Thickness(0, shortWindow ? 12 : 22, 0, 0);
+        foreach (var child in Form.Children)
+        {
+            if (child is StackPanel group && group.Margin.Top is 20 or 12)
+                group.Margin = new Thickness(0, shortWindow ? 12 : 20, 0, 0);
+            else if (child is CheckBox or Button && ((FrameworkElement)child).Margin.Top is 16 or 10)
+                ((FrameworkElement)child).Margin = new Thickness(0, shortWindow ? 10 : 16, 0, 0);
+        }
     }
 
     private void SwitchMode_Click(object sender, RoutedEventArgs e) => SetMode(!_registerMode);

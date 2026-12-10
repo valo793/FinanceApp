@@ -1,3 +1,4 @@
+using System;
 using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -23,8 +24,10 @@ public sealed partial class DialogFrame : UserControl
     public DialogFrame()
     {
         InitializeComponent();
+        CloseButton.GotFocus += CloseButton_GotFocus;
         Loaded += (_, _) =>
         {
+            _openedAt = DateTime.UtcNow;
             ApplyDensity();
             Motion.Stagger(new UIElement[] { BodyPresenter }, 0, 10);
         };
@@ -136,7 +139,47 @@ public sealed partial class DialogFrame : UserControl
     // ContentDialog gives initial keyboard focus to the first tab stop (the close button), which draws a
     // focus ring and pops its tooltip over the frame. Start on "Cancelar" instead (the safe choice for
     // confirmations such as "Sair"), unless the dialog already moved focus to one of its fields.
-    private void Owner_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
+    private DateTime _openedAt;
+
+    private void CloseButton_GotFocus(object sender, RoutedEventArgs e)
+    {
+        // ContentDialog may assign its initial focus after Opened; skip past the close button to the
+        // next tab stop (the first field, or "Cancelar") when that happens.
+        if (CloseButton.FocusState == FocusState.Pointer || DateTime.UtcNow - _openedAt > TimeSpan.FromMilliseconds(900)) return;
+        // Moving focus inside GotFocus is re-entrant and crashes WinUI: defer it.
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            try
+            {
+                if (XamlRoot is null || CloseButton.FocusState == FocusState.Unfocused) return;
+                Control target = FirstField(BodyPresenter) ?? (CancelButton.Visibility == Visibility.Visible ? CancelButton : PrimaryButton);
+                target.Focus(FocusState.Programmatic);
+            }
+            catch (Exception)
+            {
+                // Focus is cosmetic here; never let it take the dialog down.
+            }
+        });
+    }
+
+    private static Control? FirstField(DependencyObject root)
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is UIElement { Visibility: Visibility.Collapsed }) continue;
+            if (child is TextBox or PasswordBox or ComboBox or NumberBox or CalendarDatePicker
+                && child is Control { IsEnabled: true, IsTabStop: true } field
+                && !(child is TextBox { IsReadOnly: true }))
+                return field;
+            if (child is NumberBox or CalendarDatePicker or ComboBox) continue;
+            var found = FirstField(child);
+            if (found is not null) return found;
+        }
+        return null;
+    }
+private void Owner_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
     {
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
