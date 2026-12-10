@@ -30,4 +30,10 @@ dotnet publish .\src\FinanceApp.Desktop\FinanceApp.Desktop.csproj -c Release -r 
 - Tokens/styles: `Themes/Tokens.xaml`, `Themes/Controls.xaml` (`Fa*` keys). Buttons derive from `FaButtonBase` (hover/press layers, 0.97 press scale).
 - Dialogs: `Style="{StaticResource FaDesignedDialogStyle}"` + `fa:DialogFrame` (eyebrow, heading, primary text, `PrimaryRequested` for validation). From code: `DesignedDialog.Create(...)` / `DesignedDialog.ConfirmAsync(...)`. No native `ContentDialog` look anywhere. Only one dialog can be open at a time.
 - Motion goes through `Controls/Motion` and must respect `Motion.AnimationsEnabled` (reduced motion).
+  - Spec and evidence: `docs/motion/spec.md`, `docs/motion/progress.md`, `docs/motion/evidence/`. Curve: cubic-bezier(.22,1,.36,1) (`MotionTokens.Ease*`; in XAML use Spline key frames with `KeySpline="0.22,1 0.36,1"`).
+  - Levels: Completo / Reduzido (140 ms fades only) / Desativado, chosen in Configurações › Movimento (`%LOCALAPPDATA%\FinanceApp\motion.txt`); Windows "animation effects" off caps it at Reduzido.
+  - Fa control templates use `fa:MotionStateManager` so state transitions only animate at Completo.
+  - Figures use `Motion.CountUp(text, key)`: never restart from zero after the first reveal of the session.
+  - Ambient loops must stop when hidden, when the window is inactive and below Completo (the Watchlist orbit cost ~16 % CPU when left running).
+- Capture steps also include `select:Name` (ComboBox items via SelectionItemPattern). A capture run that throws leaves its app instance open: stop it by its process id.
 - Repository files are CRLF; when scripting replacements, normalise line endings or use the Edit tool.
