@@ -70,3 +70,7 @@ Not exercised: cash line trace (current data has one record).
   - Count-up uses `CompositionTarget.Rendering` only while a figure changes (unsubscribes at the end); every other
     animation runs on the compositor (Composition or independent Storyboards).
 - **Capture tool**: `select:` step (SelectionItemPattern) added; `expand:` prefers the element that can expand.
+- **Final validation**: build republished to rtifacts\desktop-staging\win-x64 (10/12 20:22). The 51 static captures in
+  docs/design/validation/after (17 screens/modals × 1280/1440/1920) were retaken from the published build with the motion level
+  temporarily set to Desativado, so figures show final values instead of a frame mid count; motion itself is evidenced
+  in docs/motion/evidence. The user's motion preference was restored (default) and the session kept.
