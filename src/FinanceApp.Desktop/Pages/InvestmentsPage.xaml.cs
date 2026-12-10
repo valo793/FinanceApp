@@ -674,6 +674,8 @@ public sealed partial class InvestmentsPage : Page
                 IndexerRate = dialog.IndexerRate,
                 IndexerAdditionalRate = dialog.IndexerAdditionalRate,
                 IsWatchlist = dialog.IsWatchlist,
+                // Editing must not change the highlight: keep the asset's current pin state.
+                IsPinned = existing.IsPinned,
                 LockVersion = existing.LockVersion
             };
 
