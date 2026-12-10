@@ -8,6 +8,10 @@
     <ProjectReference Include="..\..\src\FinanceApp.Infrastructure\FinanceApp.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Desktop is a WinUI project; this policy file has no UI dependencies and is compiled in directly. -->
+    <Compile Include="..\..\src\FinanceApp.Desktop\Services\SessionRestorePolicy.cs" Link="Desktop\SessionRestorePolicy.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="FluentAssertions" Version="8.8.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.15" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.2" />

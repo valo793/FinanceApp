@@ -72,14 +72,15 @@ public sealed class ApiClient
 
             if (!response.IsSuccessStatusCode)
             {
-                _sessionStorage.Clear();
+                // Forget the stored session only when the server rejected it; 5xx keeps it for the next launch.
+                if (SessionRestorePolicy.ShouldForgetSession(response.StatusCode))
+                    _sessionStorage.Clear();
                 return false;
             }
 
             var content = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken);
             if (content is null)
             {
-                _sessionStorage.Clear();
                 return false;
             }
 
@@ -89,7 +90,7 @@ public sealed class ApiClient
         }
         catch
         {
-            _sessionStorage.Clear();
+            // Network error, timeout or refused connection (e.g. the staging tunnel is down): keep the session.
             return false;
         }
     }
