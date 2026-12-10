@@ -31,7 +31,14 @@ public sealed partial class DialogFrame : UserControl
         {
             _openedAt = DateTime.UtcNow;
             ApplyDensity();
-            Motion.Stagger(new UIElement[] { BodyPresenter }, 0, 10);
+            // Modal open: the composed groups arrive one after another (value panel, form columns, footer).
+            var parts = new List<UIElement>();
+            if (BodyPresenter.Content is Microsoft.UI.Xaml.Controls.Panel body && body.Children.Count is > 1 and <= 4)
+                parts.AddRange(body.Children.Where(c => c.Visibility == Visibility.Visible));
+            else
+                parts.Add(BodyPresenter);
+            parts.Add(Footer);
+            Motion.Stagger(parts, 60, 12);
         };
     }
 
@@ -94,7 +101,10 @@ public sealed partial class DialogFrame : UserControl
     public void ShowError(string? message)
     {
         ErrorText.Text = message ?? string.Empty;
+        var wasHidden = ErrorText.Visibility == Visibility.Collapsed;
         ErrorText.Visibility = string.IsNullOrWhiteSpace(message) ? Visibility.Collapsed : Visibility.Visible;
+        // Inline validation message rises into place next to the actions.
+        if (wasHidden && ErrorText.Visibility == Visibility.Visible) Motion.EnterFromBelow(ErrorText, 6, MotionTokens.Fast);
     }
 
     private void Primary_Click(object sender, RoutedEventArgs e) => Submit();

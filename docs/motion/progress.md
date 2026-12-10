@@ -23,7 +23,15 @@ the capture tool can take; its end state is verified.
 while the app was launched for a capture, so the trusted-device session was erased. Fixed with the user's approval in de1ffc6 (only a 401/403/400 from the server clears it).
 
 ## M2 — typography, shared controls, modals, microinteractions
-Not started.
+
+- `MotionStateManager` (custom VisualStateManager) on the Fa button and toggle templates: transitions only at level Completo.
+- Buttons: hover 170 ms ease-out; release after press settles with a slight overshoot (240 ms).
+- Toggle: custom template (Figma 09) with gliding knob.
+- Modals: value panel, form columns and footer enter staggered (60 ms); inline validation message rises in.
+- Typography: page and modal headings enter with their section (rise + fade); hero number motion is part of M3 (dashboard).
+
+Status: Implementado · Compilado · Executado · validated with frame captures for modal open and validation (1440).
+Hover and toggle cannot be driven through UI Automation without synthetic input; they are verified by build and code review only.
 
 ## M3 — dashboard, charts, accounts, investments, transactions, recurrences
 Not started.

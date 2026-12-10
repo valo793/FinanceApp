@@ -178,10 +178,19 @@
             <Grid.RenderTransform>
                 <ScaleTransform x:Name="PressScale" ScaleX="1" ScaleY="1" />
             </Grid.RenderTransform>
+            <VisualStateManager.CustomVisualStateManager>
+                <fa:MotionStateManager />
+            </VisualStateManager.CustomVisualStateManager>
             <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup x:Name="CommonStates">
                     <VisualStateGroup.Transitions>
-                        <VisualTransition GeneratedDuration="0:0:0.12" />
+                        <!-- Hover in/out: Micro (170 ms). Release after a press settles back with a slight overshoot. -->
+                        <VisualTransition GeneratedDuration="0:0:0.17">
+                            <VisualTransition.GeneratedEasingFunction><CubicEase EasingMode="EaseOut" /></VisualTransition.GeneratedEasingFunction>
+                        </VisualTransition>
+                        <VisualTransition From="Pressed" GeneratedDuration="0:0:0.24">
+                            <VisualTransition.GeneratedEasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.35" /></VisualTransition.GeneratedEasingFunction>
+                        </VisualTransition>
                     </VisualStateGroup.Transitions>
                     <VisualState x:Name="Normal" />
                     <VisualState x:Name="PointerOver">
@@ -350,6 +359,9 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleSwitch">
                     <Grid Background="Transparent">
+                        <VisualStateManager.CustomVisualStateManager>
+                            <fa:MotionStateManager />
+                        </VisualStateManager.CustomVisualStateManager>
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
