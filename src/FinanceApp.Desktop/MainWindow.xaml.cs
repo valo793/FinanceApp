@@ -150,17 +150,9 @@ public sealed partial class MainWindow : Window
 
     private async Task ConfirmLogoutAsync()
     {
-        var dialog = new ContentDialog
-        {
-            Title = "Sair da conta",
-            Content = "Tem certeza de que deseja encerrar a sessão atual?",
-            PrimaryButtonText = "Sair",
-            CloseButtonText = "Cancelar",
-            DefaultButton = ContentDialogButton.Close,
-            RequestedTheme = ElementTheme.Dark,
-        };
-
-        if (await dialog.ShowSafelyAsync(Content?.XamlRoot) == ContentDialogResult.Primary)
+        if (Content?.XamlRoot is not { } root) return;
+        if (await DesignedDialog.ConfirmAsync(root, "FINANCEAPP / CONTA", "Sair da conta",
+                "Sua sessão neste dispositivo será encerrada. Seus dados continuam salvos.", "Sair"))
         {
             var apiClient = App.Host.Services.GetRequiredService<ApiClient>();
             await apiClient.LogoutAsync();
@@ -413,8 +405,10 @@ public sealed partial class MainWindow : Window
             grid.Children.Add(name); grid.Children.Add(keys);
         }
 
-        var dialog = new ContentDialog { Title = "Atalhos de teclado", Content = grid, CloseButtonText = "Fechar", RequestedTheme = ElementTheme.Dark };
-        await dialog.ShowSafelyAsync(Content?.XamlRoot);
+        if (Content?.XamlRoot is not { } root) return;
+        var (dialog, frame) = DesignedDialog.Create(root, "FINANCEAPP / ATALHOS", "Atalhos de teclado", "Fechar", grid, 520);
+        frame.ShowCancel = false;
+        await dialog.ShowSafelyAsync(root);
     }
 
     // ───────────────────────── global search ─────────────────────────

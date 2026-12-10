@@ -73,6 +73,13 @@ public sealed partial class DialogFrame : UserControl
         set => RequiredNote.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>Informational dialogs (e.g. shortcuts) keep only the primary "Fechar".</summary>
+    public bool ShowCancel
+    {
+        get => CancelButton.Visibility == Visibility.Visible;
+        set => CancelButton.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     public bool IsPrimaryEnabled
     {
         get => PrimaryButton.IsEnabled;
@@ -113,7 +120,32 @@ public sealed partial class DialogFrame : UserControl
     private void Close_Click(object sender, RoutedEventArgs e) => FindDialog()?.Hide();
 
     /// <summary>Owning dialog; set by the dialog constructor. Falls back to a visual-tree walk.</summary>
-    public ContentDialog? Owner { get; set; }
+    private ContentDialog? _owner;
+
+    public ContentDialog? Owner
+    {
+        get => _owner;
+        set
+        {
+            if (_owner is not null) _owner.Opened -= Owner_Opened;
+            _owner = value;
+            if (_owner is not null) _owner.Opened += Owner_Opened;
+        }
+    }
+
+    // ContentDialog gives initial keyboard focus to the first tab stop (the close button), which draws a
+    // focus ring and pops its tooltip over the frame. Start on "Cancelar" instead (the safe choice for
+    // confirmations such as "Sair"), unless the dialog already moved focus to one of its fields.
+    private void Owner_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
+    {
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (XamlRoot is null) return;
+            var focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot);
+            if (focused is null || ReferenceEquals(focused, CloseButton))
+                (CancelButton.Visibility == Visibility.Visible ? CancelButton : PrimaryButton).Focus(FocusState.Programmatic);
+        });
+    }
 
     private ContentDialog? FindDialog()
     {
