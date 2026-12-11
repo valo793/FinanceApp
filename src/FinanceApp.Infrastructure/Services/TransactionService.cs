@@ -47,6 +47,7 @@ public sealed class TransactionService(FinanceDbContext dbContext, ICustodyServi
 
     public async Task<TransactionDto> CreateAsync(Guid userId, UpsertTransactionRequest request, CancellationToken cancellationToken)
     {
+        await ValidateRelatedOwnershipAsync(userId, request, cancellationToken);
         var entity = new Transaction(
             userId,
             request.TransactionType,
@@ -85,6 +86,7 @@ public sealed class TransactionService(FinanceDbContext dbContext, ICustodyServi
 
     public async Task<TransactionDto> UpdateAsync(Guid userId, Guid id, UpsertTransactionRequest request, CancellationToken cancellationToken)
     {
+        await ValidateRelatedOwnershipAsync(userId, request, cancellationToken);
         var entity = await dbContext.Transactions.FirstOrDefaultAsync(x => x.UserId == userId && x.Id == id && !x.IsDeleted, cancellationToken)
             ?? throw new KeyNotFoundException("Lançamento não encontrado.");
 
@@ -196,6 +198,24 @@ public sealed class TransactionService(FinanceDbContext dbContext, ICustodyServi
         FeesAmount = x.FeesAmount,
         TaxesAmount = x.TaxesAmount
     };
+
+    private async Task ValidateRelatedOwnershipAsync(Guid userId, UpsertTransactionRequest request, CancellationToken cancellationToken)
+    {
+        var accountIds = new[] { request.AccountId, request.DestinationAccountId }
+            .Where(id => id.HasValue).Select(id => id!.Value).ToArray();
+        if (accountIds.Length > 0 && await dbContext.Accounts.AnyAsync(
+                x => accountIds.Contains(x.Id) && x.UserId != userId, cancellationToken))
+            throw new KeyNotFoundException("Conta não encontrada.");
+        if (request.IncomeCategoryId is Guid incomeId && await dbContext.IncomeCategories.AnyAsync(
+                x => x.Id == incomeId && x.UserId != userId, cancellationToken))
+            throw new KeyNotFoundException("Categoria não encontrada.");
+        if (request.ExpenseCategoryId is Guid expenseId && await dbContext.ExpenseCategories.AnyAsync(
+                x => x.Id == expenseId && x.UserId != userId, cancellationToken))
+            throw new KeyNotFoundException("Categoria não encontrada.");
+        if (request.InvestmentId is Guid investmentId && await dbContext.Investments.AnyAsync(
+                x => x.Id == investmentId && x.UserId != userId, cancellationToken))
+            throw new KeyNotFoundException("Investimento não encontrado.");
+    }
 
     private static void ValidateCosts(UpsertTransactionRequest request)
     {

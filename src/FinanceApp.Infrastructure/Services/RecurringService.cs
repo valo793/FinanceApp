@@ -26,6 +26,14 @@ public sealed class RecurringService(FinanceDbContext dbContext) : IRecurringSer
 
     public async Task<RecurringDto> CreateAsync(Guid userId, CreateRecurringRequest request, CancellationToken cancellationToken)
     {
+        if (await dbContext.Accounts.AnyAsync(x => x.Id == request.AccountId && x.UserId != userId, cancellationToken))
+            throw new KeyNotFoundException("Conta não encontrada.");
+        if (request.IncomeCategoryId is Guid incomeId && await dbContext.IncomeCategories.AnyAsync(
+                x => x.Id == incomeId && x.UserId != userId, cancellationToken))
+            throw new KeyNotFoundException("Categoria não encontrada.");
+        if (request.ExpenseCategoryId is Guid expenseId && await dbContext.ExpenseCategories.AnyAsync(
+                x => x.Id == expenseId && x.UserId != userId, cancellationToken))
+            throw new KeyNotFoundException("Categoria não encontrada.");
         var entity = new RecurringTransaction(
             userId, request.AccountId, request.TransactionKind,
             request.Description, request.Frequency, request.StartDate,

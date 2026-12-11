@@ -47,6 +47,9 @@ public sealed class InvestmentService(FinanceDbContext dbContext, IAssetPriceSer
 
     public async Task<InvestmentDto> CreateAsync(Guid userId, CreateInvestmentRequest request, CancellationToken cancellationToken)
     {
+        if (await dbContext.Wallets.AnyAsync(x => x.Id == request.WalletId && x.UserId != userId, cancellationToken))
+            throw new KeyNotFoundException("Carteira não encontrada.");
+        await ValidateAccountOwnershipAsync(userId, request.AccountId, cancellationToken);
         var entity = new Investment(userId, request.WalletId, request.Name, request.Ticker, request.AssetType,
             request.Quantity, request.AveragePrice, request.CurrentPrice, request.CurrencyCode, request.RiskLevel,
             request.IndexerType, request.IndexerRate, request.IndexerAdditionalRate, request.IsWatchlist,
@@ -65,6 +68,7 @@ public sealed class InvestmentService(FinanceDbContext dbContext, IAssetPriceSer
 
     public async Task<InvestmentDto> UpdateAsync(Guid userId, Guid id, UpdateInvestmentRequest request, CancellationToken cancellationToken)
     {
+        await ValidateAccountOwnershipAsync(userId, request.AccountId, cancellationToken);
         var entity = await dbContext.Investments.FirstOrDefaultAsync(x => x.UserId == userId && x.Id == id, cancellationToken)
             ?? throw new KeyNotFoundException("Investimento não encontrado.");
         var previousPrice = entity.CurrentPrice;
@@ -83,6 +87,13 @@ public sealed class InvestmentService(FinanceDbContext dbContext, IAssetPriceSer
     }
 
     /// <summary>Keeps the price the user typed for assets that have no market quote.</summary>
+    private async Task ValidateAccountOwnershipAsync(Guid userId, Guid? accountId, CancellationToken cancellationToken)
+    {
+        if (accountId is Guid id && await dbContext.Accounts.AnyAsync(
+                x => x.Id == id && x.UserId != userId, cancellationToken))
+            throw new KeyNotFoundException("Conta não encontrada.");
+    }
+
     private async Task MarkPriceAsync(Investment investment, CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(investment.Ticker) || investment.IsWatchlist || investment.CurrentPrice <= 0)
