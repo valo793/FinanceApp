@@ -118,10 +118,10 @@ namespace FinanceApp.Infrastructure.Migrations
                 {
                     Symbol = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
                     PriceDate = table.Column<DateOnly>(type: "date", nullable: false),
-                    Open = table.Column<decimal>(type: "numeric(19,6)", precision: 19, scale: 6, nullable: false),
-                    High = table.Column<decimal>(type: "numeric(19,6)", precision: 19, scale: 6, nullable: false),
-                    Low = table.Column<decimal>(type: "numeric(19,6)", precision: 19, scale: 6, nullable: false),
-                    Close = table.Column<decimal>(type: "numeric(19,6)", precision: 19, scale: 6, nullable: false),
+                    Open = table.Column<decimal>(type: "numeric(24,10)", precision: 24, scale: 10, nullable: false),
+                    High = table.Column<decimal>(type: "numeric(24,10)", precision: 24, scale: 10, nullable: false),
+                    Low = table.Column<decimal>(type: "numeric(24,10)", precision: 24, scale: 10, nullable: false),
+                    Close = table.Column<decimal>(type: "numeric(24,10)", precision: 24, scale: 10, nullable: false),
                     Volume = table.Column<long>(type: "bigint", nullable: false),
                     CurrencyCode = table.Column<string>(type: "character(3)", fixedLength: true, maxLength: 3, nullable: false)
                 },
@@ -135,9 +135,10 @@ namespace FinanceApp.Infrastructure.Migrations
                 columns: table => new
                 {
                     SeriesKey = table.Column<string>(type: "character varying(60)", maxLength: 60, nullable: false),
-                    LastAttemptAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    LastAttemptAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     LastSuccessAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    LastError = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
+                    LastError = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    CoveredFrom = table.Column<DateOnly>(type: "date", nullable: true)
                 },
                 constraints: table =>
                 {

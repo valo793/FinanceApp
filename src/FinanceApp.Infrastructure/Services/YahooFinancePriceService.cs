@@ -8,26 +8,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using FinanceApp.Application.Abstractions;
 using FinanceApp.Contracts.Investments;
+using FinanceApp.Domain.Entities;
+using FinanceApp.Domain.Services;
 
 namespace FinanceApp.Infrastructure.Services;
 
-public sealed class YahooFinancePriceService(HttpClient httpClient) : IAssetPriceService
+public sealed class YahooFinancePriceService(HttpClient httpClient) : IAssetPriceService, IMarketQuoteSource
 {
-    private static string NormalizeTicker(string ticker)
-    {
-        if (string.IsNullOrWhiteSpace(ticker)) return string.Empty;
-        var clean = ticker.Trim().ToUpperInvariant();
-        
-        if (clean.Contains(".")) return clean;
-
-        if (System.Text.RegularExpressions.Regex.IsMatch(clean, @"^[A-Z]{4}[0-9]{1,2}F?$"))
-        {
-            return clean + ".SA";
-        }
-        
-        return clean;
-    }
-
     public async Task<Dictionary<string, decimal>> GetPricesAsync(IEnumerable<string> tickers, CancellationToken cancellationToken)
     {
         var result = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
@@ -37,7 +24,7 @@ public sealed class YahooFinancePriceService(HttpClient httpClient) : IAssetPric
         foreach (var t in tickers)
         {
             if (string.IsNullOrWhiteSpace(t)) continue;
-            var normalized = NormalizeTicker(t);
+            var normalized = MarketSymbols.Normalize(t);
             originalTickers[normalized] = t.Trim();
         }
 
@@ -96,7 +83,7 @@ public sealed class YahooFinancePriceService(HttpClient httpClient) : IAssetPric
 
     public async Task<TickerValidationResultDto?> ValidateTickerAsync(string ticker, CancellationToken cancellationToken)
     {
-        var normalized = NormalizeTicker(ticker);
+        var normalized = MarketSymbols.Normalize(ticker);
         if (string.IsNullOrWhiteSpace(normalized)) return new TickerValidationResultDto { IsValid = false };
 
         var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(normalized)}?interval=1d&range=1d";
@@ -150,125 +137,76 @@ public sealed class YahooFinancePriceService(HttpClient httpClient) : IAssetPric
         return new TickerValidationResultDto { IsValid = false };
     }
 
-    public async Task<Dictionary<DateOnly, decimal>> GetHistoricalPricesAsync(string ticker, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    public async Task<Dictionary<DateOnly, decimal>> GetHistoricalPricesAsync(string ticker, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        (await GetDailyPricesOrEmptyAsync(ticker, from, to, cancellationToken)).ToDictionary(x => x.PriceDate, x => x.Close);
+
+    public async Task<IReadOnlyCollection<CandlestickPointDto>> GetHistoricalCandlesticksAsync(string ticker, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        (await GetDailyPricesOrEmptyAsync(ticker, from, to, cancellationToken))
+            .Select(x => new CandlestickPointDto
+            {
+                Date = x.PriceDate,
+                Open = x.Open,
+                High = x.High,
+                Low = x.Low,
+                Close = x.Close,
+                Volume = x.Volume
+            })
+            .ToList();
+
+    private async Task<IReadOnlyList<MarketPrice>> GetDailyPricesOrEmptyAsync(string ticker, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
-        var result = new Dictionary<DateOnly, decimal>();
-        if (string.IsNullOrWhiteSpace(ticker)) return result;
-
-        var fromDateTime = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var toDateTime = new DateTimeOffset(to.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
-
-        var period1 = fromDateTime.ToUnixTimeSeconds();
-        var period2 = toDateTime.ToUnixTimeSeconds();
-
-        var normalized = NormalizeTicker(ticker);
-        var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(normalized)}?period1={period1}&period2={period2}&interval=1d";
-
+        var symbol = MarketSymbols.Normalize(ticker);
+        if (symbol.Length == 0)
+            return [];
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
-
-            var response = await httpClient.SendAsync(request, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                return result;
-            }
-
-            var data = await response.Content.ReadFromJsonAsync<YahooChartResponse>(cancellationToken: cancellationToken);
-            var chartResult = data?.Chart?.Result?.FirstOrDefault();
-            if (chartResult?.Timestamp != null && chartResult.Indicators?.Quote?.FirstOrDefault()?.Close != null)
-            {
-                var timestamps = chartResult.Timestamp;
-                var closes = chartResult.Indicators.Quote[0].Close!;
-
-                for (int i = 0; i < Math.Min(timestamps.Count, closes.Count); i++)
-                {
-                    var closeValue = closes[i];
-                    if (closeValue.HasValue)
-                    {
-                        var date = DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeSeconds(timestamps[i]).UtcDateTime);
-                        result[date] = (decimal)closeValue.Value;
-                    }
-                }
-            }
+            return await GetDailyPricesAsync(symbol, from, to, cancellationToken);
         }
-        catch
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
-            // Fail silently
+            return [];
         }
-
-        return result;
     }
 
-    public async Task<IReadOnlyCollection<CandlestickPointDto>> GetHistoricalCandlesticksAsync(string ticker, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<MarketPrice>> GetDailyPricesAsync(string symbol, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
-        var result = new List<CandlestickPointDto>();
-        if (string.IsNullOrWhiteSpace(ticker)) return result;
+        // One day of margin on each side: sessions are dated in the time zone of the exchange, not in UTC.
+        var period1 = new DateTimeOffset(from.AddDays(-1), TimeOnly.MinValue, TimeSpan.Zero).ToUnixTimeSeconds();
+        var period2 = new DateTimeOffset(to.AddDays(1), TimeOnly.MaxValue, TimeSpan.Zero).ToUnixTimeSeconds();
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(symbol)}?period1={period1}&period2={period2}&interval=1d");
+        request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
 
-        var fromDateTime = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var toDateTime = new DateTimeOffset(to.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var data = await response.Content.ReadFromJsonAsync<YahooChartResponse>(cancellationToken);
+        var chart = data?.Chart?.Result?.FirstOrDefault();
+        if (chart?.Timestamp is not { } timestamps || chart.Indicators?.Quote?.FirstOrDefault() is not { } quote)
+            return [];
 
-        var period1 = fromDateTime.ToUnixTimeSeconds();
-        var period2 = toDateTime.ToUnixTimeSeconds();
-
-        var normalized = NormalizeTicker(ticker);
-        var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(normalized)}?period1={period1}&period2={period2}&interval=1d";
-
-        try
+        // The current offset is not enough: London quotes, such as exchange rates, would move a day in the summer.
+        var exchange = TimeZoneInfo.FindSystemTimeZoneById(chart.Meta?.ExchangeTimezoneName ?? "UTC");
+        var currency = chart.Meta?.Currency ?? "BRL";
+        var byDate = new SortedDictionary<DateOnly, MarketPrice>();
+        for (var i = 0; i < timestamps.Count; i++)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+            if (ValueAt(quote.Open, i) is not { } open || ValueAt(quote.High, i) is not { } high ||
+                ValueAt(quote.Low, i) is not { } low || ValueAt(quote.Close, i) is not { } close)
+                continue;
 
-            var response = await httpClient.SendAsync(request, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                return result;
-            }
+            var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeSeconds(timestamps[i]), exchange).DateTime);
+            if (date < from || date > to)
+                continue;
 
-            var data = await response.Content.ReadFromJsonAsync<YahooChartResponse>(cancellationToken: cancellationToken);
-            var chartResult = data?.Chart?.Result?.FirstOrDefault();
-            if (chartResult?.Timestamp != null && chartResult.Indicators?.Quote?.FirstOrDefault() != null)
-            {
-                var quote = chartResult.Indicators.Quote[0];
-                var timestamps = chartResult.Timestamp;
-                var opens = quote.Open;
-                var highs = quote.High;
-                var lows = quote.Low;
-                var closes = quote.Close;
-                var volumes = quote.Volume;
-
-                for (int i = 0; i < timestamps.Count; i++)
-                {
-                    var o = opens != null && opens.Count > i ? opens[i] : null;
-                    var h = highs != null && highs.Count > i ? highs[i] : null;
-                    var l = lows != null && lows.Count > i ? lows[i] : null;
-                    var c = closes != null && closes.Count > i ? closes[i] : null;
-                    var v = volumes != null && volumes.Count > i ? volumes[i] : null;
-
-                    if (o.HasValue && h.HasValue && l.HasValue && c.HasValue)
-                    {
-                        var date = DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeSeconds(timestamps[i]).UtcDateTime);
-                        result.Add(new CandlestickPointDto
-                        {
-                            Date = date,
-                            Open = (decimal)o.Value,
-                            High = (decimal)h.Value,
-                            Low = (decimal)l.Value,
-                            Close = (decimal)c.Value,
-                            Volume = v ?? 0
-                        });
-                    }
-                }
-            }
-        }
-        catch
-        {
-            // Fail silently
+            // While the market is open the current day can come twice; the last one is the live quote.
+            byDate[date] = new MarketPrice(symbol, date, (decimal)open, (decimal)high, (decimal)low, (decimal)close, ValueAt(quote.Volume, i) ?? 0, currency);
         }
 
-        return result;
+        return [.. byDate.Values];
     }
+
+    private static T? ValueAt<T>(List<T?>? values, int index) where T : struct =>
+        values is not null && index < values.Count ? values[index] : null;
 
     private sealed class YahooChartResponse
     {
@@ -301,6 +239,9 @@ public sealed class YahooFinancePriceService(HttpClient httpClient) : IAssetPric
 
         [JsonPropertyName("currency")]
         public string? Currency { get; set; }
+
+        [JsonPropertyName("exchangeTimezoneName")]
+        public string? ExchangeTimezoneName { get; set; }
 
         [JsonPropertyName("symbol")]
         public string? Symbol { get; set; }

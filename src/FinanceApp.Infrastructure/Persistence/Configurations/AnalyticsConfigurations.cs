@@ -39,10 +39,10 @@ public sealed class MarketPriceConfiguration : IEntityTypeConfiguration<MarketPr
         builder.ToTable("market_prices");
         builder.HasKey(x => new { x.Symbol, x.PriceDate });
         builder.Property(x => x.Symbol).HasMaxLength(40);
-        builder.Property(x => x.Open).HasPrecision(19, 6);
-        builder.Property(x => x.High).HasPrecision(19, 6);
-        builder.Property(x => x.Low).HasPrecision(19, 6);
-        builder.Property(x => x.Close).HasPrecision(19, 6);
+        builder.Property(x => x.Open).HasPrecision(24, 10);
+        builder.Property(x => x.High).HasPrecision(24, 10);
+        builder.Property(x => x.Low).HasPrecision(24, 10);
+        builder.Property(x => x.Close).HasPrecision(24, 10);
         builder.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsRequired();
     }
 }

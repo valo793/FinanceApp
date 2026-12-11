@@ -2,35 +2,35 @@ START TRANSACTION;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211222429_AddAnalyticsFoundation') THEN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211223516_AddAnalyticsFoundation') THEN
     ALTER TABLE transactions ALTER COLUMN "InvestmentQuantity" TYPE numeric(28,8);
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211222429_AddAnalyticsFoundation') THEN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211223516_AddAnalyticsFoundation') THEN
     ALTER TABLE transactions ADD "FeesAmount" numeric(19,4);
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211222429_AddAnalyticsFoundation') THEN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211223516_AddAnalyticsFoundation') THEN
     ALTER TABLE transactions ADD "TaxesAmount" numeric(19,4);
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211222429_AddAnalyticsFoundation') THEN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211223516_AddAnalyticsFoundation') THEN
     ALTER TABLE investments ALTER COLUMN "Quantity" TYPE numeric(28,8);
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211222429_AddAnalyticsFoundation') THEN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211223516_AddAnalyticsFoundation') THEN
     CREATE TABLE index_rates (
         "IndexCode" character varying(20) NOT NULL,
         "RefDate" date NOT NULL,
@@ -42,7 +42,7 @@ END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211222429_AddAnalyticsFoundation') THEN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211223516_AddAnalyticsFoundation') THEN
     CREATE TABLE investment_events (
         "Id" uuid NOT NULL,
         "UserId" uuid NOT NULL,
@@ -63,7 +63,7 @@ END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211222429_AddAnalyticsFoundation') THEN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211223516_AddAnalyticsFoundation') THEN
     CREATE TABLE investment_price_marks (
         "InvestmentId" uuid NOT NULL,
         "MarkDate" date NOT NULL,
@@ -77,14 +77,14 @@ END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211222429_AddAnalyticsFoundation') THEN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211223516_AddAnalyticsFoundation') THEN
     CREATE TABLE market_prices (
         "Symbol" character varying(40) NOT NULL,
         "PriceDate" date NOT NULL,
-        "Open" numeric(19,6) NOT NULL,
-        "High" numeric(19,6) NOT NULL,
-        "Low" numeric(19,6) NOT NULL,
-        "Close" numeric(19,6) NOT NULL,
+        "Open" numeric(24,10) NOT NULL,
+        "High" numeric(24,10) NOT NULL,
+        "Low" numeric(24,10) NOT NULL,
+        "Close" numeric(24,10) NOT NULL,
         "Volume" bigint NOT NULL,
         "CurrencyCode" character(3) NOT NULL,
         CONSTRAINT "PK_market_prices" PRIMARY KEY ("Symbol", "PriceDate")
@@ -94,12 +94,13 @@ END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211222429_AddAnalyticsFoundation') THEN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211223516_AddAnalyticsFoundation') THEN
     CREATE TABLE market_sync_states (
         "SeriesKey" character varying(60) NOT NULL,
-        "LastAttemptAt" timestamp with time zone NOT NULL,
+        "LastAttemptAt" timestamp with time zone,
         "LastSuccessAt" timestamp with time zone,
         "LastError" character varying(500),
+        "CoveredFrom" date,
         CONSTRAINT "PK_market_sync_states" PRIMARY KEY ("SeriesKey")
     );
     END IF;
@@ -107,7 +108,7 @@ END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211222429_AddAnalyticsFoundation') THEN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211223516_AddAnalyticsFoundation') THEN
     CREATE TABLE projection_settings (
         "UserId" uuid NOT NULL,
         "TargetAmount" numeric(19,4),
@@ -128,30 +129,30 @@ END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211222429_AddAnalyticsFoundation') THEN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211223516_AddAnalyticsFoundation') THEN
     CREATE INDEX "IX_investment_events_InvestmentId" ON investment_events ("InvestmentId");
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211222429_AddAnalyticsFoundation') THEN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211223516_AddAnalyticsFoundation') THEN
     CREATE INDEX "IX_investment_events_UserId_InvestmentId_EventDate" ON investment_events ("UserId", "InvestmentId", "EventDate");
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211222429_AddAnalyticsFoundation') THEN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211223516_AddAnalyticsFoundation') THEN
     CREATE INDEX "IX_investment_price_marks_UserId" ON investment_price_marks ("UserId");
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211222429_AddAnalyticsFoundation') THEN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261211223516_AddAnalyticsFoundation') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20261211222429_AddAnalyticsFoundation', '10.0.15');
+    VALUES ('20261211223516_AddAnalyticsFoundation', '10.0.15');
     END IF;
 END $EF$;
 COMMIT;

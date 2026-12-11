@@ -30,6 +30,9 @@ public static class DependencyInjection
         services.AddScoped<IUserPreferenceService, UserPreferenceService>();
         services.AddScoped<IProjectionService, ProjectionService>();
         services.AddHttpClient<IAssetPriceService, YahooFinancePriceService>();
+        services.AddHttpClient<IMarketQuoteSource, YahooFinancePriceService>();
+        services.AddHttpClient<IIndexRateSource, CentralBankRateSource>();
+        services.AddScoped<MarketDataSync>();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
 

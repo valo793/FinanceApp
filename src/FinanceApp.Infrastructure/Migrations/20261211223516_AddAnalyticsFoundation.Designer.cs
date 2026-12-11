@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace FinanceApp.Infrastructure.Migrations
 {
     [DbContext(typeof(FinanceDbContext))]
-    [Migration("20261211222429_AddAnalyticsFoundation")]
+    [Migration("20261211223516_AddAnalyticsFoundation")]
     partial class AddAnalyticsFoundation
     {
         /// <inheritdoc />
@@ -545,8 +545,8 @@ namespace FinanceApp.Infrastructure.Migrations
                         .HasColumnType("date");
 
                     b.Property<decimal>("Close")
-                        .HasPrecision(19, 6)
-                        .HasColumnType("numeric(19,6)");
+                        .HasPrecision(24, 10)
+                        .HasColumnType("numeric(24,10)");
 
                     b.Property<string>("CurrencyCode")
                         .IsRequired()
@@ -555,16 +555,16 @@ namespace FinanceApp.Infrastructure.Migrations
                         .IsFixedLength();
 
                     b.Property<decimal>("High")
-                        .HasPrecision(19, 6)
-                        .HasColumnType("numeric(19,6)");
+                        .HasPrecision(24, 10)
+                        .HasColumnType("numeric(24,10)");
 
                     b.Property<decimal>("Low")
-                        .HasPrecision(19, 6)
-                        .HasColumnType("numeric(19,6)");
+                        .HasPrecision(24, 10)
+                        .HasColumnType("numeric(24,10)");
 
                     b.Property<decimal>("Open")
-                        .HasPrecision(19, 6)
-                        .HasColumnType("numeric(19,6)");
+                        .HasPrecision(24, 10)
+                        .HasColumnType("numeric(24,10)");
 
                     b.Property<long>("Volume")
                         .HasColumnType("bigint");
@@ -580,7 +580,10 @@ namespace FinanceApp.Infrastructure.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
-                    b.Property<DateTimeOffset>("LastAttemptAt")
+                    b.Property<DateOnly?>("CoveredFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("LastAttemptAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("LastError")

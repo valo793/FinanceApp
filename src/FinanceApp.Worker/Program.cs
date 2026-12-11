@@ -11,6 +11,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddHostedService<RecurringMaterializationWorker>();
 builder.Services.AddHostedService<SnapshotWorker>();
 builder.Services.AddHostedService<AssetPriceSyncWorker>();
+builder.Services.AddHostedService<MarketDataSyncWorker>();
 
 builder.Services.AddSerilog(config => config.WriteTo.Console());
 

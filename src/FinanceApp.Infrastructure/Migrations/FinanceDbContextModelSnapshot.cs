@@ -542,8 +542,8 @@ namespace FinanceApp.Infrastructure.Migrations
                         .HasColumnType("date");
 
                     b.Property<decimal>("Close")
-                        .HasPrecision(19, 6)
-                        .HasColumnType("numeric(19,6)");
+                        .HasPrecision(24, 10)
+                        .HasColumnType("numeric(24,10)");
 
                     b.Property<string>("CurrencyCode")
                         .IsRequired()
@@ -552,16 +552,16 @@ namespace FinanceApp.Infrastructure.Migrations
                         .IsFixedLength();
 
                     b.Property<decimal>("High")
-                        .HasPrecision(19, 6)
-                        .HasColumnType("numeric(19,6)");
+                        .HasPrecision(24, 10)
+                        .HasColumnType("numeric(24,10)");
 
                     b.Property<decimal>("Low")
-                        .HasPrecision(19, 6)
-                        .HasColumnType("numeric(19,6)");
+                        .HasPrecision(24, 10)
+                        .HasColumnType("numeric(24,10)");
 
                     b.Property<decimal>("Open")
-                        .HasPrecision(19, 6)
-                        .HasColumnType("numeric(19,6)");
+                        .HasPrecision(24, 10)
+                        .HasColumnType("numeric(24,10)");
 
                     b.Property<long>("Volume")
                         .HasColumnType("bigint");
@@ -577,7 +577,10 @@ namespace FinanceApp.Infrastructure.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
-                    b.Property<DateTimeOffset>("LastAttemptAt")
+                    b.Property<DateOnly?>("CoveredFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("LastAttemptAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("LastError")
