@@ -62,6 +62,13 @@ public sealed partial class MainWindow : Window
         Dock.Loaded += (_, _) => AttachDockShadow();
         DockItems.SizeChanged += (_, _) => MoveDockIndicator(animate: false);
         MicroFx.AttachDockMagnify(DockItems);
+        // Dialog morph: remember which button the user is pressing (on press, before its Click opens a dialog;
+        // handled events included, since buttons handle them).
+        RootGrid.AddHandler(UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, a) => DialogMorph.NotePress(a.OriginalSource)), true);
+        RootGrid.AddHandler(UIElement.KeyDownEvent, new Microsoft.UI.Xaml.Input.KeyEventHandler((_, a) =>
+        {
+            if (a.Key is Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.Space) DialogMorph.NotePress(a.OriginalSource);
+        }), true);
         // Visual validation of the signed-out screens without touching the stored session.
         if (Environment.GetEnvironmentVariable("FINANCEAPP_SKIP_SESSION_RESTORE") != "1")
         {

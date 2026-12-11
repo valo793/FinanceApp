@@ -38,6 +38,8 @@ public sealed partial class DialogFrame : UserControl
             else
                 parts.Add(BodyPresenter);
             parts.Add(Footer);
+            // Opened from a button: the button grows into the dialog (container transform) instead of the sheet lift.
+            if (FindDialog() is { } owner && DialogMorph.TryOpen(owner, this)) return;
             // Sheet Lift (page lab "sheet"): the sheet rises from translateY(106 %) scale(.96) while its groups stagger in.
             MotionFx.SheetLift(this);
             Motion.Stagger(parts, 60, 12);

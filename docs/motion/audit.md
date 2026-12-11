@@ -273,3 +273,12 @@ Histórico das transições entre páginas do dock:
 Padrão: **Corte diagonal** (faixa rosa do Page Lab, 600 ms), a pedido do leo. Opções: Destaque rosa (Shared Highlight), Cortina dividida, Íris radial (foco no item do dock), Mosaico, Tipografia (Type Takeover), Pilha em profundidade, Trilho contínuo (segue a direção do dock), Dissolver suave, Só a entrada em cascata. Overlays ficam na célula da página, abaixo da barra superior e do dock, sem hit-test. Reduzido = fade de 140 ms, Desativado = troca imediata. Probe DEBUG: `probe:go:<Kind>:<tag>` (não grava a preferência).
 
 Dock: só o ícone sob o ponteiro cresce (1,22×, centro). Os ícones são medidos e rasterizados no tamanho ampliado e ficam em repouso reduzidos a 1/1,22, então o hover nunca amplia pixels; o layout continua em 22 px. Evidência em `evidence/r5/` (strips por transição, `dock-hover-zoom.png` em 3×, Reduzido, seletor).
+## Rodada 7 — botão vira popup (11/12)
+
+`Controls/DialogMorph.cs` (container transform): o botão que abriu o diálogo cresce até virar o cartão do diálogo (translação + clip arredondado na Composition: posição, tamanho, raio de canto e cor do botão desbotando), o conteúdo entra entre 35 % e 90 % e, no fim, uma luz rosa fraca percorre a borda uma vez (600 ms). 460 ms com curva de entrada e saída (.6,0 / .2,1), para os primeiros quadros ficarem no botão enquanto o template ainda faz o fade. Ao fechar (Cancelar, Esc ou enviar) o cartão volta para o botão em 300 ms e o botão reaparece. O botão fica oculto enquanto o diálogo está aberto. A sombra própria do cartão sai durante o morph (não é recortada pelo clip e aparecia como fantasma) e volta no fim.
+
+Origem: o botão focado quando o diálogo abre, desde que o usuário tenha acabado de pressioná-lo (ponteiro, Enter ou Espaço, registrados em `MainWindow` com handledEventsToo). Diálogos de atalho de teclado não fazem morph. Em DEBUG o botão focado basta (a ferramenta de captura usa foco UIA + invoke e nunca pressiona). Reduzido = fade de 140 ms; Desativado = imediato; sem origem = Sheet Lift como antes.
+
+O X dos diálogos saiu: todo diálogo com `DialogFrame` tem um botão de rodapé que fecha (Cancelar, ou "Fechar" como única ação no diálogo de atalhos), e Esc continua fechando.
+
+Limite: o caminho real de clique (ponteiro) não foi exercitado por mim, porque não uso entrada sintética; as capturas usam o caminho DEBUG. Evidência em `evidence/r7/`.

@@ -49,6 +49,8 @@ public static class ContentDialogExtensions
             }
 
             dialog.XamlRoot = xamlRoot;
+            // The button that was just clicked (it holds focus) becomes the dialog: see DialogMorph.
+            FinanceApp.Desktop.Controls.DialogMorph.Capture(dialog, xamlRoot);
             var result = await dialog.ShowAsync();
             return FinanceApp.Desktop.Controls.DialogOutcome.Take(dialog, result);
         }

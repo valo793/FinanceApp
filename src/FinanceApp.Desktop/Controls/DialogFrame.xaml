@@ -22,7 +22,8 @@
                 <TextBlock x:Name="EyebrowText" Style="{StaticResource FaEyebrowText}" FontSize="11" />
                 <TextBlock x:Name="HeadingText" FontFamily="{StaticResource FaFontDisplay}" FontSize="36" CharacterSpacing="-6" Foreground="{StaticResource FaInkBrush}" TextTrimming="CharacterEllipsis" />
             </StackPanel>
-            <Button x:Name="CloseButton" Grid.Column="1" Style="{StaticResource FaCloseButton}" IsTabStop="False" VerticalAlignment="Top" Margin="0,2,0,0"
+            <!-- No X (leo, 11/12): every dialog has a footer dismiss (Cancelar, or "Fechar" as the only action) and Esc closes it. Kept collapsed for the focus hand-off code. -->
+            <Button x:Name="CloseButton" Grid.Column="1" Visibility="Collapsed" Style="{StaticResource FaCloseButton}" IsTabStop="False" VerticalAlignment="Top" Margin="0,2,0,0"
                     Click="Close_Click" AutomationProperties.Name="Fechar" ToolTipService.ToolTip="Fechar · Esc">
                 <fa:LineIcon Kind="close" Width="22" Height="22" />
             </Button>
