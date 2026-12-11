@@ -27,12 +27,11 @@ public sealed partial class LoginPage : Page
         Loaded += (_, _) =>
         {
             EnvironmentText.Text = DescribeEnvironment();
-            Motion.EnterFromBelow(ArtCard, 18, 460);
             PlayEditorial(firstLoad: true);
             EmailInput.Focus(FocusState.Programmatic);
             ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         };
-        Unloaded += (_, _) => ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+        Unloaded += (_, _) => { ViewModel.PropertyChanged -= ViewModel_PropertyChanged; ApplyCaption(false); };
 
         // The view model is a singleton and a new LoginPage is created on every sign-out,
         // so the MFA prompt is attached only while this page is on screen.
@@ -58,12 +57,11 @@ public sealed partial class LoginPage : Page
     {
         var w = e.NewSize.Width; var h = e.NewSize.Height;
         var side = ShellLayout.SideMargin(w);
+        // The caption buttons (min/max/close, ~140 px) sit over the top-right corner: keep the top bar clear of them.
         TopBar.Padding = new Thickness(side, h < 800 ? 26 : 33, side, 0);
-        Body.Padding = new Thickness(side, 0, side, 0);
         TopRow.Height = new GridLength(Math.Clamp(h * 0.12, 84, 140));
         BottomRow.Height = new GridLength(Math.Clamp(h * 0.133, 32, 170));
-        GapColumn.Width = new GridLength(w < 1360 ? 48 : 80);
-        TrailColumn.Width = new GridLength(w < 1360 ? 60 : 161, GridUnitType.Star);
+        _half = w / 2;
 
         var compact = h < 800 || w < 1360;
         foreach (var line in new[] { ArtLineOne, ArtLineTwo })
@@ -71,7 +69,8 @@ public sealed partial class LoginPage : Page
             line.FontSize = compact ? 48 : 64;
             line.LineHeight = compact ? 54 : 70;
         }
-        ArtCard.Padding = compact ? new Thickness(32, 32, 32, 28) : new Thickness(40, 44, 40, 36);
+        var artSide = compact ? 48 : 64;
+        ArtCard.Padding = compact ? new Thickness(artSide, 40, artSide, 36) : new Thickness(artSide, 56, artSide, 48);
         FormTitle.FontSize = compact ? 34 : 40;
 
         // Short windows: the four-field Cadastro form must fit above the fold (its scrollbar is hidden).
@@ -99,7 +98,116 @@ public sealed partial class LoginPage : Page
         Form.Margin = hang ? new Thickness(0, Math.Round(Math.Max(0, h - TopRow.Height.Value - BottomRow.Height.Value) * 0.11), 0, 0) : new Thickness(0);
     }
 
-    private void SwitchMode_Click(object sender, RoutedEventArgs e) => SetMode(!_registerMode);
+    private double _half;
+    private bool _swapping;
+
+    private void SwitchMode_Click(object sender, RoutedEventArgs e) => SwapMode(!_registerMode);
+
+    /// <summary>
+    /// Spatial swap (leo, 11/12): the paper slides across to the other half as one surface while the form
+    /// fades out where it is and fades back in on the half the paper left. Completo = 680 ms slide; Reduzido =
+    /// 140 ms fades; Desativado = instant. Layout changes twice (paper column at the start, form column at the
+    /// midpoint), never per frame: the slide is a Composition translation from the old position (FLIP).
+    /// </summary>
+    private void SwapMode(bool register)
+    {
+        if (_swapping || register == _registerMode) return;
+        var level = Motion.Level;
+        if (level == MotionPreference.Off || _half <= 0)
+        {
+            PlaceHalves(register);
+            SetMode(register);
+            return;
+        }
+
+        _swapping = true;
+        var c = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(ArtCard).Compositor;
+        var art = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(ArtCard);
+        var form = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(FormHalf);
+        Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetIsTranslationEnabled(ArtCard, true);
+        Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetIsTranslationEnabled(FormHalf, true);
+        var full = level == MotionPreference.Full;
+        var outMs = full ? 170 : 140;
+        var dir = register ? 1f : -1f;   // paper travels right for Cadastro, left for Login
+
+        Fade(form, 1, 0, outMs, 0);
+        if (full)
+        {
+            // FLIP: move the paper to its new column now, then slide it from where it was.
+            Grid.SetColumn(ArtCard, register ? 1 : 0);
+            Root.UpdateLayout();
+            var slide = c.CreateScalarKeyFrameAnimation();
+            slide.InsertKeyFrame(0f, -dir * (float)_half);
+            slide.InsertKeyFrame(1f, 0f, Motion.Ease(c));
+            slide.Duration = TimeSpan.FromMilliseconds(680);
+            art.StartAnimation("Translation.X", slide);
+        }
+        else
+        {
+            Fade(art, 1, 0, outMs, 0);
+        }
+
+        After(full ? 200 : outMs, () =>
+        {
+            if (!full) Grid.SetColumn(ArtCard, register ? 1 : 0);
+            Grid.SetColumn(FormHalf, register ? 0 : 1);
+            ApplyCaption(register);
+            SetMode(register);
+            if (full)
+            {
+                var drift = c.CreateScalarKeyFrameAnimation();
+                drift.InsertKeyFrame(0f, dir * 48f);
+                drift.InsertKeyFrame(1f, 0f, Motion.Ease(c));
+                drift.Duration = TimeSpan.FromMilliseconds(520);
+                form.StartAnimation("Translation.X", drift);
+                Fade(form, 0, 1, 420, 60);
+            }
+            else
+            {
+                Fade(form, 0, 1, 140, 0);
+                Fade(art, 0, 1, 140, 0);
+            }
+            After(full ? 560 : 160, () => _swapping = false);
+        });
+    }
+
+    private void PlaceHalves(bool register)
+    {
+        Grid.SetColumn(ArtCard, register ? 1 : 0);
+        Grid.SetColumn(FormHalf, register ? 0 : 1);
+        ApplyCaption(register);
+    }
+
+    private static void Fade(Microsoft.UI.Composition.Visual v, float from, float to, int ms, int delayMs)
+    {
+        var a = v.Compositor.CreateScalarKeyFrameAnimation();
+        a.InsertKeyFrame(0f, from);
+        a.InsertKeyFrame(1f, to, Motion.Ease(v.Compositor));
+        a.Duration = TimeSpan.FromMilliseconds(ms);
+        a.DelayTime = TimeSpan.FromMilliseconds(delayMs);
+        a.DelayBehavior = Microsoft.UI.Composition.AnimationDelayBehavior.SetInitialValueBeforeDelay;
+        v.StartAnimation("Opacity", a);
+    }
+
+    private void After(int ms, Action action)
+    {
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(ms);
+        timer.IsRepeating = false;
+        timer.Tick += (s, _) => { s.Stop(); action(); };
+        timer.Start();
+    }
+
+    // With the paper on the right, the window's caption buttons sit on paper: darken them there.
+    private static void ApplyCaption(bool paperRight)
+    {
+        if (App.MainWindow?.AppWindow.TitleBar is not { } bar) return;
+        bar.ButtonForegroundColor = paperRight ? Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x4A, 0x46, 0x50) : Microsoft.UI.ColorHelper.FromArgb(0xFF, 0xB1, 0xAB, 0xB8);
+        bar.ButtonHoverBackgroundColor = paperRight ? Microsoft.UI.ColorHelper.FromArgb(0xFF, 0xE2, 0xDC, 0xD2) : Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x25, 0x26, 0x30);
+        bar.ButtonHoverForegroundColor = paperRight ? Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x16, 0x17, 0x1D) : Microsoft.UI.ColorHelper.FromArgb(0xFF, 0xF4, 0xEF, 0xE7);
+        bar.ButtonPressedBackgroundColor = paperRight ? Microsoft.UI.ColorHelper.FromArgb(0xFF, 0xD6, 0xCF, 0xC4) : Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x31, 0x26, 0x33);
+        bar.ButtonInactiveForegroundColor = paperRight ? Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x8A, 0x85, 0x8E) : Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x6E, 0x69, 0x76);
+    }
 
     private void SetMode(bool register)
     {

@@ -5,36 +5,85 @@
     xmlns:fa="using:FinanceApp.Desktop.Controls"
     Background="Transparent">
 
-    <!-- Figma 01 Login / 02 Cadastro: paper editorial card on the left, form on the right,
-         account switch in the top bar. One page, two modes, cross-faded. -->
+    <!-- Figma 01 Login / 02 Cadastro, leo 11/12: the paper art fills one whole half of the window (edge to
+         edge, full height) and the form owns the other half. Switching modes slides the paper across as one
+         surface (login: paper left, form right; cadastro: paper right, form left). -->
     <Grid x:Name="Root" SizeChanged="Root_SizeChanged">
-        <Grid.RowDefinitions>
-            <RowDefinition x:Name="TopRow" Height="108" />
-            <RowDefinition Height="*" />
-            <RowDefinition x:Name="BottomRow" Height="120" />
-        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
-        <!-- Top bar -->
-        <Grid x:Name="TopBar" Padding="48,33,48,0" VerticalAlignment="Top">
-            <TextBlock Text="FinanceApp" FontFamily="{StaticResource FaFontDisplay}" FontSize="24"
-                       Foreground="{StaticResource FaInkBrush}" VerticalAlignment="Center" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="16">
-                <TextBlock x:Name="SwitchPrompt" Text="Ainda não tem conta?" FontSize="16" Foreground="{StaticResource FaMutedBrush}" VerticalAlignment="Center" />
-                <Button x:Name="SwitchButton" Content="Criar conta" Style="{StaticResource FaRaisedButton}" Height="46" Padding="20,0"
-                        Click="SwitchMode_Click" />
-            </StackPanel>
+        <!-- Form half -->
+        <Grid x:Name="FormHalf" Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition x:Name="TopRow" Height="108" />
+                <RowDefinition Height="*" />
+                <RowDefinition x:Name="BottomRow" Height="120" />
+            </Grid.RowDefinitions>
+
+            <!-- Top bar -->
+            <Grid x:Name="TopBar" Padding="48,33,48,0" VerticalAlignment="Top">
+                <TextBlock Text="FinanceApp" FontFamily="{StaticResource FaFontDisplay}" FontSize="24"
+                               Foreground="{StaticResource FaInkBrush}" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="16">
+                        <TextBlock x:Name="SwitchPrompt" Text="Ainda não tem conta?" FontSize="16" Foreground="{StaticResource FaMutedBrush}" VerticalAlignment="Center" />
+                        <Button x:Name="SwitchButton" Content="Criar conta" Style="{StaticResource FaRaisedButton}" Height="46" Padding="20,0"
+                                    Click="SwitchMode_Click" />
+                </StackPanel>
+            </Grid>
+
+                <!-- Form -->
+                <ScrollViewer Grid.Row="1" HorizontalAlignment="Center" Width="471" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
+                    <!-- 4 px each side: room for the 3 px focus halo (ScrollViewer clips its content). -->
+                    <StackPanel x:Name="Form" VerticalAlignment="Center" Spacing="0" Padding="4,8">
+                        <TextBlock x:Name="FormEyebrow" Text="BEM-VINDO DE VOLTA" Style="{StaticResource FaEyebrowText}" FontSize="11" CharacterSpacing="10" />
+                        <TextBlock x:Name="FormTitle" Text="Seu espaço espera." Margin="0,13,0,0" FontFamily="{StaticResource FaFontDisplay}" FontSize="40"
+                                   CharacterSpacing="-6" Foreground="{StaticResource FaInkBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="Gestão pessoal, com uma visão completa." Margin="0,14,0,0" FontSize="16" Foreground="{StaticResource FaMutedBrush}" />
+
+                        <StackPanel x:Name="NameGroup" Margin="0,20,0,0" Spacing="8" Visibility="Collapsed">
+                            <TextBlock Text="Nome completo" Style="{StaticResource FaLabelText}" FontSize="13" />
+                            <TextBox x:Name="NameInput" PlaceholderText="Como você quer ser chamado?" AutomationProperties.Name="Nome completo" KeyDown="Field_KeyDown" />
+                        </StackPanel>
+
+                        <StackPanel Margin="0,20,0,0" Spacing="8">
+                            <TextBlock Text="E-mail" Style="{StaticResource FaLabelText}" FontSize="13" />
+                            <TextBox x:Name="EmailInput" PlaceholderText="nome@exemplo.com" InputScope="EmailSmtpAddress" AutomationProperties.Name="E-mail"
+                                     Text="{x:Bind ViewModel.Email, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" KeyDown="Field_KeyDown" />
+                        </StackPanel>
+
+                        <StackPanel Margin="0,20,0,0" Spacing="8">
+                            <TextBlock Text="Senha" Style="{StaticResource FaLabelText}" FontSize="13" />
+                            <PasswordBox x:Name="PasswordInput" PlaceholderText="Sua senha" AutomationProperties.Name="Senha"
+                                         PasswordChanged="PasswordBox_PasswordChanged" KeyDown="Field_KeyDown" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="ConfirmGroup" Margin="0,20,0,0" Spacing="8" Visibility="Collapsed">
+                            <TextBlock Text="Confirmar senha" Style="{StaticResource FaLabelText}" FontSize="13" />
+                            <PasswordBox x:Name="ConfirmInput" PlaceholderText="Repita sua senha" AutomationProperties.Name="Confirmar senha"
+                                         PasswordChanged="Confirm_PasswordChanged" KeyDown="Field_KeyDown" />
+                        </StackPanel>
+
+                        <CheckBox x:Name="TrustCheck" Margin="0,16,0,0" Content="Confiar neste dispositivo"
+                                  IsChecked="{x:Bind ViewModel.TrustDevice, Mode=TwoWay}" />
+                        <CheckBox x:Name="TermsCheck" Margin="0,16,0,0" Content="Aceito os termos de uso e privacidade" Visibility="Collapsed"
+                                  Checked="Terms_Changed" Unchecked="Terms_Changed" />
+
+                        <Button x:Name="SubmitButton" Margin="0,16,0,0" Content="Entrar" Style="{StaticResource FaPrimaryButton}"
+                                HorizontalAlignment="Stretch" Height="46" CornerRadius="16" Click="Submit_Click" />
+
+                        <ProgressBar x:Name="Busy" Margin="0,12,0,0" IsIndeterminate="True" Foreground="{StaticResource FaPinkBrush}"
+                                     Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+                        <TextBlock x:Name="StatusText" Margin="0,12,0,0" FontSize="13" Foreground="{StaticResource FaSoftBrush}" TextWrapping="Wrap"
+                                   Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
+                        <TextBlock x:Name="EnvironmentText" Margin="0,8,0,0" Style="{StaticResource FaMicroText}" FontSize="12" />
+                    </StackPanel>
+                </ScrollViewer>
         </Grid>
 
-        <Grid x:Name="Body" Grid.Row="1" Padding="48,0" ColumnSpacing="0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="ArtColumn" Width="640*" />
-                <ColumnDefinition x:Name="GapColumn" Width="80" />
-                <ColumnDefinition Width="463*" MaxWidth="463" />
-                <ColumnDefinition x:Name="TrailColumn" Width="161*" />
-            </Grid.ColumnDefinitions>
-
-            <!-- Paper editorial card -->
-            <Border x:Name="ArtCard" Background="{StaticResource FaPaperBrush}" CornerRadius="28" Padding="40,44,40,36">
+        <!-- Paper art half (above the form so the form passes beneath it during the swap) -->
+        <Border x:Name="ArtCard" Grid.Column="0" Canvas.ZIndex="1" Background="{StaticResource FaPaperBrush}" Padding="64,56,64,48">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -61,54 +110,6 @@
                     <TextBlock Grid.Row="4" Margin="0,12,0,0" Text="Contas, movimentos e investimentos em um só espaço." FontSize="14"
                                Foreground="{StaticResource FaOnPaperBrush}" TextWrapping="Wrap" />
                 </Grid>
-            </Border>
-
-            <!-- Form -->
-            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
-                <StackPanel x:Name="Form" VerticalAlignment="Center" Spacing="0" Padding="0,8">
-                    <TextBlock x:Name="FormEyebrow" Text="BEM-VINDO DE VOLTA" Style="{StaticResource FaEyebrowText}" FontSize="11" CharacterSpacing="10" />
-                    <TextBlock x:Name="FormTitle" Text="Seu espaço espera." Margin="0,13,0,0" FontFamily="{StaticResource FaFontDisplay}" FontSize="40"
-                               CharacterSpacing="-6" Foreground="{StaticResource FaInkBrush}" TextWrapping="Wrap" />
-                    <TextBlock Text="Gestão pessoal, com uma visão completa." Margin="0,14,0,0" FontSize="16" Foreground="{StaticResource FaMutedBrush}" />
-
-                    <StackPanel x:Name="NameGroup" Margin="0,20,0,0" Spacing="8" Visibility="Collapsed">
-                        <TextBlock Text="Nome completo" Style="{StaticResource FaLabelText}" FontSize="13" />
-                        <TextBox x:Name="NameInput" PlaceholderText="Como você quer ser chamado?" AutomationProperties.Name="Nome completo" KeyDown="Field_KeyDown" />
-                    </StackPanel>
-
-                    <StackPanel Margin="0,20,0,0" Spacing="8">
-                        <TextBlock Text="E-mail" Style="{StaticResource FaLabelText}" FontSize="13" />
-                        <TextBox x:Name="EmailInput" PlaceholderText="nome@exemplo.com" InputScope="EmailSmtpAddress" AutomationProperties.Name="E-mail"
-                                 Text="{x:Bind ViewModel.Email, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" KeyDown="Field_KeyDown" />
-                    </StackPanel>
-
-                    <StackPanel Margin="0,20,0,0" Spacing="8">
-                        <TextBlock Text="Senha" Style="{StaticResource FaLabelText}" FontSize="13" />
-                        <PasswordBox x:Name="PasswordInput" PlaceholderText="Sua senha" AutomationProperties.Name="Senha"
-                                     PasswordChanged="PasswordBox_PasswordChanged" KeyDown="Field_KeyDown" />
-                    </StackPanel>
-
-                    <StackPanel x:Name="ConfirmGroup" Margin="0,20,0,0" Spacing="8" Visibility="Collapsed">
-                        <TextBlock Text="Confirmar senha" Style="{StaticResource FaLabelText}" FontSize="13" />
-                        <PasswordBox x:Name="ConfirmInput" PlaceholderText="Repita sua senha" AutomationProperties.Name="Confirmar senha"
-                                     PasswordChanged="Confirm_PasswordChanged" KeyDown="Field_KeyDown" />
-                    </StackPanel>
-
-                    <CheckBox x:Name="TrustCheck" Margin="0,16,0,0" Content="Confiar neste dispositivo"
-                              IsChecked="{x:Bind ViewModel.TrustDevice, Mode=TwoWay}" />
-                    <CheckBox x:Name="TermsCheck" Margin="0,16,0,0" Content="Aceito os termos de uso e privacidade" Visibility="Collapsed"
-                              Checked="Terms_Changed" Unchecked="Terms_Changed" />
-
-                    <Button x:Name="SubmitButton" Margin="0,16,0,0" Content="Entrar" Style="{StaticResource FaPrimaryButton}"
-                            HorizontalAlignment="Stretch" Height="46" CornerRadius="16" Click="Submit_Click" />
-
-                    <ProgressBar x:Name="Busy" Margin="0,12,0,0" IsIndeterminate="True" Foreground="{StaticResource FaPinkBrush}"
-                                 Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
-                    <TextBlock x:Name="StatusText" Margin="0,12,0,0" FontSize="13" Foreground="{StaticResource FaSoftBrush}" TextWrapping="Wrap"
-                               Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
-                    <TextBlock x:Name="EnvironmentText" Margin="0,8,0,0" Style="{StaticResource FaMicroText}" FontSize="12" />
-                </StackPanel>
-            </ScrollViewer>
-        </Grid>
+        </Border>
     </Grid>
 </Page>

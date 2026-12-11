@@ -282,3 +282,10 @@ Origem: o botão focado quando o diálogo abre, desde que o usuário tenha acaba
 O X dos diálogos saiu: todo diálogo com `DialogFrame` tem um botão de rodapé que fecha (Cancelar, ou "Fechar" como única ação no diálogo de atalhos), e Esc continua fechando.
 
 Limite: o caminho real de clique (ponteiro) não foi exercitado por mim, porque não uso entrada sintética; as capturas usam o caminho DEBUG. Evidência em `evidence/r7/`.
+## Rodada 9 — login em duas metades e troca animada (11/12)
+
+O papel ocupa uma metade inteira da janela (de ponta a ponta, sem margem nem cantos) e o formulário fica na outra. "Criar conta" desliza o papel para a direita como uma superfície só (680 ms, curva padrão, FLIP: muda de coluna e anima a translação a partir da posição antiga), enquanto o formulário some no lugar (170 ms) e reaparece na metade esquerda com um pequeno deslize (420 ms, a partir de 200 ms). "Entrar" faz o caminho inverso. O texto do papel troca com o Glyph Decode. Reduzido: fades de 140 ms; Desativado: troca direta. Com o papel à direita, os botões da janela (minimizar/maximizar/fechar) ficam escuros para aparecerem sobre o papel. O foco vai para o primeiro campo na troca.
+
+Halo de foco dos campos (`MicroFx.FieldTrace`): de 9 px para 3 px (alfa 0x40) em todos os formulários, porque o halo maior era cortado pelos contêineres. O formulário do login ganhou 4 px de folga lateral (o ScrollViewer recorta o conteúdo).
+
+Evidência em `evidence/r9/` (1280, 1440, 1920, Reduzido).

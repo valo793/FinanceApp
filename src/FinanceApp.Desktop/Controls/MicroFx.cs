@@ -208,7 +208,7 @@ public static class MicroFx
     // ───────────────────────── Field focus: Border Trace + Focus Glow ─────────────────────────
     // Border Trace (reference "border"): a pink 3 px line runs along the top from the left and along the bottom
     // from the right (.58s, .2,.8,.2,1) without moving the element. Focus Glow (reference magnetic/focus state):
-    // box-shadow 0 0 0 9px #f34f9915 — a soft pink halo around the field.
+    // box-shadow 0 0 0 9px #f34f9915 in the reference; here 3 px (leo, 11/12: the 9 px halo was cut by field containers).
 
     public static readonly DependencyProperty FieldTraceProperty = DependencyProperty.RegisterAttached(
         "FieldTrace", typeof(bool), typeof(MicroFx), new PropertyMetadata(false, OnFieldTraceChanged));
@@ -256,8 +256,8 @@ public static class MicroFx
         {
             Glow = new Border
             {
-                Margin = new Thickness(-9), BorderThickness = new Thickness(9), CornerRadius = new CornerRadius(r + 9),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x26, 0xF3, 0x4F, 0x99)), IsHitTestVisible = false,
+                Margin = new Thickness(-3), BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(r + 3),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xF3, 0x4F, 0x99)), IsHitTestVisible = false,
             },
             // The trace is the field's whole rounded outline, drawn twice and revealed by clips: the upper half from
             // the left, the lower half from the right. Finished, it is one stroke of the same width on all four
