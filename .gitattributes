@@ -2,3 +2,5 @@
 *.yml text eol=lf
 *.yaml text eol=lf
 *.sh text eol=lf
+# Piped into psql on Linux.
+deploy/analytics/*.sql text eol=lf
