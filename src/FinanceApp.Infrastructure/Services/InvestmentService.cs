@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceApp.Infrastructure.Services;
 
-public sealed class InvestmentService(FinanceDbContext dbContext, IAssetPriceService priceService, ICustodyService custodyService) : IInvestmentService
+public sealed class InvestmentService(FinanceDbContext dbContext, IAssetPriceService priceService, ICustodyService custodyService, IClock clock) : IInvestmentService
 {
     public async Task<IReadOnlyCollection<InvestmentDto>> ListAsync(Guid userId, Guid? walletId, bool? isWatchlist, CancellationToken cancellationToken)
     {
@@ -52,6 +52,11 @@ public sealed class InvestmentService(FinanceDbContext dbContext, IAssetPriceSer
             request.IndexerType, request.IndexerRate, request.IndexerAdditionalRate, request.IsWatchlist,
             request.AccountId, request.PurchaseDate, request.IsPinned);
         dbContext.Investments.Add(entity);
+        await custodyService.AddMissingPositionEventAsync(entity, cancellationToken);
+        if (entity.CurrentPrice != entity.AveragePrice)
+        {
+            await MarkPriceAsync(entity, cancellationToken);
+        }
         await dbContext.SaveChangesAsync(cancellationToken);
         
         var yield = await custodyService.GetAccumulatedYieldAsync(userId, entity.Id, cancellationToken);
@@ -62,13 +67,39 @@ public sealed class InvestmentService(FinanceDbContext dbContext, IAssetPriceSer
     {
         var entity = await dbContext.Investments.FirstOrDefaultAsync(x => x.UserId == userId && x.Id == id, cancellationToken)
             ?? throw new KeyNotFoundException("Investimento não encontrado.");
+        var previousPrice = entity.CurrentPrice;
         entity.Update(request.Name, request.Ticker, request.AssetType, request.Quantity, request.AveragePrice, request.CurrentPrice, request.RiskLevel, request.IsActive,
             request.IndexerType, request.IndexerRate, request.IndexerAdditionalRate, request.IsWatchlist,
             request.AccountId, request.PurchaseDate, request.IsPinned);
+        await custodyService.AddMissingPositionEventAsync(entity, cancellationToken);
+        if (entity.CurrentPrice != previousPrice)
+        {
+            await MarkPriceAsync(entity, cancellationToken);
+        }
         await dbContext.SaveChangesAsync(cancellationToken);
         
         var yield = await custodyService.GetAccumulatedYieldAsync(userId, entity.Id, cancellationToken);
         return Map(entity, yield);
+    }
+
+    /// <summary>Keeps the price the user typed for assets that have no market quote.</summary>
+    private async Task MarkPriceAsync(Investment investment, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(investment.Ticker) || investment.IsWatchlist || investment.CurrentPrice <= 0)
+        {
+            return;
+        }
+
+        var today = clock.Today();
+        var mark = await dbContext.InvestmentPriceMarks.FindAsync([investment.Id, today], cancellationToken);
+        if (mark is null)
+        {
+            dbContext.InvestmentPriceMarks.Add(new InvestmentPriceMark(investment.UserId, investment.Id, today, investment.CurrentPrice));
+        }
+        else
+        {
+            mark.Update(investment.CurrentPrice);
+        }
     }
 
     public async Task DeleteAsync(Guid userId, Guid id, CancellationToken cancellationToken)

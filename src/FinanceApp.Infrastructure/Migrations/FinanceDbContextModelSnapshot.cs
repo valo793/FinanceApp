@@ -17,7 +17,7 @@ namespace FinanceApp.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.0")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -306,6 +306,24 @@ namespace FinanceApp.Infrastructure.Migrations
                     b.ToTable("income_categories", (string)null);
                 });
 
+            modelBuilder.Entity("FinanceApp.Domain.Entities.IndexRate", b =>
+                {
+                    b.Property<string>("IndexCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateOnly>("RefDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 10)
+                        .HasColumnType("numeric(18,10)");
+
+                    b.HasKey("IndexCode", "RefDate");
+
+                    b.ToTable("index_rates", (string)null);
+                });
+
             modelBuilder.Entity("FinanceApp.Domain.Entities.Investment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -378,8 +396,8 @@ namespace FinanceApp.Infrastructure.Migrations
                         .HasColumnType("date");
 
                     b.Property<decimal>("Quantity")
-                        .HasPrecision(19, 4)
-                        .HasColumnType("numeric(19,4)");
+                        .HasPrecision(28, 8)
+                        .HasColumnType("numeric(28,8)");
 
                     b.Property<string>("RiskLevel")
                         .IsRequired()
@@ -402,6 +420,79 @@ namespace FinanceApp.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("investments", (string)null);
+                });
+
+            modelBuilder.Entity("FinanceApp.Domain.Entities.InvestmentEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("CostDelta")
+                        .HasPrecision(28, 8)
+                        .HasColumnType("numeric(28,8)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("EventDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("InvestmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("LockVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("QuantityDelta")
+                        .HasPrecision(28, 8)
+                        .HasColumnType("numeric(28,8)");
+
+                    b.Property<decimal?>("SplitFactor")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvestmentId");
+
+                    b.HasIndex("UserId", "InvestmentId", "EventDate");
+
+                    b.ToTable("investment_events", (string)null);
+                });
+
+            modelBuilder.Entity("FinanceApp.Domain.Entities.InvestmentPriceMark", b =>
+                {
+                    b.Property<Guid>("InvestmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("MarkDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("InvestmentId", "MarkDate");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("investment_price_marks", (string)null);
                 });
 
             modelBuilder.Entity("FinanceApp.Domain.Entities.InvestmentSnapshot", b =>
@@ -439,6 +530,66 @@ namespace FinanceApp.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("investment_snapshots", (string)null);
+                });
+
+            modelBuilder.Entity("FinanceApp.Domain.Entities.MarketPrice", b =>
+                {
+                    b.Property<string>("Symbol")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateOnly>("PriceDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Close")
+                        .HasPrecision(19, 6)
+                        .HasColumnType("numeric(19,6)");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .IsFixedLength();
+
+                    b.Property<decimal>("High")
+                        .HasPrecision(19, 6)
+                        .HasColumnType("numeric(19,6)");
+
+                    b.Property<decimal>("Low")
+                        .HasPrecision(19, 6)
+                        .HasColumnType("numeric(19,6)");
+
+                    b.Property<decimal>("Open")
+                        .HasPrecision(19, 6)
+                        .HasColumnType("numeric(19,6)");
+
+                    b.Property<long>("Volume")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Symbol", "PriceDate");
+
+                    b.ToTable("market_prices", (string)null);
+                });
+
+            modelBuilder.Entity("FinanceApp.Domain.Entities.MarketSyncState", b =>
+                {
+                    b.Property<string>("SeriesKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTimeOffset>("LastAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("LastSuccessAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("SeriesKey");
+
+                    b.ToTable("market_sync_states", (string)null);
                 });
 
             modelBuilder.Entity("FinanceApp.Domain.Entities.Notification", b =>
@@ -491,6 +642,58 @@ namespace FinanceApp.Infrastructure.Migrations
                     b.HasIndex("UserId", "IsRead", "CreatedAt");
 
                     b.ToTable("notifications", (string)null);
+                });
+
+            modelBuilder.Entity("FinanceApp.Domain.Entities.ProjectionSettings", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("BaseRealReturn")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)");
+
+                    b.Property<decimal?>("DesiredMonthlyIncome")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
+
+                    b.Property<decimal>("InflationRate")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)");
+
+                    b.Property<decimal?>("MonthlyContribution")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
+
+                    b.Property<decimal>("OptimisticRealReturn")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)");
+
+                    b.Property<decimal?>("PersonalReturnTarget")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)");
+
+                    b.Property<decimal>("PessimisticRealReturn")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)");
+
+                    b.Property<decimal?>("TargetAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
+
+                    b.Property<DateOnly?>("TargetDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("WithdrawalRate")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("projection_settings", (string)null);
                 });
 
             modelBuilder.Entity("FinanceApp.Domain.Entities.RecurringTransaction", b =>
@@ -730,6 +933,10 @@ namespace FinanceApp.Infrastructure.Migrations
                     b.Property<Guid?>("ExpenseCategoryId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("FeesAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
+
                     b.Property<Guid?>("IncomeCategoryId")
                         .HasColumnType("uuid");
 
@@ -737,8 +944,8 @@ namespace FinanceApp.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<decimal?>("InvestmentQuantity")
-                        .HasPrecision(19, 4)
-                        .HasColumnType("numeric(19,4)");
+                        .HasPrecision(28, 8)
+                        .HasColumnType("numeric(28,8)");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
@@ -771,6 +978,10 @@ namespace FinanceApp.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<decimal?>("TaxesAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
 
                     b.Property<string>("TransactionType")
                         .IsRequired()
@@ -1011,6 +1222,24 @@ namespace FinanceApp.Infrastructure.Migrations
                     b.HasIndex("UserId", "WalletType");
 
                     b.ToTable("wallets", (string)null);
+                });
+
+            modelBuilder.Entity("FinanceApp.Domain.Entities.InvestmentEvent", b =>
+                {
+                    b.HasOne("FinanceApp.Domain.Entities.Investment", null)
+                        .WithMany()
+                        .HasForeignKey("InvestmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FinanceApp.Domain.Entities.InvestmentPriceMark", b =>
+                {
+                    b.HasOne("FinanceApp.Domain.Entities.Investment", null)
+                        .WithMany()
+                        .HasForeignKey("InvestmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

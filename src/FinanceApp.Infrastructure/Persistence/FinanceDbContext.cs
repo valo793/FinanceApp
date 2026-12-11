@@ -21,6 +21,12 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<BalanceSnapshot> BalanceSnapshots => Set<BalanceSnapshot>();
     public DbSet<InvestmentSnapshot> InvestmentSnapshots => Set<InvestmentSnapshot>();
+    public DbSet<InvestmentEvent> InvestmentEvents => Set<InvestmentEvent>();
+    public DbSet<InvestmentPriceMark> InvestmentPriceMarks => Set<InvestmentPriceMark>();
+    public DbSet<MarketPrice> MarketPrices => Set<MarketPrice>();
+    public DbSet<IndexRate> IndexRates => Set<IndexRate>();
+    public DbSet<MarketSyncState> MarketSyncStates => Set<MarketSyncState>();
+    public DbSet<ProjectionSettings> ProjectionSettings => Set<ProjectionSettings>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

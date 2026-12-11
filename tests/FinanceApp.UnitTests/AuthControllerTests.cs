@@ -42,6 +42,26 @@ public sealed class AuthControllerTests
         (await dbContext.Users.CountAsync()).Should().Be(1);
     }
 
+    [Fact]
+    public async Task Register_creates_no_fictitious_financial_data()
+    {
+        await using var dbContext = CreateDbContext();
+        var controller = new AuthController(
+            dbContext,
+            new StubPasswordHasher(),
+            new StubTokenService(),
+            new StubAuditService(),
+            new StubCurrentUserContext(),
+            new LoginRequestValidator());
+
+        await controller.Register(new LoginRequest { Email = "new@example.test", Password = "StrongPassword123!", DeviceName = "tests" }, CancellationToken.None);
+
+        (await dbContext.Investments.AnyAsync()).Should().BeFalse();
+        (await dbContext.Transactions.AnyAsync()).Should().BeFalse();
+        (await dbContext.BalanceSnapshots.AnyAsync()).Should().BeFalse();
+        (await dbContext.Accounts.SingleAsync()).CurrentBalanceCached.Should().Be(0m);
+    }
+
     private static FinanceDbContext CreateDbContext()
     {
         var options = new DbContextOptionsBuilder<FinanceDbContext>()

@@ -4,6 +4,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using FinanceApp.Application.Abstractions;
+using FinanceApp.Domain.Analytics;
+using FinanceApp.Domain.Entities;
 using FinanceApp.Domain.Enums;
 using FinanceApp.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -11,10 +13,10 @@ using Microsoft.EntityFrameworkCore;
 namespace FinanceApp.Infrastructure.Services;
 
 /// <summary>
-/// Reconstructs investment positions from transaction history using
+/// Reconstructs investment positions from transactions and investment events using
 /// weighted average price (preço médio ponderado — Brazilian IR standard).
 /// </summary>
-public sealed class CustodyService(FinanceDbContext dbContext) : ICustodyService
+public sealed class CustodyService(FinanceDbContext dbContext, IClock clock) : ICustodyService
 {
     public async Task RecalculatePositionAsync(Guid userId, Guid investmentId, CancellationToken ct)
     {
@@ -22,46 +24,45 @@ public sealed class CustodyService(FinanceDbContext dbContext) : ICustodyService
             .FirstOrDefaultAsync(x => x.UserId == userId && x.Id == investmentId, ct)
             ?? throw new KeyNotFoundException("Investimento não encontrado.");
 
-        var transactions = await dbContext.Transactions
-            .Where(x => x.UserId == userId
-                && x.InvestmentId == investmentId
-                && !x.IsDeleted
-                && x.Status == TransactionStatuses.Confirmed
-                && (x.TransactionType == TransactionTypes.InvestmentBuy
-                    || x.TransactionType == TransactionTypes.InvestmentSell))
-            .OrderBy(x => x.CompetenceDate)
-            .ThenBy(x => x.CreatedAt)
-            .ToListAsync(ct);
-
-        decimal quantity = 0;
-        decimal averagePrice = 0;
-
-        foreach (var tx in transactions)
-        {
-            var txQty = tx.InvestmentQuantity ?? 0;
-            var txPrice = tx.UnitPrice ?? 0;
-
-            if (tx.TransactionType == TransactionTypes.InvestmentBuy)
-            {
-                // Preço Médio Ponderado: new avg = (old_qty * old_avg + buy_qty * buy_price) / (old_qty + buy_qty)
-                var totalCost = (quantity * averagePrice) + (txQty * txPrice);
-                quantity += txQty;
-                averagePrice = quantity > 0 ? totalCost / quantity : 0;
-            }
-            else if (tx.TransactionType == TransactionTypes.InvestmentSell)
-            {
-                quantity -= txQty;
-                // Average price does NOT change on sells (Brazilian standard)
-                if (quantity <= 0)
-                {
-                    quantity = 0;
-                    averagePrice = 0;
-                }
-            }
-        }
-
-        investment.UpdatePosition(quantity, Math.Round(averagePrice, 4));
+        var position = PositionLedger.Replay(await LoadLedgerAsync(investment, ct));
+        investment.UpdatePosition(position.Quantity, Math.Round(position.AveragePrice, 4));
         await dbContext.SaveChangesAsync(ct);
+    }
+
+    public async Task<InvestmentEvent?> AddMissingPositionEventAsync(Investment investment, CancellationToken ct)
+    {
+        if (investment.IsWatchlist)
+            return null;
+
+        var ledger = await LoadLedgerAsync(investment, ct);
+        var position = PositionLedger.Replay(ledger);
+        var sameAverage = investment.Quantity == 0 || Math.Round(position.AveragePrice, 4) == investment.AveragePrice;
+        if (position.Quantity == investment.Quantity && sameAverage)
+            return null;
+
+        var quantityDelta = investment.Quantity - position.Quantity;
+        var costDelta = investment.TotalInvested - position.Cost;
+        var missing = ledger.Any(x => x.Kind != LedgerEntryKind.Yield)
+            ? InvestmentEvent.Adjustment(investment.UserId, investment.Id, clock.Today(), quantityDelta, costDelta)
+            : InvestmentEvent.Opening(
+                investment.UserId,
+                investment.Id,
+                investment.PurchaseDate ?? DateOnly.FromDateTime(investment.CreatedAt.UtcDateTime),
+                quantityDelta,
+                costDelta);
+        dbContext.InvestmentEvents.Add(missing);
+        return missing;
+    }
+
+    private async Task<IReadOnlyList<LedgerEntry>> LoadLedgerAsync(Investment investment, CancellationToken ct)
+    {
+        var transactions = await dbContext.Transactions
+            .Where(x => x.UserId == investment.UserId && x.InvestmentId == investment.Id && !x.IsDeleted)
+            .ToListAsync(ct);
+        var events = await dbContext.InvestmentEvents
+            .Where(x => x.UserId == investment.UserId && x.InvestmentId == investment.Id)
+            .ToListAsync(ct);
+        return PositionLedger.Build(transactions, events);
     }
 
     public async Task RecalculateAllPositionsAsync(Guid userId, CancellationToken ct)

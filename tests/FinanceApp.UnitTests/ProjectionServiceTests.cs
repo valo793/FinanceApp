@@ -149,6 +149,7 @@ public sealed class ProjectionServiceTests
     private sealed class StubCustodyService : FinanceApp.Application.Abstractions.ICustodyService
     {
         public Task RecalculatePositionAsync(Guid userId, Guid investmentId, CancellationToken ct) => Task.CompletedTask;
+        public Task<FinanceApp.Domain.Entities.InvestmentEvent?> AddMissingPositionEventAsync(FinanceApp.Domain.Entities.Investment investment, CancellationToken ct) => Task.FromResult<FinanceApp.Domain.Entities.InvestmentEvent?>(null);
         public Task RecalculateAllPositionsAsync(Guid userId, CancellationToken ct) => Task.CompletedTask;
         public Task<decimal> GetAccumulatedYieldAsync(Guid userId, Guid investmentId, CancellationToken ct) => Task.FromResult(0m);
         public Task<decimal?> GetHistoricalAnnualReturnAsync(Guid userId, Guid investmentId, CancellationToken ct) => Task.FromResult<decimal?>(null);

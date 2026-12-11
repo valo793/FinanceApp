@@ -19,6 +19,8 @@ public sealed class TransactionDto
     public Guid? InvestmentId { get; init; }
     public decimal? InvestmentQuantity { get; init; }
     public decimal? UnitPrice { get; init; }
+    public decimal? FeesAmount { get; init; }
+    public decimal? TaxesAmount { get; init; }
 }
 
 public sealed class UpsertTransactionRequest
@@ -41,4 +43,10 @@ public sealed class UpsertTransactionRequest
     public Guid? InvestmentId { get; init; }
     public decimal? InvestmentQuantity { get; init; }
     public decimal? UnitPrice { get; init; }
+
+    /// <summary>Null keeps the stored value, so older clients do not erase it; 0 clears it.</summary>
+    public decimal? FeesAmount { get; init; }
+
+    /// <summary>Null keeps the stored value, so older clients do not erase it; 0 clears it.</summary>
+    public decimal? TaxesAmount { get; init; }
 }

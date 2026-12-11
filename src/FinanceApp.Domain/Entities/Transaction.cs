@@ -29,6 +29,12 @@ public sealed class Transaction : SoftDeletableEntity
     public decimal? InvestmentQuantity { get; private set; }
     public decimal? UnitPrice { get; private set; }
 
+    /// <summary>Brokerage and exchange fees; null when not informed. AmountActual is already net of them.</summary>
+    public decimal? FeesAmount { get; private set; }
+
+    /// <summary>Taxes withheld; null when not informed. AmountActual is already net of them.</summary>
+    public decimal? TaxesAmount { get; private set; }
+
     private Transaction() { }
 
     public Transaction(
@@ -125,6 +131,12 @@ public sealed class Transaction : SoftDeletableEntity
         UnitPrice = unitPrice;
         ValidateInvestmentFields();
         Touch();
+    }
+
+    public void SetCosts(decimal? feesAmount, decimal? taxesAmount)
+    {
+        FeesAmount = feesAmount;
+        TaxesAmount = taxesAmount;
     }
 
     public void Confirm(DateTimeOffset paidAt)

@@ -1,3 +1,5 @@
+using FinanceApp.Domain.Entities;
+
 namespace FinanceApp.Application.Abstractions;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace FinanceApp.Application.Abstractions;
 public interface ICustodyService
 {
     /// <summary>
-    /// Recalculates quantity and average price of an investment from confirmed transactions.
+    /// Recalculates quantity and average price of an investment from confirmed transactions and investment events.
     /// </summary>
     Task RecalculatePositionAsync(Guid userId, Guid investmentId, CancellationToken ct);
 
@@ -15,6 +17,12 @@ public interface ICustodyService
     /// Recalculates all investment positions for a user.
     /// </summary>
     Task RecalculateAllPositionsAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>
+    /// Adds (without saving) the opening or adjustment that explains a registered position the ledger
+    /// does not reach. Returns null when they already match, so it can run any number of times.
+    /// </summary>
+    Task<InvestmentEvent?> AddMissingPositionEventAsync(Investment investment, CancellationToken ct);
 
     /// <summary>
     /// Returns total accumulated yield (dividends/interest) for an investment.

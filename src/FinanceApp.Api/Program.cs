@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using FinanceApp.Infrastructure.Persistence;
+using FinanceApp.Infrastructure.Services;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -109,11 +110,23 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
-if (args.Contains("--migrate", StringComparer.Ordinal))
+var migrate = args.Contains("--migrate", StringComparer.Ordinal);
+if (migrate || args.Contains("--backfill-analytics", StringComparer.Ordinal))
 {
     using var scope = app.Services.CreateScope();
-    var dbContext = scope.ServiceProvider.GetRequiredService<FinanceDbContext>();
-    dbContext.Database.Migrate();
+    if (migrate)
+    {
+        scope.ServiceProvider.GetRequiredService<FinanceDbContext>().Database.Migrate();
+    }
+
+    // Runs with the migration because the API that follows rebuilds positions from these events.
+    var dryRun = args.Contains("--dry-run", StringComparer.Ordinal);
+    var changes = await scope.ServiceProvider.GetRequiredService<AnalyticsBackfill>().RunAsync(dryRun, CancellationToken.None);
+    foreach (var change in changes)
+    {
+        app.Logger.LogInformation("Analytics backfill {Change}", change);
+    }
+    app.Logger.LogInformation("Analytics backfill: {Count} rows {Outcome}", changes.Count, dryRun ? "would be added" : "added");
     return;
 }
 

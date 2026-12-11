@@ -5,6 +5,8 @@ using FinanceApp.Domain.Entities;
 using FinanceApp.Domain.Enums;
 using FinanceApp.Domain.Services;
 using FinanceApp.Infrastructure.Persistence;
+using FluentValidation;
+using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceApp.Infrastructure.Services;
@@ -66,6 +68,8 @@ public sealed class TransactionService(FinanceDbContext dbContext, ICustodyServi
             request.InvestmentId,
             request.InvestmentQuantity,
             request.UnitPrice);
+        ValidateCosts(request);
+        entity.SetCosts(request.FeesAmount, request.TaxesAmount);
 
         dbContext.Transactions.Add(entity);
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -105,6 +109,8 @@ public sealed class TransactionService(FinanceDbContext dbContext, ICustodyServi
             request.InvestmentId,
             request.InvestmentQuantity,
             request.UnitPrice);
+        ValidateCosts(request);
+        entity.SetCosts(request.FeesAmount ?? entity.FeesAmount, request.TaxesAmount ?? entity.TaxesAmount);
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await RecalculateBalancesAsync(userId, cancellationToken);
@@ -186,8 +192,16 @@ public sealed class TransactionService(FinanceDbContext dbContext, ICustodyServi
         LockVersion = x.LockVersion,
         InvestmentId = x.InvestmentId,
         InvestmentQuantity = x.InvestmentQuantity,
-        UnitPrice = x.UnitPrice
+        UnitPrice = x.UnitPrice,
+        FeesAmount = x.FeesAmount,
+        TaxesAmount = x.TaxesAmount
     };
+
+    private static void ValidateCosts(UpsertTransactionRequest request)
+    {
+        if (request.FeesAmount < 0 || request.TaxesAmount < 0)
+            throw new ValidationException([new ValidationFailure(nameof(request.FeesAmount), "Taxas e impostos não podem ser negativos.")]);
+    }
 
     private static bool IsInvestmentType(string type) =>
         type is TransactionTypes.InvestmentBuy

@@ -108,7 +108,7 @@ PostgreSQL com EF Core 10. Tudo é aditivo: a imagem atual da API funciona com o
 - **Líquido** usa o dinheiro movimentado; **bruto** soma de volta as taxas e os impostos.
 - **`position_set`** entra como fluxo a preço de mercado do dia, para uma correção de cadastro não virar lucro.
 - **Preço do dia:** com ticker, fechamento gravado (último conhecido em dia sem pregão), convertido para BRL se preciso. Sem ticker, último preço informado, corrigido pelo indexador com taxas reais. Cada ativo informa a qualidade: `market`, `indexed`, `manual`.
-- **Desdobramento:** o Yahoo reescreve o passado; a sincronização detecta a divergência e rebaixa a série inteira.
+- **Desdobramento:** o Yahoo reescreve o passado; a sincronização detecta a divergência e baixa a série inteira de novo.
 - **TIR (XIRR)** da carteira, como dado complementar.
 - **Arredondamento** só na borda da API. Retornos são frações (`0,0062` = 0,62%).
 
