@@ -64,6 +64,8 @@ if ($Attach) {
 } else {
     $env:Api__BaseUrl = $ApiBaseUrl
     $env:FINANCEAPP_SKIP_SESSION_RESTORE = if ($SignedOut) { '1' } else { $null }
+    # DEBUG builds only: the motion probe (Controls/MotionProbe.cs) reads commands written by 'probe:' steps.
+    $env:FINANCEAPP_MOTION_PROBE = if ($Steps | Where-Object { $_ -like 'probe:*' }) { Join-Path $OutDir 'probe.cmd' } else { $null }
     $proc = Start-Process -FilePath $Executable -WorkingDirectory (Split-Path $Executable) -PassThru
 }
 
@@ -231,6 +233,7 @@ foreach ($step in $Steps) {
         'focus' { (Find-Element $arg).SetFocus() }
         'shot' { Save-Shot $arg }
         'burst' { Save-Burst $arg }
+        'probe' { $script:probeSeq++; [IO.File]::WriteAllText((Join-Path $OutDir 'probe.cmd'), "$arg#$script:probeSeq"); "probe $arg" }
         default { throw "Unknown step '$step' (synthetic mouse/keyboard steps were removed on purpose)." }
     }
 }

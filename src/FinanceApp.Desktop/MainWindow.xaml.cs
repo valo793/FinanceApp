@@ -45,10 +45,19 @@ public sealed partial class MainWindow : Window
         App.Host.Services.GetRequiredService<InfoBarService>().Register(GlobalInfoBar);
         _ = RestoreWindowModeAsync();
 
+        MotionFx.Layer = FxLayer;
         ShowSignedOut();
 
         var loginVm = App.Host.Services.GetRequiredService<LoginViewModel>();
-        loginVm.LoginSucceeded += () => DispatcherQueue.TryEnqueue(ShowSignedIn);
+        // Success Morph on the login button, then the Split Curtain swaps the login screen for the app.
+        loginVm.LoginSucceeded += () => DispatcherQueue.TryEnqueue(() =>
+        {
+            (RootFrame.Content as LoginPage)?.ShowSuccess();
+            AfterSuccessBeat(() => MotionFx.SplitCurtain(ShowSignedIn));
+        });
+#if DEBUG
+        MotionProbe.Start(DispatcherQueue, RunProbe);
+#endif
 
         Dock.Loaded += (_, _) => AttachDockShadow();
         DockItems.SizeChanged += (_, _) => MoveDockIndicator(animate: false);
@@ -181,6 +190,105 @@ public sealed partial class MainWindow : Window
         var match = Destinations.FirstOrDefault(d => d.Tag == tag);
         if (match.Page is not null) NavigateTo(match.Page);
     }
+
+    /// <summary>
+    /// The Success Morph gets one beat (the disc pop settles at ~300 ms) before the curtain closes over it;
+    /// below Completo there is nothing to wait for.
+    /// </summary>
+    private void AfterSuccessBeat(Action next)
+    {
+        if (!Motion.AnimationsEnabled) { next(); return; }
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(320);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) => { timer.Stop(); Motion.LiveTimers.Remove(timer); next(); };
+        Motion.LiveTimers.Add(timer);
+        timer.Start();
+    }
+
+    /// <summary>Shared Highlight: the card that was used grows into a pink bridge to the destination page.</summary>
+    public void NavigateFrom(FrameworkElement source, string tag)
+    {
+        var match = Destinations.FirstOrDefault(d => d.Tag == tag);
+        if (match.Page is null || RootFrame.CurrentSourcePageType == match.Page) return;
+        MotionFx.SharedHighlight(source, match.Label, () => NavigateTo(match.Page));
+    }
+
+#if DEBUG
+    // DEBUG motion probe (see Controls/MotionProbe): replays effects for evidence without OS input or data changes.
+    private static Button? FindButton(DependencyObject root, string text)
+    {
+        var n = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < n; i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is Button b && b.Content as string == text) return b;
+            if (FindButton(child, text) is { } hit) return hit;
+        }
+        return null;
+    }
+
+    private void RunProbe(string line)
+    {
+        var cmd = line.Split('#')[0].Trim();
+        var arg = cmd.Contains(':') ? cmd[(cmd.IndexOf(':') + 1)..] : "";
+        var verb = cmd.Contains(':') ? cmd[..cmd.IndexOf(':')] : cmd;
+        switch (verb)
+        {
+            case "sweep":
+                (PointerFx.Find(arg) ?? PointerFx.First())?.Simulate(.12, .18, .88, .82, 900, 700);
+                break;
+            case "hold":
+                (PointerFx.Find(arg) ?? PointerFx.First())?.Simulate(.85, .2, .85, .2, 1, -1);
+                break;
+            case "leave":
+                (PointerFx.Find(arg) ?? PointerFx.First())?.SimulateLeave();
+                break;
+            case "scramble":
+                if (MotionFx.FindScrambleTarget(arg) is { } target) MotionFx.Scramble(target);
+                break;
+            case "curtain":
+                MotionFx.SplitCurtain(() => { if (_signedIn) NavigateTo(typeof(DashboardPage)); });
+                break;
+            case "login-success":
+                (RootFrame.Content as LoginPage)?.ShowSuccess();
+                AfterSuccessBeat(() => MotionFx.SplitCurtain(() => (RootFrame.Content as LoginPage)?.ResetSuccess()));
+                break;
+            case "magnet":
+                if (FindButton(RootGrid, arg) is { } magnet)
+                {
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    var timer = DispatcherQueue.CreateTimer();
+                    timer.Interval = TimeSpan.FromMilliseconds(16);
+                    timer.Tick += (_, _) =>
+                    {
+                        var t = clock.ElapsedMilliseconds / 900.0;
+                        if (t >= 1) { timer.Stop(); MotionFx.MagnetTo(magnet, 0, 0, 400); return; }
+                        // Simulated pointer path across the button: (x, y) from (.05, .1) to (.95, .9).
+                        double x = .05 + .9 * t, y = .1 + .8 * t;
+                        MotionFx.MagnetTo(magnet, (float)((x - .5) * 18), (float)((y - .5) * 14), 250);
+                    };
+                    timer.Start();
+                }
+                break;
+            case "skeleton":
+                // Replays the dashboard's first-load skeleton for 1.4 s (the cache usually makes the real one too short to see).
+                if (RootFrame.Content is DashboardPage dash)
+                {
+                    dash.ProbeSkeleton();
+                    var hide = DispatcherQueue.CreateTimer();
+                    hide.Interval = TimeSpan.FromMilliseconds(1400);
+                    hide.IsRepeating = false;
+                    hide.Tick += (_, _) => { hide.Stop(); MotionFx.HideSkeleton(dash); };
+                    hide.Start();
+                }
+                break;
+            case "toast-success":
+                App.Host.Services.GetRequiredService<InfoBarService>().Success("Prévia de movimento (DEBUG): nenhum dado foi alterado.");
+                break;
+        }
+    }
+#endif
 
     private void ShellNav_Click(object sender, RoutedEventArgs e)
     {

@@ -28,22 +28,37 @@ public sealed partial class DashboardPage : Page
         ViewModel = App.Host.Services.GetRequiredService<DashboardViewModel>();
         InitializeComponent();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        Unloaded += (_, _) => MotionFx.HideSkeleton(this);
         Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
         SaldoCard.SizeChanged += (_, _) => ApplyDensity(new Size(Root.ActualWidth, Root.ActualHeight));
         Loaded += async (_, _) =>
         {
             UpdateMonth();
             // Grid stagger: each Bento card arrives on its own beat.
-            Motion.Stagger(new UIElement[] { Header, SaldoCard, PaperCard, ResultCard, CashCard, SpendCard, RecurringCard }, 55, 18);
+            MotionFx.EditorialHeader(Header, Headline, "dashboard");
+            MotionFx.GridStagger(new UIElement[] { SaldoCard, PaperCard, ResultCard, CashCard, SpendCard, RecurringCard }, 55);
             Render();
             PlayMetrics();
+            // Universal Skeleton until the first overview of the session arrives (no artificial minimum time).
+            if (ViewModel.Overview is null)
+                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                {
+                    if (ViewModel.Overview is null) MotionFx.ShowSkeleton(this, new[] { SaldoCard, PaperCard, ResultCard, CashCard, SpendCard, RecurringCard });
+                });
             await ViewModel.LoadCommand.ExecuteAsync(null);
+            MotionFx.HideSkeleton(this);
             await LoadAccumulatedAsync();
         };
     }
 
+#if DEBUG
+    internal void ProbeSkeleton() => MotionFx.ShowSkeleton(this, new[] { SaldoCard, PaperCard, ResultCard, CashCard, SpendCard, RecurringCard });
+#endif
+
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(DashboardViewModel.Overview) or nameof(DashboardViewModel.ErrorMessage))
+            DispatcherQueue.TryEnqueue(() => MotionFx.HideSkeleton(this));
         if (e.PropertyName is nameof(DashboardViewModel.Overview) or nameof(DashboardViewModel.HideValues)
             or nameof(DashboardViewModel.ErrorMessage) or nameof(DashboardViewModel.CurrentBalanceText))
         {
@@ -69,7 +84,9 @@ public sealed partial class DashboardPage : Page
             if (Motion.FirstReveal("dash.charts"))
             {
                 Motion.GrowFromLeft(SpendBar, MotionTokens.Long, 120);
-                if (CashChartHost.Visibility == Visibility.Visible) Motion.TraceIn(CashChartHost, delayMs: 200);
+                // Path Reveal: the cash line and the Saldo card strands draw themselves (stroke-dashoffset → 0).
+                if (CashChartHost.Visibility == Visibility.Visible) MotionFx.DrawStroke(CashLine, 900, 200);
+                SaldoWaves.Reveal(900, 30);
             }
         });
     }
@@ -257,7 +274,7 @@ public sealed partial class DashboardPage : Page
     private static void AutomationPropertiesSet(UIElement e, string name) =>
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(e, name);
 
-    private void OpenRecurring_Click(object sender, RoutedEventArgs e) => (App.MainWindow as MainWindow)?.Navigate("recurring");
+    private void OpenRecurring_Click(object sender, RoutedEventArgs e) => (App.MainWindow as MainWindow)?.NavigateFrom(RecurringCard, "recurring");
 
     private void OpenTransactions_Click(object sender, RoutedEventArgs e) => (App.MainWindow as MainWindow)?.Navigate("transactions");
 }

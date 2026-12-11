@@ -23,7 +23,7 @@
                 <TextBlock x:Name="Headline" Style="{StaticResource FaTitleText}" Text="Cada movimento conta." />
             </StackPanel>
             <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,0,0" Height="46" Padding="20,0"
-                    Style="{StaticResource FaPrimaryButton}" Content="+ Nova receita" Click="AddIncome_Click" />
+                    Style="{StaticResource FaPrimaryButton}" fa:MotionFx.Magnetic="True" Content="+ Nova receita" Click="AddIncome_Click" />
         </Grid>
 
         <!-- KPIs -->
@@ -115,7 +115,7 @@
                                                 <ComboBoxItem Content="Previstos" Tag="planned" />
                                             </ComboBox>
                                         </StackPanel>
-                                        <Button Content="Limpar filtros" Style="{StaticResource FaSoftButton}" HorizontalAlignment="Stretch" Click="ClearFilters_Click" />
+                                        <Button Content="Limpar filtros" fa:MotionFx.Scramble="True" Style="{StaticResource FaSoftButton}" HorizontalAlignment="Stretch" Click="ClearFilters_Click" />
                                     </StackPanel>
                                 </Flyout>
                             </Button.Flyout>

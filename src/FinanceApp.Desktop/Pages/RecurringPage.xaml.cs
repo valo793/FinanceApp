@@ -57,7 +57,8 @@ public sealed partial class RecurringPage : Page
         Unloaded += (_, _) => _mosaicMonth = default; // cached page: the mosaic replays on the next visit
         Loaded += async (_, _) =>
         {
-            Motion.Stagger(new UIElement[] { Header, CalendarCard, SummaryCard, DayCard }, 70, 18);
+            MotionFx.EditorialHeader(Header, Headline, "recurring");
+            Motion.Stagger(new UIElement[] { CalendarCard, SummaryCard, DayCard }, 70, 18);
             Render();
             await ViewModel.LoadCommand.ExecuteAsync(null);
         };
@@ -107,7 +108,10 @@ public sealed partial class RecurringPage : Page
     {
         var month = ViewModel.CurrentMonth;
         var monthName = month.ToString("MMMM yyyy", PtBr);
-        MonthText.Text = char.ToUpper(monthName[0], PtBr) + monthName[1..];
+        var monthTitle = char.ToUpper(monthName[0], PtBr) + monthName[1..];
+        var monthChanged = _mosaicMonth != default && month != _mosaicMonth;
+        if (monthChanged) MotionFx.GlyphDecode(MonthText, monthTitle, 600);
+        else if (!_trackPending) MonthText.Text = monthTitle;
         EyebrowText.Text = $"RECORRÊNCIAS / {month.ToString("MMMM yyyy", PtBr).ToUpper(PtBr)}";
 
         var occurrences = ViewModel.Occurrences ?? [];
@@ -122,9 +126,28 @@ public sealed partial class RecurringPage : Page
             _selected = today.Year == month.Year && today.Month == month.Month ? today : month;
         }
 
+        // Continuous Track between months: the old grid leaves on the rail while the new month arrives from the
+        // side of travel (MotionFx.TrackSwap). Data that lands while the bitmap is taken is built by the swap itself.
+        if (monthChanged)
+        {
+            var dir = month > _mosaicMonth ? 1 : -1;
+            _mosaicMonth = month;
+            _trackPending = true;
+            MotionFx.TrackSwap(DayGrid, () =>
+            {
+                _trackPending = false;
+                var all = ViewModel.Occurrences ?? [];
+                BuildDays(ViewModel.CurrentMonth, all);
+                RenderDay(all);
+            }, dir);
+            return;
+        }
+        if (_trackPending) return;
         BuildDays(month, occurrences);
         RenderDay(occurrences);
     }
+
+    private bool _trackPending;
 
     private void BuildDays(DateOnly month, IReadOnlyCollection<PlannedOccurrence> occurrences)
     {
@@ -151,9 +174,6 @@ public sealed partial class RecurringPage : Page
             if (_mosaicMonth == default)
                 Motion.EnterFromBelow(cell, 8, MotionTokens.Short, (i / 7 + i % 7) * 22);
         }
-        // Continuous track: moving to another month slides the grid in from the side of travel.
-        if (_mosaicMonth != default && month != _mosaicMonth)
-            Motion.SlideIn(DayGrid, month > _mosaicMonth ? 36 : -36, MotionTokens.Medium);
         _mosaicMonth = month;
     }
 

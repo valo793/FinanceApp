@@ -153,5 +153,8 @@
             <InfoBar x:Name="GlobalInfoBar" IsOpen="False" Severity="Informational" IsIconVisible="True" Message="" MaxWidth="420"
                      Background="{StaticResource FaRaisedBrush}" Foreground="{StaticResource FaInkBrush}" CornerRadius="16" />
         </Grid>
+
+        <!-- Transition layer (Split Curtain, Continuous Track bitmaps, Shared Highlight): MotionFx.Layer. -->
+        <Grid x:Name="FxLayer" IsHitTestVisible="False" />
     </Grid>
 </Window>

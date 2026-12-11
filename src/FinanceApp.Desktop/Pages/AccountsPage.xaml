@@ -22,7 +22,7 @@
                 <TextBlock x:Name="Headline" Style="{StaticResource FaTitleText}" Text="Diferentes contas. Uma visão." />
             </StackPanel>
             <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,0,0" Height="46" Padding="20,0"
-                    Style="{StaticResource FaPrimaryButton}" Content="+ Nova conta" Click="AddAccount_Click" />
+                    Style="{StaticResource FaPrimaryButton}" fa:MotionFx.Magnetic="True" Content="+ Nova conta" Click="AddAccount_Click" />
         </Grid>
 
         <!-- Consolidated balance -->
@@ -63,7 +63,7 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <TextBlock Style="{StaticResource FaSectionText}" VerticalAlignment="Center" Text="Gerenciar contas" />
-                    <Button HorizontalAlignment="Right" Height="44" Padding="18,0" Style="{StaticResource FaRaisedButton}" Content="Editar contas" Click="EditAccounts_Click" />
+                    <Button HorizontalAlignment="Right" Height="44" Padding="18,0" Style="{StaticResource FaRaisedButton}" Content="Editar contas" fa:MotionFx.Scramble="True" Click="EditAccounts_Click" />
                     <TextBlock Grid.Row="1" VerticalAlignment="Center" Style="{StaticResource FaMutedText}" FontSize="16" Text="Nome, tipo, moeda e saldo inicial" />
                     <Grid Grid.Row="2">
                         <TextBlock Style="{StaticResource FaMutedText}" FontSize="16" VerticalAlignment="Center" Text="Inclua ou remova contas do seu patrimônio." />

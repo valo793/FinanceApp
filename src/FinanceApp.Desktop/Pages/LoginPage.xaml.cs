@@ -28,9 +28,11 @@ public sealed partial class LoginPage : Page
         {
             EnvironmentText.Text = DescribeEnvironment();
             Motion.EnterFromBelow(ArtCard, 18, 460);
-            Motion.Stagger(new UIElement[] { Form }, 0, 14);
+            PlayEditorial(firstLoad: true);
             EmailInput.Focus(FocusState.Programmatic);
+            ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         };
+        Unloaded += (_, _) => ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
 
         // The view model is a singleton and a new LoginPage is created on every sign-out,
         // so the MFA prompt is attached only while this page is on screen.
@@ -64,8 +66,11 @@ public sealed partial class LoginPage : Page
         TrailColumn.Width = new GridLength(w < 1360 ? 60 : 161, GridUnitType.Star);
 
         var compact = h < 800 || w < 1360;
-        ArtHeadline.FontSize = compact ? 48 : 64;
-        ArtHeadline.LineHeight = compact ? 54 : 70;
+        foreach (var line in new[] { ArtLineOne, ArtLineTwo })
+        {
+            line.FontSize = compact ? 48 : 64;
+            line.LineHeight = compact ? 54 : 70;
+        }
         ArtCard.Padding = compact ? new Thickness(32, 32, 32, 28) : new Thickness(40, 44, 40, 36);
         FormTitle.FontSize = compact ? 34 : 40;
 
@@ -123,8 +128,69 @@ public sealed partial class LoginPage : Page
         }
         UpdateSubmitState();
 
-        Motion.Stagger(new UIElement[] { ArtHeadline, Form }, 60, 12);
+        PlayEditorial(firstLoad: false);
         (register ? (Control)NameInput : EmailInput).Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>
+    /// Editorial Type Wipe on the paper headline (one mask per line, second line .13 · d later), Glyph Decode on the
+    /// form title, Path Reveal of the ribbon strands and the form fields staggered in. Fields are usable at once:
+    /// the stagger only moves them, it never delays focus or typing.
+    /// </summary>
+    private void PlayEditorial(bool firstLoad)
+    {
+        const int wipe = 1300;
+        MotionFx.TypeWipe(ArtLineOne, firstLoad ? 140 : 0, wipe);
+        MotionFx.TypeWipe(ArtLineTwo, (firstLoad ? 140 : 0) + (int)(wipe * .13), wipe);
+        MotionFx.GlyphDecode(FormTitle, durationMs: 1000);
+        if (firstLoad) ArtWaves.Reveal(1100, 40);
+        var fields = new List<UIElement>();
+        foreach (var child in Form.Children)
+            if (child.Visibility == Visibility.Visible && child != FormTitle) fields.Add(child);
+        Motion.Stagger(fields, 35, 12);
+    }
+
+    // ───────────── Success Morph on the submit button ─────────────
+
+    private SuccessMark? _mark;
+
+    private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(LoginViewModel.IsBusy)) return;
+        if (ViewModel.IsBusy)
+        {
+            _mark = new SuccessMark { Width = 28, Height = 28 };
+            SubmitButton.Content = _mark;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SubmitButton, "Processando");
+            _mark.Busy();
+        }
+        else if (_mark is not null && !_succeeded)
+        {
+            ResetSuccess();
+        }
+    }
+
+    private bool _succeeded;
+
+    /// <summary>Called by the shell only after the API confirmed the sign-in.</summary>
+    public void ShowSuccess()
+    {
+        _succeeded = true;
+        if (_mark is null)
+        {
+            _mark = new SuccessMark { Width = 28, Height = 28 };
+            SubmitButton.Content = _mark;
+        }
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SubmitButton, "Entrada confirmada");
+        _mark.Done();
+    }
+
+    public void ResetSuccess()
+    {
+        _succeeded = false;
+        _mark = null;
+        SubmitButton.Content = _registerMode ? "Criar minha conta" : "Entrar";
+        SubmitButton.ClearValue(Microsoft.UI.Xaml.Automation.AutomationProperties.NameProperty);
     }
 
     private void PasswordBox_PasswordChanged(object sender, RoutedEventArgs e)

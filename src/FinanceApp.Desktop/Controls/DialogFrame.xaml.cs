@@ -38,6 +38,8 @@ public sealed partial class DialogFrame : UserControl
             else
                 parts.Add(BodyPresenter);
             parts.Add(Footer);
+            // Sheet Lift (page lab "sheet"): the sheet rises from translateY(106 %) scale(.96) while its groups stagger in.
+            MotionFx.SheetLift(this);
             Motion.Stagger(parts, 60, 12);
         };
     }
@@ -105,6 +107,8 @@ public sealed partial class DialogFrame : UserControl
         ErrorText.Visibility = string.IsNullOrWhiteSpace(message) ? Visibility.Collapsed : Visibility.Visible;
         // Inline validation message rises into place next to the actions.
         if (wasHidden && ErrorText.Visibility == Visibility.Visible) Motion.EnterFromBelow(ErrorText, 6, MotionTokens.Fast);
+        // Discreet Shake on a blocked submit: the actions row says "not yet" without moving the fields.
+        if (ErrorText.Visibility == Visibility.Visible) MotionFx.Shake(Footer);
     }
 
     private void Primary_Click(object sender, RoutedEventArgs e) => Submit();

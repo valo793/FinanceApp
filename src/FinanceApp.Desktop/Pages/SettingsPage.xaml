@@ -19,7 +19,7 @@
                 <TextBlock x:Name="Headline" Style="{StaticResource FaTitleText}" Text="Seu espaço, suas preferências." />
             </StackPanel>
             <Button x:Name="SaveButton" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Height="46" Padding="20,0"
-                    Style="{StaticResource FaPrimaryButton}" Content="Salvar alterações" Click="SaveSettings_Click" />
+                    Style="{StaticResource FaPrimaryButton}" fa:MotionFx.Magnetic="True" Content="Salvar alterações" Click="SaveSettings_Click" />
         </Grid>
 
         <Grid x:Name="Body" Grid.Row="1" ColumnSpacing="25">

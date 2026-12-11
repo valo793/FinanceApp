@@ -19,7 +19,7 @@
                 <TextBlock x:Name="Headline" Style="{StaticResource FaTitleText}" Text="O tempo do seu dinheiro." />
             </StackPanel>
             <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Height="46" Padding="20,0"
-                    Style="{StaticResource FaPrimaryButton}" Content="+ Nova recorrência" Click="AddRecurring_Click" />
+                    Style="{StaticResource FaPrimaryButton}" fa:MotionFx.Magnetic="True" Content="+ Nova recorrência" Click="AddRecurring_Click" />
         </Grid>
 
         <Grid x:Name="Body" Grid.Row="1" ColumnSpacing="25">
@@ -42,7 +42,7 @@
                                 AutomationProperties.Name="Mês anterior" ToolTipService.ToolTip="Mês anterior">
                             <fa:LineIcon Kind="chevron-left" Width="16" Height="16" />
                         </Button>
-                        <Button x:Name="TodayButton" Height="45" MinHeight="45" Padding="18,0" Style="{StaticResource FaRaisedButton}" Content="Hoje" Click="Today_Click" />
+                        <Button x:Name="TodayButton" Height="45" MinHeight="45" Padding="18,0" Style="{StaticResource FaRaisedButton}" Content="Hoje" fa:MotionFx.Scramble="True" Click="Today_Click" />
                         <Button x:Name="NextButton" Width="45" Height="45" MinHeight="45" Padding="0" Style="{StaticResource FaRaisedButton}" Click="Next_Click"
                                 AutomationProperties.Name="Próximo mês" ToolTipService.ToolTip="Próximo mês">
                             <fa:LineIcon Kind="chevron-right" Width="16" Height="16" />

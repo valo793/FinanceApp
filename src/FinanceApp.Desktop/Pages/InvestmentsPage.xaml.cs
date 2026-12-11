@@ -62,7 +62,8 @@ public sealed partial class InvestmentsPage : Page
         Loaded += async (_, _) =>
         {
             ApplyMode(animate: false);
-            Motion.Stagger(new UIElement[] { Header, TabStrip, Container }, 70, 18);
+            MotionFx.EditorialHeader(Header, Headline, "investments");
+            Motion.Stagger(new UIElement[] { TabStrip, Container }, 70, 18);
             if (App.MainWindow is { } w) { w.Activated -= Window_Activated; w.Activated += Window_Activated; }
             Motion.LevelChanged -= MotionLevel_Changed;
             Motion.LevelChanged += MotionLevel_Changed;
@@ -73,6 +74,7 @@ public sealed partial class InvestmentsPage : Page
         Unloaded += (_, _) =>
         {
             _orbitSpin?.Stop();
+            StopTabMorph();
             if (App.MainWindow is { } w) w.Activated -= Window_Activated;
             Motion.LevelChanged -= MotionLevel_Changed;
         };
@@ -130,13 +132,22 @@ public sealed partial class InvestmentsPage : Page
 
     private void WatchlistTab_Click(object sender, RoutedEventArgs e) => SelectTab(watchlist: true);
 
+    private bool _trackPending;
+
+    // Continuous Track: the current panel leaves on the rail while the other one arrives from the side of its tab;
+    // the tab outline morphs across at the same time.
     private void SelectTab(bool watchlist)
     {
-        if (ViewModel.IsWatchlistMode == watchlist) return;
-        ViewModel.IsWatchlistMode = watchlist; // reloads the matching list
-        ApplyMode(animate: true);
-        Render();
-        StartOrbit();
+        if (ViewModel.IsWatchlistMode == watchlist || _trackPending) return;
+        _trackPending = true;
+        MotionFx.TrackSwap(TrackHost, () =>
+        {
+            _trackPending = false;
+            ViewModel.IsWatchlistMode = watchlist; // reloads the matching list
+            ApplyMode(animate: true);
+            Render();
+            StartOrbit();
+        }, watchlist ? 1 : -1);
     }
 
     private void ApplyMode(bool animate)
@@ -156,26 +167,68 @@ public sealed partial class InvestmentsPage : Page
         var x = TabInset - TabFillet + (watch ? TabWidth + TabGap : 0);
         if (!animate || !Motion.AnimationsEnabled)
         {
-            TabShift.X = TabOutlineShift.X = x;
+            StopTabMorph();
+            SetTab(x, TabWidth + 2 * TabFillet);
             // Reduzido: the new panel only cross-fades in; Desativado: it simply appears.
             if (animate) Motion.SlideIn(watch ? WatchlistView : PortfolioView, 0);
         }
         else
         {
-            // The organic tab shape glides under the label while the panel slides in from the side it came from.
-            var sb = new Storyboard();
-            foreach (var target in new[] { TabShift, TabOutlineShift })
-            {
-                var anim = Motion.EasedTo(x, MotionTokens.Medium);
-                Storyboard.SetTarget(anim, target);
-                Storyboard.SetTargetProperty(anim, "X");
-                sb.Children.Add(anim);
-            }
-            sb.Begin();
-            Motion.SlideIn(watch ? WatchlistView : PortfolioView, watch ? 28 : -28, MotionTokens.Medium);
+            MotionFx.GlyphDecode(EyebrowText, durationMs: 700);
+            MotionFx.TypeWipe(Headline, 0, 1100);
+            MorphTab(x);
         }
     }
 
+    // ───────────── Organic Tab Morph ─────────────
+    // The selected tab is one outline with the panel (fillets melt into its top edge). On a switch it does not
+    // slide as a rigid block: the leading edge sets off first and the trailing edge follows 22 % later, so the
+    // outline stretches toward the new tab and contracts into it. The geometry is rebuilt each frame.
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _tabMorph;
+    private double _tabLeft, _tabWidthNow = TabWidth + 2 * TabFillet;
+
+    private void SetTab(double left, double width)
+    {
+        _tabLeft = left; _tabWidthNow = width;
+        double h = 52, r = TabRadius, f = TabFillet;
+        TabShape.Data = TabGeometry(width, h, r, f, 0, closed: true);
+        TabOutline.Data = TabGeometry(width, h, r, f, 0.5, closed: false);
+        TabShape.Width = TabOutline.Width = width;
+        TabShift.X = TabOutlineShift.X = left;
+    }
+
+    private void StopTabMorph()
+    {
+        _tabMorph?.Stop();
+        _tabMorph = null;
+    }
+
+    private void MorphTab(double toLeft)
+    {
+        StopTabMorph();
+        double baseW = TabWidth + 2 * TabFillet;
+        double fromLeft = _tabLeft, fromRight = _tabLeft + _tabWidthNow;
+        double toRight = toLeft + baseW;
+        var right = toLeft > fromLeft;
+        const double duration = 640, lag = .22;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        // Dispatcher timer (~60 Hz) rather than the render tick, which pauses while the window is occluded.
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(16);
+        _tabMorph = timer;
+        timer.Tick += (_, _) =>
+        {
+            var t = Math.Min(1, clock.ElapsedMilliseconds / duration);
+            var lead = Motion.EaseValue(Math.Min(1, t / (1 - lag)));
+            var trail = Motion.EaseValue(Math.Clamp((t - lag) / (1 - lag), 0, 1));
+            var l = fromLeft + (toLeft - fromLeft) * (right ? trail : lead);
+            var r = fromRight + (toRight - fromRight) * (right ? lead : trail);
+            SetTab(l, Math.Max(baseW * .6, r - l));
+            if (t >= 1) { StopTabMorph(); SetTab(toLeft, baseW); }
+        };
+        timer.Start();
+    }
     // ───────────── Render ─────────────
 
     private void Render()

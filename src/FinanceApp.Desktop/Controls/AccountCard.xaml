@@ -23,6 +23,9 @@
                 </Border.Background>
             </Border>
 
+            <!-- Cursor Spotlight layer (PointerFx): drawn above the card art, under the text. -->
+            <Border x:Name="SpotlightHost" IsHitTestVisible="False" />
+
             <Grid x:Name="Content" Padding="24,24,24,22">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />

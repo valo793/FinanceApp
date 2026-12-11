@@ -34,7 +34,8 @@ public sealed partial class TransactionsPage : Page
             // the system transition ignores the app motion level, so it is added per visit).
             RowsList.ItemContainerTransitions.Clear();
             if (Motion.AnimationsEnabled) RowsList.ItemContainerTransitions.Add(new Microsoft.UI.Xaml.Media.Animation.RepositionThemeTransition());
-            Motion.Stagger(new UIElement[] { Header, Kpis, MainRow }, 70, 18);
+            MotionFx.EditorialHeader(Header, Headline, "transactions");
+            Motion.Stagger(new UIElement[] { Kpis, MainRow }, 70, 18);
             SyncTypeMenu();
             RenderOrganization();
             await ViewModel.LoadCommand.ExecuteAsync(null);

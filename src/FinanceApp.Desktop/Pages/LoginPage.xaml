@@ -20,7 +20,7 @@
                        Foreground="{StaticResource FaInkBrush}" VerticalAlignment="Center" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="16">
                 <TextBlock x:Name="SwitchPrompt" Text="Ainda não tem conta?" FontSize="16" Foreground="{StaticResource FaMutedBrush}" VerticalAlignment="Center" />
-                <Button x:Name="SwitchButton" Content="Criar conta" Style="{StaticResource FaRaisedButton}" Height="46" Padding="20,0"
+                <Button x:Name="SwitchButton" Content="Criar conta" fa:MotionFx.Scramble="True" Style="{StaticResource FaRaisedButton}" Height="46" Padding="20,0"
                         Click="SwitchMode_Click" />
             </StackPanel>
         </Grid>
@@ -45,11 +45,15 @@
                     </Grid.RowDefinitions>
                     <TextBlock x:Name="ArtEyebrow" Text="01 / FINANÇAS, EM PERSPECTIVA" FontSize="11" CharacterSpacing="10"
                                Foreground="{StaticResource FaOnPaperBrush}" />
-                    <TextBlock x:Name="ArtHeadline" Grid.Row="1" Margin="0,22,0,0" FontFamily="{StaticResource FaFontDisplay}" FontSize="64"
-                               CharacterSpacing="-30" LineHeight="70" LineStackingStrategy="BlockLineHeight"
-                               Foreground="{StaticResource FaOnPaperBrush}" TextWrapping="Wrap">
-                        <Run x:Name="ArtLineOne" Text="Seu dinheiro." /><LineBreak /><Run x:Name="ArtLineTwo" Text="Um novo olhar." />
-                    </TextBlock>
+                    <!-- One TextBlock per line: the Editorial Type Wipe masks each line on its own (MotionFx.TypeWipe). -->
+                    <StackPanel x:Name="ArtHeadline" Grid.Row="1" Margin="0,22,0,0">
+                        <TextBlock x:Name="ArtLineOne" Text="Seu dinheiro." FontFamily="{StaticResource FaFontDisplay}" FontSize="64"
+                                   CharacterSpacing="-30" LineHeight="70" LineStackingStrategy="BlockLineHeight"
+                                   Foreground="{StaticResource FaOnPaperBrush}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="ArtLineTwo" Text="Um novo olhar." FontFamily="{StaticResource FaFontDisplay}" FontSize="64"
+                                   CharacterSpacing="-30" LineHeight="70" LineStackingStrategy="BlockLineHeight"
+                                   Foreground="{StaticResource FaOnPaperBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
                     <fa:WaveLines x:Name="ArtWaves" Grid.Row="2" VerticalAlignment="Center" Height="150" Margin="0,40,0,24"
                                   LineCount="15" LineColor="#D0505060" IsRibbon="True" />
                     <TextBlock Grid.Row="3" Text="Organize. Planeje. Acompanhe." FontFamily="{StaticResource FaFontDisplay}" FontSize="23"

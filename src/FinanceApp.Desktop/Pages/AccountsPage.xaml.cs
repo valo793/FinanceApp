@@ -44,7 +44,8 @@ public sealed partial class AccountsPage : Page
         Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
         Loaded += async (_, _) =>
         {
-            Motion.Stagger(new UIElement[] { Header, Summary, CardScroller, BottomRow }, 70, 18);
+            MotionFx.EditorialHeader(Header, Headline, "accounts");
+            Motion.Stagger(new UIElement[] { Summary, CardScroller, BottomRow }, 70, 18);
             Render();
             await ViewModel.LoadCommand.ExecuteAsync(null);
         };

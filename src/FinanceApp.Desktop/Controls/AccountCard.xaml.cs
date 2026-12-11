@@ -13,6 +13,8 @@ public sealed partial class AccountCard : UserControl
         InitializeComponent();
         ApplyVariant();
         SizeChanged += (_, e) => ApplyDensity(e.NewSize.Height);
+        // Financial card hover: Perspective Tilt + Cursor Spotlight (hover lab), Completo only.
+        PointerFx.Attach(this, SpotlightHost, tilt: true, cornerRadius: 23);
     }
 
     // Short cards (1280×720 strip) keep every line visible by tightening rhythm instead of clipping.

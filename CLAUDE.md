@@ -35,5 +35,7 @@ dotnet publish .\src\FinanceApp.Desktop\FinanceApp.Desktop.csproj -c Release -r 
   - Fa control templates use `fa:MotionStateManager` so state transitions only animate at Completo.
   - Figures use `Motion.CountUp(text, key)`: never restart from zero after the first reveal of the session.
   - Ambient loops must stop when hidden, when the window is inactive and below Completo (the Watchlist orbit cost ~16 % CPU when left running).
+- Effects that mirror the COMPOSE HTML live in `Controls/MotionFx.cs` (decode, scramble, type wipe, curtain, track, shared highlight, skeleton…), `PointerFx.cs` (spotlight, tilt) and `SuccessMark.cs`; per-item status in `docs/motion/audit.md`. Use a dispatcher timer, not `CompositionTarget.Rendering`, for per-frame code that must finish (the render tick pauses while the window is occluded).
+- Dynamic evidence: `burst:name:count[:ms]` (~12–20 ms/frame + 8-frame strip). Pointer effects are validated with `probe:sweep[:name]` / `probe:leave` / `probe:magnet:<text>` (DEBUG-only `MotionProbe`, no OS input); also `probe:curtain`, `probe:login-success`, `probe:toast-success`, `probe:skeleton`.
 - Capture steps also include `select:Name` (ComboBox items via SelectionItemPattern). A capture run that throws leaves its app instance open: stop it by its process id.
 - Repository files are CRLF; when scripting replacements, normalise line endings or use the Edit tool.

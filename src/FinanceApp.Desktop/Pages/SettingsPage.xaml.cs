@@ -26,7 +26,8 @@ public sealed partial class SettingsPage : Page
         Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
         Loaded += async (_, _) =>
         {
-            Motion.Stagger(new UIElement[] { Header, IndexCard, AppearanceCard, DashboardCard, SecurityCard }, 60, 16);
+            MotionFx.EditorialHeader(Header, Headline, "settings");
+            Motion.Stagger(new UIElement[] { IndexCard, AppearanceCard, DashboardCard, SecurityCard }, 60, 16);
             SyncMotion();
             await ViewModel.LoadCommand.ExecuteAsync(null);
 

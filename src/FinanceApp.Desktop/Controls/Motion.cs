@@ -276,42 +276,72 @@ public static class Motion
     public static void CountUp(Microsoft.UI.Xaml.Controls.TextBlock text, string key, int durationMs = MotionTokens.Long)
     {
         var final = text.Text ?? string.Empty;
+        // A count already running on this figure: if nobody rewrote the text, its real value is the running count's
+        // target, not the intermediate digits on screen; either way the new count starts from what is shown now.
+        decimal? resumeFrom = null;
+        if (RunningCounts.TryGetValue(text, out var running))
+        {
+            running.Timer.Stop();
+            LiveTimers.Remove(running.Timer);
+            RunningCounts.Remove(text);
+            resumeFrom = running.Current;
+            if (final == running.Shown) final = running.Final;
+        }
         var match = System.Text.RegularExpressions.Regex.Match(final, @"\d[\d.]*,\d{2}");
         if (!match.Success) return; // masked ("R$ •••••") or not a figure
         if (!decimal.TryParse(match.Value, System.Globalization.NumberStyles.Number, PtBr, out var target)) return;
 
         var hadPrevious = LastShown.TryGetValue(key, out var from);
         LastShown[key] = target;
-        if (!AnimationsEnabled) return;
+        if (!AnimationsEnabled) { text.Text = final; return; }
         if (!hadPrevious) from = 0m;
-        if (from == target) return;
+        if (resumeFrom is { } r) from = r;
+        if (from == target) { text.Text = final; return; }
 
         var prefix = final[..match.Index];
         var suffix = final[(match.Index + match.Length)..];
         var shown = prefix + from.ToString("N2", PtBr) + suffix;
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        void OnFrame(object? s, object e)
+        // A dispatcher timer, not CompositionTarget.Rendering: the render tick pauses while the window is occluded,
+        // which once left a figure frozen mid-count. The timer always reaches the exact final string.
+        var timer = text.DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(16);
+        var state = new CountState { Timer = timer, Final = final, Shown = shown, Current = from };
+        timer.Tick += (_, _) =>
         {
-            if (text.Text != shown)
+            if (text.Text != state.Shown)
             {
-                // The binding (or a newer count) wrote another value: stop and keep it.
-                Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= OnFrame;
+                // The binding wrote another value: stop and keep it.
+                timer.Stop();
+                LiveTimers.Remove(timer);
+                RunningCounts.Remove(text);
                 return;
             }
             var t = Math.Min(1.0, clock.Elapsed.TotalMilliseconds / durationMs);
             if (t >= 1.0 || !text.IsLoaded)
             {
-                Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= OnFrame;
+                timer.Stop();
+                LiveTimers.Remove(timer);
+                RunningCounts.Remove(text);
                 text.Text = final;
                 return;
             }
             var v = from + (target - from) * (decimal)EaseValue(t);
-            shown = prefix + v.ToString("N2", PtBr) + suffix;
-            text.Text = shown;
-        }
+            state.Current = v;
+            state.Shown = prefix + v.ToString("N2", PtBr) + suffix;
+            text.Text = state.Shown;
+        };
         text.Text = shown;
-        Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += OnFrame;
+        RunningCounts.AddOrUpdate(text, state);
+        LiveTimers.Add(timer); // an unreferenced DispatcherQueueTimer can be collected mid-run
+        timer.Start();
     }
+
+    /// <summary>Running dispatcher timers, kept reachable until they stop.</summary>
+    internal static readonly HashSet<Microsoft.UI.Dispatching.DispatcherQueueTimer> LiveTimers = new();
+
+    private sealed class CountState { public required Microsoft.UI.Dispatching.DispatcherQueueTimer Timer; public required string Final; public required string Shown; public decimal Current; }
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Microsoft.UI.Xaml.Controls.TextBlock, CountState> RunningCounts = new();
 
     private static readonly Dictionary<string, decimal> LastShown = new();
     private static readonly HashSet<string> Revealed = new();

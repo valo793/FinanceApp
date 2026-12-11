@@ -75,3 +75,31 @@ Reduced: opacity fades of 140 ms, never translate/scale. Off: final state immedi
 | Transações Accent Fill on filters | not implemented | Filters are a menu and a combo (no chips); the selected state is a check mark. |
 | Transações Success Morph, Undo Window | M4 / not applicable | Success feedback is handled in M4 (operational feedback). There is no safe undo in the API, so no undo window. |
 | Recorrências Sheet Lift | covered | "Ver todas" opens a DialogFrame, which uses the modal open stagger (M2). |
+
+## Round 3 — behavioural fidelity to the COMPOSE HTML (10/12)
+
+The table rows above for Track, Tab glide, Type Wipe, Skeleton, Tilt/Spotlight and the "not implemented" list describe the M1–M4 state;
+round 3 replaces them as follows. Per-item classification of the whole brief: `audit.md`. Evidence: `evidence/r3/`.
+
+| Animation | Component | Trigger | Duration | Easing | Start → end | Cancellation | Reduced / Off | Evidence |
+|-----------|-----------|---------|----------|--------|-------------|--------------|---------------|----------|
+| Glyph Decode | `MotionFx.GlyphDecode`: page eyebrows (first reveal), login form title, Carteira eyebrow, Recorrências month | Page/mode/month change | 600–1000 ms, 42 ms steps | per-char threshold .16 + i/(n−1)·.67 | random kanji (grey, .58 em) → final glyphs | A new decode on the same text stops the old timer | Fade / none | r3/02, r3/05, r3/08 |
+| Glyph Scramble | `MotionFx.Scramble` (attached) on secondary buttons | Pointer enter, keyboard focus | 16 × 37 ms | linear resolve left → right | 森月和空山光川風星水音 → label; width locked | Restarts only after finishing | None | r3/07 |
+| Editorial Type Wipe | `MotionFx.TypeWipe` on page headlines, login art lines | Page entrance, mode change | 1100–1300 ms; line 2 delayed .13·d | (.22,1,.36,1), keyframes .15 → .60 | text y 120 % → 0 inside an InsetClip mask | Composition animation replaced on restart | Fade / none | r3/01, r3/08 |
+| Split Curtain | `MotionFx.SplitCurtain` in FxLayer | Login success (after 320 ms success beat) | 820 ms: close .48, open .52 | Ease | ink/pink panes ∓110 % → 0 → ±110 %; page swap while covered | A new curtain replaces the running one | Swap only | r3/06, r3/09, r3/16 |
+| Continuous Track | `MotionFx.TrackSwap` | Carteira ↔ Watchlist; month prev/next | 820 ms | Ease | snapshot 0 → −dir·w, live host dir·w → 0 (InsetClip) | Second request ignored while running | Fade / none | r3/02, r3/05 |
+| Shared Highlight | `MotionFx.SharedHighlight` | Visão geral › Ver recorrências | 820 ms: grow .47, leave .53 | Ease | pink tile from card rect (r 2) → window; label "RECORRÊNCIAS ↗"; tile y → −105 % | — | Plain navigation | r3/04 |
+| Organic Tab Morph | `InvestmentsPage.MorphTab` | Tab change | 640 ms (16 ms timer) | Ease; trailing edge delayed .22 | folder-tab shape stretches over both tabs, then contracts | Stopped on new change / Unloaded | Instant | r3/02 |
+| Cursor Spotlight | `PointerFx` on AccountCard | Pointer move (mouse/pen) | opacity 300 ms | Ease | radial 170 px #57F34F99 → transparent at .8, follows pointer | Leave fades out | None | r3/03 |
+| Perspective Tilt | `PointerFx` on AccountCard | Pointer move | 400 ms | (.2,.8,.2,1)-like settle | rotX (.5−y)·10°, rotY (x−.5)·14°, persp 900 | Leave returns to 0 | None | r3/03 |
+| Magnetic | `MotionFx.Magnetic` on primary "+ Nova …" / Salvar | Pointer move | 250 ms follow, 400 ms return | Settle | translate (x−.5)·18, (y−.5)·14 (visual only) | Leave/cancel | None | r3/14 |
+| Path Reveal | `MotionFx.DrawStroke`, `WaveLines.Reveal` | First reveal (saldo waves, login art, cash line) | 900–1100 ms, stagger 30–40 | (.2,.8,.2,1) | StrokeDashOffset = length → 0 | Dash cleared on completion | Visible at once | r3/01, r3/08 |
+| Success Morph | `SuccessMark` in login button and success toast icon | IsBusy → real success | busy spin 1050 ms; pop 500 ms; tick 650 ms | Pop; (.25,.1,.25,1) | dash ring spinning → pink disc .86 → 1.07 → 1 + tick drawn | Busy false without success restores the button | Fade | r3/09, r3/10 |
+| Skeleton | `MotionFx.ShowSkeleton/HideSkeleton` on Visão geral | First load while Overview is null | shimmer 1.15 s loop; exit 760 ms | linear; Ease | bars at each leaf's real rect → ghost out 43–69 %, content in 48–74 % with y 7 | Removed on data, error or Unloaded | Fade | r3/11 |
+| Sheet Lift | `MotionFx.SheetLift` in DialogFrame | Modal open | 520 ms | Ease | y 106 %, scale .96 → 0, 1 | — | Fade | r3/12 |
+| Grid Stagger | `MotionFx.GridStagger` | Page entrance | 900 ms, step 55 | Ease, 13 % → 57 % | opacity 0, y 22, scale .96 → 1 | — | Fade | r3/01 |
+| Shake | `MotionFx.Shake` on dialog footer | Validation error | 360 ms | linear keyframes | x 0, −7, 6, −4, 2, 0 | — | None | r3/13 |
+
+Metric count now runs on a 16 ms dispatcher timer (not `CompositionTarget.Rendering`, which pauses while the window is occluded and
+left figures stuck mid-count, sometimes at "R$ 0,00"); a recount that interrupts another resumes from the shown value and always ends on
+the exact text.

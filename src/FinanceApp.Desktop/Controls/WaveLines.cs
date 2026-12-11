@@ -53,8 +53,24 @@ public sealed class WaveLines : Grid
     public Color AccentColor { get => (Color)GetValue(AccentColorProperty); set => SetValue(AccentColorProperty, value); }
     public double Amplitude { get => (double)GetValue(AmplitudeProperty); set => SetValue(AmplitudeProperty, value); }
 
+    private (int Ms, int Step)? _pendingReveal;
+
+    /// <summary>Path Reveal: every strand draws itself (stroke-dashoffset → 0), one after another.</summary>
+    public void Reveal(int durationMs, int stepMs)
+    {
+        if (ActualWidth < 4) { _pendingReveal = (durationMs, stepMs); return; }
+        var i = 0;
+        foreach (var child in Children)
+            if (child is Path p && p.Data is not null) MotionFx.DrawStroke(p, durationMs, i++ * stepMs);
+    }
+
     private void Rebuild()
     {
+        if (_pendingReveal is { } pr && ActualWidth >= 4)
+        {
+            _pendingReveal = null;
+            DispatcherQueue.TryEnqueue(() => Reveal(pr.Ms, pr.Step));
+        }
         double w = ActualWidth, h = ActualHeight;
         if (w < 4 || h < 4) return;
 

@@ -184,7 +184,7 @@
                                Foreground="{StaticResource FaInkBrush}" Text="Um horizonte livre." TextWrapping="Wrap" />
                     <TextBlock x:Name="RecurringBody" Style="{StaticResource FaMutedText}" FontSize="15"
                                Text="Nenhuma recorrência pendente. Seus próximos compromissos aparecem aqui." />
-                    <Button Content="Ver recorrências" Style="{StaticResource FaRaisedButton}" Height="46" Padding="20,0" Margin="0,4,0,0"
+                    <Button Content="Ver recorrências" fa:MotionFx.Scramble="True" Style="{StaticResource FaRaisedButton}" Height="46" Padding="20,0" Margin="0,4,0,0"
                             Click="OpenRecurring_Click" />
                 </StackPanel>
             </Border>

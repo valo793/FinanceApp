@@ -74,3 +74,19 @@ Not exercised: cash line trace (current data has one record).
   docs/design/validation/after (17 screens/modals × 1280/1440/1920) were retaken from the published build with the motion level
   temporarily set to Desativado, so figures show final values instead of a frame mid count; motion itself is evidenced
   in docs/motion/evidence. The user's motion preference was restored (default) and the session kept.
+
+## Round 3 — fidelity to compose_system_microanimations_v09.html
+
+leo's review: M1–M4 relied on fades, slides and native effects. This round re-read the HTML's JS/CSS and rebuilt the effects with the
+same algorithms (`Controls/MotionFx.cs`, `PointerFx.cs`, `SuccessMark.cs`; FxLayer overlay in MainWindow).
+
+- Audit of every item in the brief, before → after: `audit.md`. All 11 mandatory effects are now classified **Fiel**; the rest are classified honestly
+  (partial, simplified, not implemented or N/A, with reasons).
+- Capture tool: `burst:name:count[:ms]` records ~12–20 ms/frame in memory and writes an 8-frame filmstrip; `probe:<cmd>` drives the
+  DEBUG-only `MotionProbe` (simulated pointer for Spotlight/Tilt/Magnetic, curtain, login success beat, a DEBUG-labelled toast). No OS input, no API
+  calls, no data written; not compiled into Release.
+- Fixes found while validating: metric counters could freeze mid-count (render tick paused while occluded, and interrupted recounts);
+  the toast success mark was never placed (call missing); the login Success Morph was hidden by the curtain (320 ms beat added).
+- Validated in the running app (Debug, 1440×900, signed in and signed out), Completo and Reduzido: `evidence/r3/`.
+- Idle CPU (Debug, 1440×900): Visão geral ~1 %, Contas ~2.5 %, Carteira ~3.8 % of one core, no growth over time.
+- `motion.txt` was set to Reduced only during the Reduzido capture and removed afterwards (default Completo).
