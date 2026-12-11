@@ -243,3 +243,18 @@ Notas da validação:
 - **Palette Dissolve de tema**: o tema claro ainda está desabilitado; o efeito foi aplicado ao modo privacidade.
 - Itens ainda **Parcial** fora da lista desta rodada: elevação no hover (Lift), revelação do rótulo do dock no hover, Bar Growth por
   segmento, Allocation Morph, Insert Reveal/Collapse Exit nas transações, Selection Morph no calendário e o backdrop do diálogo.
+
+## Ajustes depois do teste do leo (11/12)
+
+- **Dock**: o ícone crescia a partir da base e subia 6 px, saindo do destaque e desalinhando a fila. Agora cresce em volta do próprio centro
+  (até 1,22×), sem subir; só escala de composição, então nada no layout muda (`evidence/r4-fix/dock-antes.png`, `dock-depois.png`).
+- **Campos**: o traço eram duas linhas de 2 px só no topo e na base, mais grossas que a borda lateral de 1 px. Agora o traço é o contorno
+  arredondado inteiro do campo (1,5 px), revelado por máscara (metade de cima da esquerda, metade de baixo da direita); pronto, tem a mesma
+  espessura nos quatro lados e é concêntrico com o halo (`campo-antes-zoom.png`, `campo-depois-zoom.png`, `campo-depois-1280.png`).
+- **Abas Carteira/Watchlist**: o topo da aba era cortado (o Path tinha 1 px a mais que a faixa) e os cantos caíam 1 px acima da borda do
+  painel; a aba da Carteira ainda pousava sobre o canto arredondado do painel. A faixa ganhou 3 px de folga, o contorno termina exatamente
+  no centro da borda do painel e o preenchimento cobre essa borda sob a aba; as abas começam em 34 px para o canto pousar numa reta
+  (`abas-*-antes-zoom.png`, `abas-carteira-depois-1440-zoom.png`, `abas-carteira-depois-1280-zoom.png`, `abas-morph-1280.png`).
+- O retângulo branco que aparece em algumas capturas das abas é o foco de teclado do WinUI (a ferramenta aciona por UI Automation); com o
+  mouse ele não aparece.
+- Não validei em 125 %/150 %: mudar a escala de exibição é uma configuração do Windows, que não alterei.

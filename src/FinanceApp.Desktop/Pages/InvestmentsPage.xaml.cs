@@ -22,7 +22,13 @@ namespace FinanceApp.Desktop.Pages;
 public sealed partial class InvestmentsPage : Page
 {
     private static readonly CultureInfo PtBr = new("pt-BR");
-    private const double TabWidth = 210, TabGap = 8, TabInset = 24, TabRadius = 16, TabFillet = 12;
+    private const double TabWidth = 210, TabGap = 8, TabInset = 34, TabRadius = 16, TabFillet = 12;
+    // The tab strip is TabStripHeight tall and overlaps the panel by 1 px (its border). The panel's top stroke is
+    // centred 0.5 px above the strip's bottom, so the outline's baseline sits there and its fillets land on that
+    // stroke; the fill reaches the strip's bottom to cover the stroke under the tab. 3 px of headroom keep the
+    // tab's top stroke inside the strip (it used to be clipped). TabInset 34 puts the first fillet (34 − 12 = 22)
+    // past the panel's 22 px corner, so it meets a straight edge instead of the curve.
+    private const double TabStripHeight = 55, TabHeight = 52;
 
     private Storyboard? _orbitSpin;
 
@@ -105,25 +111,22 @@ public sealed partial class InvestmentsPage : Page
 
     private void BuildTabShape()
     {
-        double w = TabWidth + 2 * TabFillet, h = 52, r = TabRadius, f = TabFillet;
-        TabShape.Data = TabGeometry(w, h, r, f, 0, closed: true);
-        TabOutline.Data = TabGeometry(w, h, r, f, 0.5, closed: false);
-        TabShape.Width = TabOutline.Width = w;
-        TabShape.Height = TabOutline.Height = h + 1;
+        TabShape.Height = TabOutline.Height = TabStripHeight;
+        SetTab(TabInset - TabFillet, TabWidth + 2 * TabFillet);
     }
 
     /// <summary>Tab with rounded top corners and outward fillets that melt into the container's top edge.</summary>
-    private static PathGeometry TabGeometry(double w, double h, double r, double f, double inset, bool closed)
+    private static PathGeometry TabGeometry(double w, double top, double bottom, double r, double f, bool closed)
     {
         static Windows.Foundation.Point P(double x, double y) => new(x, y);
-        var fig = new PathFigure { StartPoint = P(0, h - inset), IsClosed = closed, IsFilled = closed };
-        fig.Segments.Add(new QuadraticBezierSegment { Point1 = P(f, h - inset), Point2 = P(f, h - f) });
-        fig.Segments.Add(new LineSegment { Point = P(f, r) });
-        fig.Segments.Add(new QuadraticBezierSegment { Point1 = P(f, inset), Point2 = P(f + r, inset) });
-        fig.Segments.Add(new LineSegment { Point = P(w - f - r, inset) });
-        fig.Segments.Add(new QuadraticBezierSegment { Point1 = P(w - f, inset), Point2 = P(w - f, r) });
-        fig.Segments.Add(new LineSegment { Point = P(w - f, h - f) });
-        fig.Segments.Add(new QuadraticBezierSegment { Point1 = P(w - f, h - inset), Point2 = P(w, h - inset) });
+        var fig = new PathFigure { StartPoint = P(0, bottom), IsClosed = closed, IsFilled = closed };
+        fig.Segments.Add(new QuadraticBezierSegment { Point1 = P(f, bottom), Point2 = P(f, bottom - f) });
+        fig.Segments.Add(new LineSegment { Point = P(f, top + r) });
+        fig.Segments.Add(new QuadraticBezierSegment { Point1 = P(f, top), Point2 = P(f + r, top) });
+        fig.Segments.Add(new LineSegment { Point = P(w - f - r, top) });
+        fig.Segments.Add(new QuadraticBezierSegment { Point1 = P(w - f, top), Point2 = P(w - f, top + r) });
+        fig.Segments.Add(new LineSegment { Point = P(w - f, bottom - f) });
+        fig.Segments.Add(new QuadraticBezierSegment { Point1 = P(w - f, bottom), Point2 = P(w, bottom) });
         var g = new PathGeometry();
         g.Figures.Add(fig);
         return g;
@@ -191,9 +194,10 @@ public sealed partial class InvestmentsPage : Page
     private void SetTab(double left, double width)
     {
         _tabLeft = left; _tabWidthNow = width;
-        double h = 52, r = TabRadius, f = TabFillet;
-        TabShape.Data = TabGeometry(width, h, r, f, 0, closed: true);
-        TabOutline.Data = TabGeometry(width, h, r, f, 0.5, closed: false);
+        double r = TabRadius, f = TabFillet, baseline = TabStripHeight - 0.5, top = baseline - TabHeight;
+        // Fill: from the stroke's outer edge down to the strip's bottom (covers the panel stroke under the tab).
+        TabShape.Data = TabGeometry(width, top - 0.5, TabStripHeight, r, f, closed: true);
+        TabOutline.Data = TabGeometry(width, top, baseline, r, f, closed: false);
         TabShape.Width = TabOutline.Width = width;
         TabShift.X = TabOutlineShift.X = left;
     }

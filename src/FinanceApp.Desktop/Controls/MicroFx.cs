@@ -216,7 +216,12 @@ public static class MicroFx
     public static bool GetFieldTrace(DependencyObject o) => (bool)o.GetValue(FieldTraceProperty);
     public static void SetFieldTrace(DependencyObject o, bool v) => o.SetValue(FieldTraceProperty, v);
 
-    private sealed class FieldParts { public Border Glow = null!, Top = null!, Bottom = null!; public bool On; }
+    private sealed class FieldParts
+    {
+        public Border Glow = null!, Top = null!, Bottom = null!;
+        public InsetClip TopClip = null!, BottomClip = null!;
+        public bool On;
+    }
     private static readonly ConditionalWeakTable<Control, FieldParts> Fields = new();
 
     private static void OnFieldTraceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -254,15 +259,22 @@ public static class MicroFx
                 Margin = new Thickness(-9), BorderThickness = new Thickness(9), CornerRadius = new CornerRadius(r + 9),
                 BorderBrush = new SolidColorBrush(Color.FromArgb(0x26, 0xF3, 0x4F, 0x99)), IsHitTestVisible = false,
             },
-            Top = Line(2, VerticalAlignment.Top, new Thickness(Math.Max(r, 2), 0, Math.Max(r, 2), 0)),
-            Bottom = Line(2, VerticalAlignment.Bottom, new Thickness(Math.Max(r, 2), 0, Math.Max(r, 2), 0)),
+            // The trace is the field's whole rounded outline, drawn twice and revealed by clips: the upper half from
+            // the left, the lower half from the right. Finished, it is one stroke of the same width on all four
+            // sides, concentric with the halo (a 2 px line on top and bottom only looked heavier than the sides).
+            Top = Outline(c),
+            Bottom = Outline(c),
         };
         Visual(parts.Glow).Opacity = 0;
         host.Children.Add(parts.Glow);
         host.Children.Add(parts.Top);
         host.Children.Add(parts.Bottom);
-        var bottom = parts.Bottom;
-        bottom.SizeChanged += (_, _) => Visual(bottom).CenterPoint = new Vector3((float)bottom.ActualWidth, 0, 0);
+        var comp = Visual(parts.Top).Compositor;
+        parts.TopClip = comp.CreateInsetClip();
+        parts.BottomClip = comp.CreateInsetClip();
+        Visual(parts.Top).Clip = parts.TopClip;
+        Visual(parts.Bottom).Clip = parts.BottomClip;
+        host.SizeChanged += (_, e) => LayoutTrace(parts, (float)e.NewSize.Width, (float)e.NewSize.Height);
         root.Children.Add(host);
         Fields.Add(c, parts);
         return parts;
@@ -277,12 +289,35 @@ public static class MicroFx
         var glow = Visual(p.Glow);
         if (full || Motion.FadesEnabled) ScalarTo(glow, "Opacity", on ? 1 : 0, full ? MotionTokens.Micro + 60 : MotionTokens.ReducedFade, Motion.Ease(glow.Compositor));
         else glow.Opacity = on ? 1 : 0;
-        foreach (var line in new UIElement[] { p.Top, p.Bottom })
+        var w = (float)Math.Max(1, p.Top.ActualWidth);
+        foreach (var (line, clip, side) in new[] { (p.Top, p.TopClip, "RightInset"), (p.Bottom, p.BottomClip, "LeftInset") })
         {
             var v = Visual(line);
-            if (full) { v.Opacity = 1; ScalarTo(v, "Scale.X", on ? 1 : 0, 580, Motion.Settle(v.Compositor)); }
-            else { v.Scale = Vector3.One; if (Motion.FadesEnabled) ScalarTo(v, "Opacity", on ? 1 : 0, MotionTokens.ReducedFade, null); else v.Opacity = on ? 1 : 0; }
+            if (full)
+            {
+                v.Opacity = 1;
+                ScalarTo(clip, side, on ? 0 : w, 580, Motion.Settle(v.Compositor));
+            }
+            else
+            {
+                clip.StopAnimation(side);
+                if (side == "RightInset") clip.RightInset = 0; else clip.LeftInset = 0;
+                if (Motion.FadesEnabled) ScalarTo(v, "Opacity", on ? 1 : 0, MotionTokens.ReducedFade, null); else v.Opacity = on ? 1 : 0;
+            }
         }
+    }
+
+    private static Border Outline(Control c) => new()
+    {
+        BorderThickness = new Thickness(Math.Max(1.5, c.BorderThickness.Left)), CornerRadius = c.CornerRadius,
+        BorderBrush = new SolidColorBrush(Pink), IsHitTestVisible = false,
+    };
+
+    private static void LayoutTrace(FieldParts p, float w, float h)
+    {
+        // Upper copy shows the top half, lower copy the bottom half; the reveal inset follows the current state.
+        p.TopClip.BottomInset = h / 2; p.BottomClip.TopInset = h - h / 2;
+        if (!p.On) { p.TopClip.RightInset = w; p.BottomClip.LeftInset = w; }
     }
 
     internal static Control? FindField(string name)
@@ -511,8 +546,11 @@ public static class MicroFx
     }
 
     // ───────────────────────── Dock magnification ─────────────────────────
-    // Icons near the pointer grow (up to 1.3×) and rise (up to 6 px) on a cosine falloff over 130 px, anchored at
-    // their lower edge; leaving the dock settles them back. Visual only: the buttons' hit areas never change.
+    // Icons near the pointer grow (up to 1.22×) around their centre on a cosine falloff over 130 px; leaving the
+    // dock settles them back. No lift: a rising icon left the highlight and the row looked misaligned (leo, 11/12).
+    // Visual only: the buttons' layout and hit areas never change.
+
+    private const double MagnifyMax = .22;
 
     public static void AttachDockMagnify(Panel items)
     {
@@ -540,13 +578,13 @@ public static class MicroFx
                 var dist = Math.Abs(px - cx);
                 f = dist >= 130 ? 0 : (Math.Cos(Math.PI * dist / 130) + 1) / 2;
             }
+            // Scale around the icon's own centre and never move it: icons stay on one baseline, centred in their
+            // highlight, and nothing in the layout changes (composition scale only), so neighbours never shift.
             var v = Visual(icon);
-            v.CenterPoint = new Vector3((float)icon.ActualWidth / 2, (float)icon.ActualHeight, 0);
-            var s = (float)(1 + .3 * f);
+            v.CenterPoint = new Vector3((float)icon.ActualWidth / 2, (float)icon.ActualHeight / 2, 0);
+            var s = (float)(1 + MagnifyMax * f);
             var ms = x is null ? 320 : 140;
             Vector3To(v, "Scale", new Vector3(s, s, 1), ms, Motion.Settle(v.Compositor));
-            ElementCompositionPreview.SetIsTranslationEnabled(icon, true);
-            Vector3To(v, "Translation", new Vector3(0, (float)(-6 * f), 0), ms, Motion.Settle(v.Compositor));
         }
     }
 
@@ -792,7 +830,7 @@ public static class MicroFx
 
     private static Visual Visual(UIElement el) => ElementCompositionPreview.GetElementVisual(el);
 
-    private static void ScalarTo(Visual v, string prop, float to, int ms, CompositionEasingFunction? ease)
+    private static void ScalarTo(CompositionObject v, string prop, float to, int ms, CompositionEasingFunction? ease)
     {
         var a = v.Compositor.CreateScalarKeyFrameAnimation();
         if (ease is null) a.InsertKeyFrame(1f, to); else a.InsertKeyFrame(1f, to, ease);
