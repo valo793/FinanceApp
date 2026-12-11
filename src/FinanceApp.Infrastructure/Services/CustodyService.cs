@@ -4,10 +4,13 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using FinanceApp.Application.Abstractions;
+using FinanceApp.Contracts.Analytics;
 using FinanceApp.Domain.Analytics;
 using FinanceApp.Domain.Entities;
 using FinanceApp.Domain.Enums;
 using FinanceApp.Infrastructure.Persistence;
+using FluentValidation;
+using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceApp.Infrastructure.Services;
@@ -53,6 +56,49 @@ public sealed class CustodyService(FinanceDbContext dbContext, IClock clock) : I
         dbContext.InvestmentEvents.Add(missing);
         return missing;
     }
+
+    public async Task<IReadOnlyList<InvestmentEventDto>> ListEventsAsync(Guid userId, Guid investmentId, CancellationToken ct)
+    {
+        await RequireInvestmentAsync(userId, investmentId, ct);
+        return await dbContext.InvestmentEvents
+            .Where(x => x.UserId == userId && x.InvestmentId == investmentId)
+            .OrderBy(x => x.EventDate).ThenBy(x => x.CreatedAt)
+            .Select(x => new InvestmentEventDto(x.Id, x.EventType, x.EventDate, x.QuantityDelta, x.CostDelta, x.SplitFactor))
+            .ToListAsync(ct);
+    }
+
+    public async Task<InvestmentEventDto> AddSplitAsync(Guid userId, Guid investmentId, CreateSplitRequest request, CancellationToken ct)
+    {
+        await RequireInvestmentAsync(userId, investmentId, ct);
+        if (request.Factor is <= 0 or 1 or > 1000)
+            throw Invalid(nameof(request.Factor), "O fator precisa ser maior que zero, até 1000 e diferente de 1.");
+        if (request.Date > clock.Today())
+            throw Invalid(nameof(request.Date), "A data do desdobramento não pode ser futura.");
+
+        var split = InvestmentEvent.Split(userId, investmentId, request.Date, request.Factor);
+        dbContext.InvestmentEvents.Add(split);
+        await dbContext.SaveChangesAsync(ct);
+        await RecalculatePositionAsync(userId, investmentId, ct);
+        return new InvestmentEventDto(split.Id, split.EventType, split.EventDate, split.QuantityDelta, split.CostDelta, split.SplitFactor);
+    }
+
+    public async Task DeleteSplitAsync(Guid userId, Guid investmentId, Guid eventId, CancellationToken ct)
+    {
+        var split = await dbContext.InvestmentEvents.FirstOrDefaultAsync(
+            x => x.Id == eventId && x.UserId == userId && x.InvestmentId == investmentId && x.EventType == InvestmentEventTypes.Split, ct)
+            ?? throw new KeyNotFoundException("Desdobramento não encontrado.");
+        dbContext.InvestmentEvents.Remove(split);
+        await dbContext.SaveChangesAsync(ct);
+        await RecalculatePositionAsync(userId, investmentId, ct);
+    }
+
+    private async Task RequireInvestmentAsync(Guid userId, Guid investmentId, CancellationToken ct)
+    {
+        if (!await dbContext.Investments.AnyAsync(x => x.UserId == userId && x.Id == investmentId, ct))
+            throw new KeyNotFoundException("Investimento não encontrado.");
+    }
+
+    private static ValidationException Invalid(string property, string message) => new([new ValidationFailure(property, message)]);
 
     private async Task<IReadOnlyList<LedgerEntry>> LoadLedgerAsync(Investment investment, CancellationToken ct)
     {

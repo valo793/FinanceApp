@@ -1,3 +1,4 @@
+using FinanceApp.Contracts.Analytics;
 using FinanceApp.Domain.Entities;
 
 namespace FinanceApp.Application.Abstractions;
@@ -23,6 +24,14 @@ public interface ICustodyService
     /// does not reach. Returns null when they already match, so it can run any number of times.
     /// </summary>
     Task<InvestmentEvent?> AddMissingPositionEventAsync(Investment investment, CancellationToken ct);
+
+    Task<IReadOnlyList<InvestmentEventDto>> ListEventsAsync(Guid userId, Guid investmentId, CancellationToken ct);
+
+    /// <summary>Registers a split and updates the position.</summary>
+    Task<InvestmentEventDto> AddSplitAsync(Guid userId, Guid investmentId, CreateSplitRequest request, CancellationToken ct);
+
+    /// <summary>Removes a split. Openings and adjustments come from the asset form and are corrected there.</summary>
+    Task DeleteSplitAsync(Guid userId, Guid investmentId, Guid eventId, CancellationToken ct);
 
     /// <summary>
     /// Returns total accumulated yield (dividends/interest) for an investment.

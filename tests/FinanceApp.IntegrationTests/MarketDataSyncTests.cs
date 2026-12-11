@@ -171,10 +171,4 @@ public sealed class MarketDataSyncTests
                 Days(from, to).Where(x => indexCode != IndexCodes.Ipca || x.Day == 1).Select(x => new IndexRate(indexCode, x, 0.0005m)).ToList());
         }
     }
-
-    private sealed class FixedClock(DateTimeOffset now) : IClock
-    {
-        public DateTimeOffset UtcNow { get; set; } = now;
-        public DateOnly Today(string timezone = "America/Sao_Paulo") => DateOnly.FromDateTime(UtcNow.UtcDateTime);
-    }
 }

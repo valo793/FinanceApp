@@ -21,7 +21,6 @@ public sealed record GoalProjection(decimal StartingAmount, decimal MonthlyContr
         var real = BalanceAfter(Months, yearlyRealReturn);
         var inflation = (decimal)Math.Pow(1 + Inflation, Months / 12.0);
         var monthlyWithdrawal = (decimal)(WithdrawalRate / 12);
-        var checkpoints = Enumerable.Range(0, (Months + 11) / 12 + 1).Select(year => Math.Min(year * 12, Months));
         return new ScenarioResult(
             yearlyRealReturn,
             (1 + yearlyRealReturn) * (1 + Inflation) - 1,
@@ -30,8 +29,12 @@ public sealed record GoalProjection(decimal StartingAmount, decimal MonthlyContr
             real * monthlyWithdrawal,
             real * inflation * monthlyWithdrawal,
             target is { } amount ? MinimumContribution(amount, yearlyRealReturn) : null,
-            checkpoints.Select(month => BalanceAfter(month, yearlyRealReturn)).ToList());
+            Checkpoints(Months).Select(month => BalanceAfter(month, yearlyRealReturn)).ToList());
     }
+
+    /// <summary>Months of each yearly point, the start and the horizon included.</summary>
+    public static IEnumerable<int> Checkpoints(int months) =>
+        Enumerable.Range(0, (months + 11) / 12 + 1).Select(year => Math.Min(year * 12, months));
 
     private decimal BalanceAfter(int months, double yearlyReturn) =>
         StartingAmount * (decimal)Math.Pow(1 + yearlyReturn, months / 12.0)

@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using FinanceApp.Application.Abstractions;
+using FinanceApp.Contracts.Analytics;
 using FinanceApp.Contracts.Investments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,7 @@ namespace FinanceApp.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/investments")]
-public sealed class InvestmentsController(IInvestmentService investmentService, ICurrentUserContext currentUser, IAuditService auditService, IAssetPriceService priceService) : ControllerBase
+public sealed class InvestmentsController(IInvestmentService investmentService, ICustodyService custodyService, ICurrentUserContext currentUser, IAuditService auditService, IAssetPriceService priceService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] Guid? walletId, [FromQuery] bool? isWatchlist, CancellationToken cancellationToken) =>
@@ -75,6 +76,26 @@ public sealed class InvestmentsController(IInvestmentService investmentService, 
         var result = await investmentService.TogglePinAsync(currentUser.UserId, id, cancellationToken);
         await auditService.WriteAsync(currentUser.UserId, "investment.pin", "investment", id, "success", "info", new { result.Name, result.IsPinned }, cancellationToken);
         return Ok(result);
+    }
+
+    [HttpGet("{id:guid}/events")]
+    public async Task<IReadOnlyList<InvestmentEventDto>> ListEvents(Guid id, CancellationToken cancellationToken) =>
+        await custodyService.ListEventsAsync(currentUser.UserId, id, cancellationToken);
+
+    [HttpPost("{id:guid}/splits")]
+    public async Task<InvestmentEventDto> AddSplit(Guid id, [FromBody] CreateSplitRequest request, CancellationToken cancellationToken)
+    {
+        var split = await custodyService.AddSplitAsync(currentUser.UserId, id, request, cancellationToken);
+        await auditService.WriteAsync(currentUser.UserId, "investment.split.create", "investment", id, "success", "info", new { request.Date, request.Factor }, cancellationToken);
+        return split;
+    }
+
+    [HttpDelete("{id:guid}/splits/{eventId:guid}")]
+    public async Task<IActionResult> DeleteSplit(Guid id, Guid eventId, CancellationToken cancellationToken)
+    {
+        await custodyService.DeleteSplitAsync(currentUser.UserId, id, eventId, cancellationToken);
+        await auditService.WriteAsync(currentUser.UserId, "investment.split.delete", "investment", id, "success", "info", new { eventId }, cancellationToken);
+        return NoContent();
     }
 
     [HttpPost("sync")]

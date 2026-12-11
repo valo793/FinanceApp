@@ -26,6 +26,8 @@ public static class DependencyInjection
         services.AddScoped<IRecurringService, RecurringService>();
         services.AddScoped<ICustodyService, CustodyService>();
         services.AddScoped<AnalyticsBackfill>();
+        services.AddScoped<PortfolioHistoryLoader>();
+        services.AddScoped<IAnalyticsService, AnalyticsService>();
         services.AddScoped<IInvestmentService, InvestmentService>();
         services.AddScoped<IUserPreferenceService, UserPreferenceService>();
         services.AddScoped<IProjectionService, ProjectionService>();

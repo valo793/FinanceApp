@@ -151,6 +151,9 @@ public sealed class ProjectionServiceTests
         public Task RecalculatePositionAsync(Guid userId, Guid investmentId, CancellationToken ct) => Task.CompletedTask;
         public Task<FinanceApp.Domain.Entities.InvestmentEvent?> AddMissingPositionEventAsync(FinanceApp.Domain.Entities.Investment investment, CancellationToken ct) => Task.FromResult<FinanceApp.Domain.Entities.InvestmentEvent?>(null);
         public Task RecalculateAllPositionsAsync(Guid userId, CancellationToken ct) => Task.CompletedTask;
+        public Task<IReadOnlyList<FinanceApp.Contracts.Analytics.InvestmentEventDto>> ListEventsAsync(Guid userId, Guid investmentId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<FinanceApp.Contracts.Analytics.InvestmentEventDto> AddSplitAsync(Guid userId, Guid investmentId, FinanceApp.Contracts.Analytics.CreateSplitRequest request, CancellationToken ct) => throw new NotSupportedException();
+        public Task DeleteSplitAsync(Guid userId, Guid investmentId, Guid eventId, CancellationToken ct) => throw new NotSupportedException();
         public Task<decimal> GetAccumulatedYieldAsync(Guid userId, Guid investmentId, CancellationToken ct) => Task.FromResult(0m);
         public Task<decimal?> GetHistoricalAnnualReturnAsync(Guid userId, Guid investmentId, CancellationToken ct) => Task.FromResult<decimal?>(null);
     }
