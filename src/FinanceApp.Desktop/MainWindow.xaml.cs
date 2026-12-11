@@ -190,9 +190,12 @@ public sealed partial class MainWindow : Window
     {
         var match = Destinations.FirstOrDefault(d => d.Tag == tag);
         if (match.Page is null || RootFrame.CurrentSourcePageType == match.Page) return;
-        // Soft Dissolve between shell pages; the dock answers at once, the page follows the out phase.
+        // Page transition chosen in Configurações › Aparência (PageTransitions); the dock answers at once.
+        var from = Array.FindIndex(Destinations, d => d.Page == RootFrame.CurrentSourcePageType);
+        var to = Array.FindIndex(Destinations, d => d.Tag == tag);
+        var origin = DockButtons().FirstOrDefault(b => Equals(b.Tag, tag));
         SelectDockItem(match.Tag);
-        MicroFx.SoftDissolve(RootFrame, () => NavigateTo(match.Page));
+        PageTransitions.Run(RootFrame, () => NavigateTo(match.Page), to >= from ? 1 : -1, match.Label, origin);
     }
 
     /// <summary>
@@ -322,6 +325,21 @@ public sealed partial class MainWindow : Window
             case "unfield":
                 if (MicroFx.FindField(arg) is { } fieldOff) MicroFx.FieldTo(fieldOff, false);
                 break;
+            case "go":
+            {
+                // go:<Kind>:<tag> — dock navigation with one catalogue transition, without saving the preference.
+                var parts = arg.Split(':');
+                if (parts.Length == 2 && Enum.TryParse<PageTransitionKind>(parts[0], out var kind)
+                    && Destinations.FirstOrDefault(d => d.Tag == parts[1]) is { Page: not null } dest && RootFrame.CurrentSourcePageType != dest.Page)
+                {
+                    var from = Array.FindIndex(Destinations, d => d.Page == RootFrame.CurrentSourcePageType);
+                    var to = Array.FindIndex(Destinations, d => d.Tag == parts[1]);
+                    var origin = DockButtons().FirstOrDefault(b => Equals(b.Tag, parts[1]));
+                    SelectDockItem(dest.Tag);
+                    PageTransitions.Run(kind, RootFrame, () => NavigateTo(dest.Page), to >= from ? 1 : -1, dest.Label, origin);
+                }
+                break;
+            }
             case "dock":
             {
                 // Simulated pointer travelling along the dock (left → right), then leaving it.

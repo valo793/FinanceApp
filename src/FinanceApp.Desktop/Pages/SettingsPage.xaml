@@ -64,7 +64,11 @@
                 <Border x:Name="AppearanceCard" Style="{StaticResource FaCard}" Padding="25,24,25,24">
                     <StackPanel Spacing="0">
                         <TextBlock Style="{StaticResource FaSectionText}" Text="01 / Aparência" Tag="section" />
-                        <Grid x:Name="AppearanceGrid" Margin="0,22,0,0" ColumnSpacing="16">
+                        <Grid x:Name="AppearanceGrid" Margin="0,22,0,0" ColumnSpacing="16" RowSpacing="18">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
@@ -95,6 +99,14 @@
                                 </ComboBox>
                                 <TextBlock x:Name="MotionNote" Style="{StaticResource FaMicroText}" TextWrapping="Wrap" Visibility="Collapsed"
                                            Text="O Windows está com efeitos de animação desligados: o app usa Reduzido." />
+                            </StackPanel>
+                            <!-- Dock page transition: local to this device and applied at once, like Movimento. -->
+                            <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="8">
+                                <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Transição de páginas" />
+                                <ComboBox x:Name="TransitionInput" HorizontalAlignment="Stretch" AutomationProperties.Name="Transição de páginas"
+                                          SelectionChanged="TransitionInput_SelectionChanged" />
+                                <TextBlock Style="{StaticResource FaMicroText}" TextWrapping="Wrap"
+                                           Text="Usada ao trocar de página pelo dock. Em Reduzido as páginas só aparecem com fade; em Desativado, na hora." />
                             </StackPanel>
                         </Grid>
                     </StackPanel>

@@ -34,7 +34,7 @@ public sealed partial class SettingsPage : Page
         {
             MotionFx.EditorialHeader(Header, Headline, "settings");
             Motion.Stagger(new UIElement[] { IndexCard, AppearanceCard, DashboardCard, SecurityCard }, 60, 16);
-            SyncMotion();
+            SyncMotion(); FillTransitions();
             await ViewModel.LoadCommand.ExecuteAsync(null);
 
             SelectComboBoxTag(ThemeInput, ViewModel.Theme);
@@ -68,6 +68,28 @@ public sealed partial class SettingsPage : Page
         if (_syncingMotion || MotionInput.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
         if (Enum.TryParse<MotionPreference>(tag, out var pref)) Motion.Preference = pref;
         SyncMotion();
+    }
+
+    private bool _syncingTransition;
+
+    private void FillTransitions()
+    {
+        _syncingTransition = true;
+        TransitionInput.Items.Clear();
+        foreach (var (kind, label) in PageTransitions.Catalog)
+        {
+            var item = new ComboBoxItem { Tag = kind.ToString(), Content = label };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, label);
+            TransitionInput.Items.Add(item);
+            if (kind == PageTransitions.Preference) TransitionInput.SelectedItem = item;
+        }
+        _syncingTransition = false;
+    }
+
+    private void TransitionInput_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingTransition || TransitionInput.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+        if (Enum.TryParse<PageTransitionKind>(tag, out var kind)) PageTransitions.Preference = kind;
     }
 
     private void UpdateMfaText() =>

@@ -258,3 +258,18 @@ Notas da validação:
 - O retângulo branco que aparece em algumas capturas das abas é o foco de teclado do WinUI (a ferramenta aciona por UI Automation); com o
   mouse ele não aparece.
 - Não validei em 125 %/150 %: mudar a escala de exibição é uma configuração do Windows, que não alterei.
+## Rodada 5 — catálogo de transições de página e dock (11/12)
+
+Histórico das transições entre páginas do dock:
+
+| Commit | Transição |
+|---|---|
+| até `cbe1a05` (antes do rebuild Figma) | `SlideNavigationTransitionInfo` do WinUI (deslizar da direita) |
+| `c718ed8` | `EntranceNavigationTransitionInfo` do WinUI |
+| `dc88d6d` (M1) até `3c7294b` | sem transição de frame; cada página faz a própria entrada em cascata (`Motion.Stagger`) |
+| `c60662f` (rodada 4) | Soft Dissolve (troca a cascata pura) |
+| esta rodada | catálogo `Controls/PageTransitions.cs`, escolhido em Configurações › 01 / Aparência › "Transição de páginas" (`%LOCALAPPDATA%\FinanceApp\transition.txt`) |
+
+Padrão: **Corte diagonal** (faixa rosa do Page Lab, 600 ms), a pedido do leo. Opções: Destaque rosa (Shared Highlight), Cortina dividida, Íris radial (foco no item do dock), Mosaico, Tipografia (Type Takeover), Pilha em profundidade, Trilho contínuo (segue a direção do dock), Dissolver suave, Só a entrada em cascata. Overlays ficam na célula da página, abaixo da barra superior e do dock, sem hit-test. Reduzido = fade de 140 ms, Desativado = troca imediata. Probe DEBUG: `probe:go:<Kind>:<tag>` (não grava a preferência).
+
+Dock: só o ícone sob o ponteiro cresce (1,22×, centro). Os ícones são medidos e rasterizados no tamanho ampliado e ficam em repouso reduzidos a 1/1,22, então o hover nunca amplia pixels; o layout continua em 22 px. Evidência em `evidence/r5/` (strips por transição, `dock-hover-zoom.png` em 3×, Reduzido, seletor).

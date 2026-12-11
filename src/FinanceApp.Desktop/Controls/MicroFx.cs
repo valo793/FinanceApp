@@ -546,45 +546,61 @@ public static class MicroFx
     }
 
     // ───────────────────────── Dock magnification ─────────────────────────
-    // Icons near the pointer grow (up to 1.22×) around their centre on a cosine falloff over 130 px; leaving the
-    // dock settles them back. No lift: a rising icon left the highlight and the row looked misaligned (leo, 11/12).
-    // Visual only: the buttons' layout and hit areas never change.
+    // Only the icon under the pointer grows (1.22×, around its centre); its neighbours never move or grow (leo, 11/12).
+    // Crisp at every size: each icon is laid out and rasterised at its magnified size (vector Viewbox), with
+    // negative margins so its layout footprint stays 22 px, and rests scaled DOWN to 1/1.22. Hovering animates the
+    // scale up to 1, so the pixels are never enlarged. Visual only: layout and hit areas never change.
 
-    private const double MagnifyMax = .22;
+    private const double MagnifyFactor = 1.22;
+    private static readonly ConditionalWeakTable<FrameworkElement, object> MagnifyReady = new();
 
     public static void AttachDockMagnify(Panel items)
     {
-        items.PointerMoved += (_, a) =>
-        {
-            if (a.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Touch) return;
-            Magnify(items, a.GetCurrentPoint(items).Position.X);
-        };
-        items.PointerExited += (_, a) => { if (!Inside(items, a)) Magnify(items, null); };
-        items.PointerCanceled += (_, _) => Magnify(items, null);
-    }
-
-    internal static void Magnify(Panel items, double? x)
-    {
-        if (!Motion.AnimationsEnabled) return;
         foreach (var child in items.Children)
         {
             if (child is not Button b) continue;
-            var icon = b.Content switch { StackPanel { Children.Count: > 0 } sp => sp.Children[0] as FrameworkElement, FrameworkElement fe => fe, _ => null };
-            if (icon is null || icon.ActualWidth <= 0) continue;
-            var f = 0.0;
-            if (x is { } px)
-            {
-                var cx = icon.TransformToVisual(items).TransformPoint(new Point(icon.ActualWidth / 2, 0)).X;
-                var dist = Math.Abs(px - cx);
-                f = dist >= 130 ? 0 : (Math.Cos(Math.PI * dist / 130) + 1) / 2;
-            }
-            // Scale around the icon's own centre and never move it: icons stay on one baseline, centred in their
-            // highlight, and nothing in the layout changes (composition scale only), so neighbours never shift.
-            var v = Visual(icon);
-            v.CenterPoint = new Vector3((float)icon.ActualWidth / 2, (float)icon.ActualHeight / 2, 0);
-            var s = (float)(1 + MagnifyMax * f);
-            var ms = x is null ? 320 : 140;
-            Vector3To(v, "Scale", new Vector3(s, s, 1), ms, Motion.Settle(v.Compositor));
+            b.PointerEntered += (_, a) => { if (a.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Touch) MagnifyTo(b, true); };
+            b.PointerExited += (_, _) => MagnifyTo(b, false);
+            b.PointerCanceled += (_, _) => MagnifyTo(b, false);
+            b.LostFocus += (_, _) => MagnifyTo(b, false);
+            if (DockIcon(b) is { } icon) PrepareIcon(icon);
+        }
+    }
+
+    private static FrameworkElement? DockIcon(Button b) =>
+        b.Content switch { StackPanel { Children.Count: > 0 } sp => sp.Children[0] as FrameworkElement, FrameworkElement fe => fe, _ => null };
+
+    private static void PrepareIcon(FrameworkElement icon)
+    {
+        if (MagnifyReady.TryGetValue(icon, out _) || double.IsNaN(icon.Width) || double.IsNaN(icon.Height)) return;
+        MagnifyReady.Add(icon, new object());
+        double w = icon.Width, h = icon.Height, bigW = w * MagnifyFactor, bigH = h * MagnifyFactor;
+        var m = icon.Margin;
+        icon.Width = bigW; icon.Height = bigH;
+        icon.Margin = new Thickness(m.Left - (bigW - w) / 2, m.Top - (bigH - h) / 2, m.Right - (bigW - w) / 2, m.Bottom - (bigH - h) / 2);
+        var v = Visual(icon);
+        v.CenterPoint = new Vector3((float)bigW / 2, (float)bigH / 2, 0);
+        var rest = (float)(1 / MagnifyFactor);
+        v.Scale = new Vector3(rest, rest, 1);
+    }
+
+    private static void MagnifyTo(Button b, bool on)
+    {
+        if (DockIcon(b) is not { } icon || !MagnifyReady.TryGetValue(icon, out _)) return;
+        var v = Visual(icon);
+        var s = on && Motion.AnimationsEnabled ? 1f : (float)(1 / MagnifyFactor);
+        if (!Motion.AnimationsEnabled) { v.StopAnimation("Scale"); v.Scale = new Vector3(s, s, 1); return; }
+        Vector3To(v, "Scale", new Vector3(s, s, 1), on ? 200 : 300, Motion.Settle(v.Compositor));
+    }
+
+    /// <summary>Probe: magnifies only the dock button under x (null = none), like the pointer would.</summary>
+    internal static void Magnify(Panel items, double? x)
+    {
+        foreach (var child in items.Children)
+        {
+            if (child is not Button b) continue;
+            var left = b.TransformToVisual(items).TransformPoint(new Point(0, 0)).X;
+            MagnifyTo(b, x is { } px && px >= left && px < left + b.ActualWidth);
         }
     }
 
