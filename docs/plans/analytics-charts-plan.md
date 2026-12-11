@@ -47,7 +47,7 @@ Convenções: **EXT** fluxo externo, **R** retorno, **V** valor de mercado. "Lí
 |---|---|
 | Patrimônio de partida | Patrimônio total atual |
 | Meta, horizonte, renda desejada | `projection_settings`. Sem cadastro, a API devolve `null` e a tela pede o preenchimento |
-| Aporte mensal atual | Valor informado; sem ele, média dos aportes líquidos dos últimos 12 meses fechados |
+| Aporte mensal atual | Valor informado; sem ele, média de receitas menos despesas nos últimos 12 meses fechados |
 | Aporte mínimo | Fórmula fechada por cenário |
 | Trajetória, três cenários, renda passiva | Juros compostos mensais, aporte no fim do mês, retirada configurável (4% padrão) |
 
@@ -89,16 +89,17 @@ PostgreSQL com EF Core 10. Tudo é aditivo: a imagem atual da API funciona com o
 | Mudança | Conteúdo | Motivo |
 |---|---|---|
 | `transactions` + `FeesAmount`, `TaxesAmount` (`numeric(19,4)`, nulos) | `null` = não informado | Bruto → líquido. `AmountActual` continua sendo o dinheiro que entrou ou saiu da conta |
-| `investment_events` | `position_set` (quantidade e preço médio resultantes) e `split` (fator), com data e origem | Tudo que muda posição sem ser transação: posição inicial, correção manual, desdobramento |
+| `investment_events` | `opening` e `adjustment` (diferença de quantidade e de custo) e `split` (fator), com data | Tudo que muda posição sem ser transação: posição inicial, correção manual, desdobramento |
 | `investment_price_marks` | Preço unitário por ativo e data | Histórico de ativos sem ticker, cujo preço é manual |
-| `market_prices` | Símbolo, data, OHLC, volume, moeda, fonte | Histórico diário próprio, compartilhado entre usuários |
+| `market_prices` | Símbolo, data, OHLC, volume, moeda | Histórico diário próprio, compartilhado entre usuários |
 | `index_rates` | Índice (`CDI`, `SELIC`, `IPCA`), data, taxa do período | Benchmarks e retorno real |
-| `market_sync_states` | Série, última sincronização, último erro | Mostrar dado atrasado em vez de esconder |
+| `investments.Quantity`, `transactions.InvestmentQuantity` | De 4 para 8 casas decimais | Frações de cripto |
+| `market_sync_states` | Série, última sincronização, último erro, início do histórico pedido | Mostrar dado atrasado em vez de esconder |
 | `projection_settings` | Uma linha por usuário: meta, horizonte, aporte, renda, taxas | Tela Projeções e meta pessoal |
 
-Índices: chave primária `(Symbol, PriceDate)` e `(IndexCode, RefDate)`; `(InvestmentId, EventDate)`; `transactions (UserId, InvestmentId, CompetenceDate)`.
+Índices: chave primária `(Symbol, PriceDate)` e `(IndexCode, RefDate)`; `investment_events (UserId, InvestmentId, EventDate)`. As transações do usuário são lidas inteiras, então um índice novo nelas não ajudaria.
 
-**Sem tabelas de agregados mensais nem views materializadas.** Cinco anos de 30 ativos são cerca de 55 mil pontos, calculados em memória. Medirei na B4; só crio agregado se passar de 500 ms.
+**Sem tabelas de agregados mensais nem views materializadas.** Medido na B4 neste PC, em Release, com 30 ativos, 5 anos e 6.800 transações: 0,13 a 0,34 s por consulta de carteira, abaixo do limite de 500 ms. Falta medir no servidor.
 
 ## 5. Cálculo (biblioteca pura em `FinanceApp.Domain/Analytics`, com testes)
 
@@ -106,7 +107,7 @@ PostgreSQL com EF Core 10. Tudo é aditivo: a imagem atual da API funciona com o
 - **Retorno diário** em dois fatores, encadeado em meses e períodos (TWR): o ganho do que já estava na carteira sobre V₀, e o ganho do que entrou no dia sobre o capital total. Com uma base só, uma compra grande esconderia o resultado do dia dos ativos antigos.
 - **Ganho:** `V₁ − V₀ − compras + vendas + proventos`. **Realizado** = proventos + (venda − custo médio). **Não realizado** = ganho − realizado.
 - **Líquido** usa o dinheiro movimentado; **bruto** soma de volta as taxas e os impostos.
-- **`position_set`** entra como fluxo a preço de mercado do dia, para uma correção de cadastro não virar lucro.
+- **`opening` e `adjustment`** entram como fluxo a preço de mercado do dia, para uma correção de cadastro não virar lucro. São diferenças, e não o resultado final, para uma operação antiga lançada depois ainda somar.
 - **Preço do dia:** com ticker, fechamento gravado (último conhecido em dia sem pregão), convertido para BRL se preciso. Sem ticker, último preço informado, corrigido pelo indexador com taxas reais. Cada ativo informa a qualidade: `market`, `indexed`, `manual`.
 - **Desdobramento:** o Yahoo reescreve o passado; a sincronização detecta a divergência e baixa a série inteira de novo.
 - **TIR (XIRR)** da carteira, como dado complementar.
@@ -114,7 +115,7 @@ PostgreSQL com EF Core 10. Tudo é aditivo: a imagem atual da API funciona com o
 
 ## 6. Serviços em segundo plano
 
-`MarketDataSyncWorker`, no Worker existente, a cada 6 horas: cotações dos tickers (carteira e watchlist), Ibovespa, S&P 500, dólar; CDI (série 12), Selic (11) e IPCA (433) na API pública SGS do Banco Central. Busca incremental com sobreposição de 7 dias, gravação idempotente e falha isolada por série. Só símbolos e datas saem do servidor, nunca dados do usuário.
+`MarketDataSyncWorker`, no Worker existente. Acorda a cada 15 minutos e busca só as séries vencidas (6 h após sucesso, 1 h após falha), para um ativo novo ter histórico logo: cotações dos tickers (carteira e watchlist), Ibovespa, S&P 500, dólar; CDI (série 12), Selic (11) e IPCA (433) na API pública SGS do Banco Central. Busca incremental com sobreposição de 7 dias, gravação idempotente e falha isolada por série. A data de cada cotação é a do fuso da bolsa. Só símbolos e datas saem do servidor, nunca dados do usuário.
 
 ## 7. Entrega para o leo
 
@@ -137,7 +138,7 @@ PostgreSQL com EF Core 10. Tudo é aditivo: a imagem atual da API funciona com o
 
 | # | Pergunta | Assumo |
 |---|---|---|
-| Q1 | Posso baixar o PostgreSQL portátil (zip oficial, sem instalar) para ensaiar a migração neste PC? Não há Docker aqui. | Não baixo sem o seu sim; sigo com o que não depende disso |
+| Q1 | Posso baixar o PostgreSQL portátil (zip oficial, sem instalar) para ensaiar a migração neste PC? | **Respondida em 11/12: sim** |
 | Q2 | Sua conta ainda tem os ativos e lançamentos fictícios criados no cadastro? Quer apagá-los? | Não apago nada |
 | Q3 | Qual a versão do PostgreSQL no servidor? | 16 ou mais nova; SQL sem recurso específico |
 | Q4 | Suas notas trazem corretagem, emolumentos e IR? Quer informar por operação? | Campos opcionais; vazio conta como zero |
@@ -155,6 +156,17 @@ PostgreSQL com EF Core 10. Tudo é aditivo: a imagem atual da API funciona com o
 | 11/12 | Transações continuam sendo a fonte de compras, vendas e proventos. `investment_events` guarda só o que não é transação, para não duplicar dados |
 | 11/12 | `PUT /transactions` com taxas ausentes mantém o valor gravado, porque o desktop atual não envia esses campos |
 | 11/12 | Instituição vem da conta vinculada; nenhuma coluna nova |
+| 11/12 | Aporte estimado usa o fluxo de caixa, porque cadastrar um ativo ou uma conta antiga contaria como aporte |
+| 11/12 | Ativo excluído sai das análises, exceto se já tinha sido vendido: o resultado dele faz parte do passado |
+| 11/12 | Cotação em moeda estrangeira é convertida para reais nas análises. A Carteira atual soma sem converter, então os totais podem diferir |
+| 11/12 | Sem data da meta, a projeção usa 10 anos |
+| 11/12 | Desdobramentos têm endpoint próprio: `GET /investments/{id}/events`, `POST` e `DELETE /investments/{id}/splits` |
+
+| Fase | Estado em 11/12 |
+|---|---|
+| B1 a B4 | Prontas no branch `ui/figma-fidelity`: 83 testes unitários e 17 de integração |
+| B5 | `deploy/analytics/DEPLOY.md` pronto. Migração, volta de versão, rollback e restauração ensaiados com os executáveis reais no PostgreSQL local. Os comandos Docker não foram ensaiados |
+| D1 a D3 | Não iniciadas |
 
 ## 11. Desktop: gráficos, interações e motion (da v1, vale para D2 e D3)
 

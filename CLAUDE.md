@@ -4,7 +4,7 @@
 
 - **The Figma in `docs/design/figma/` is the spec** (PNG exports at 2×: 2880×1800 → 1440×900 DIP). Code is the functional reference only. No SVG exports exist.
 - Progress and known divergences: `docs/design/progress.md`, `docs/design/divergence-matrix.md`. Before/after captures: `docs/design/validation/`.
-- Do not change API contracts, backend, DB, auth or financial rules from the desktop work. ViewModel changes only for presentation.
+- Do not change API contracts, backend, DB, auth or financial rules as part of visual work. ViewModel changes only for presentation.
 
 ### Build / run
 
@@ -17,6 +17,16 @@ dotnet publish .\src\FinanceApp.Desktop\FinanceApp.Desktop.csproj -c Release -r 
 - A XAML compiler failure shows only as `MSB3073` (XamlCompiler.exe exited 1) — look for the real error above it, or for a missing StaticResource at runtime.
 - The app talks to the **remote staging API** through an SSH tunnel: `Api__BaseUrl=http://127.0.0.1:5000/`. Never start a local API instead.
 - Launchers: `run_app.ps1` / `run_app.vbs` / the "FinanceApp Staging" shortcut all go through `tools/desktop/Start-FinanceAppStaging.ps1`, which runs the **published** build in `artifacts/desktop-staging/win-x64` — republish after UI changes.
+
+### Backend, database and analytics
+
+- Plan, decisions and open questions: `docs/plans/analytics-charts-plan.md`. Only the user deploys; their guide is `deploy/analytics/DEPLOY.md`.
+- Local PostgreSQL, for rehearsals and integration tests only: `pwsh tools/devdb/devdb.ps1 start|stop|status|reset`. It listens on 127.0.0.1:55432 and lives in `%USERPROFILE%\FinanceApp-devdb`; to remove it, stop it and delete that folder.
+- Integration tests are skipped unless `FINANCEAPP_TEST_PG` is set: `$env:FINANCEAPP_TEST_PG='Host=127.0.0.1;Port=55432;Username=postgres'; dotnet test tests/FinanceApp.IntegrationTests`. They create and drop their own databases and refuse a non-loopback host.
+- After changing a migration, regenerate `deploy/analytics/*.sql` (idempotent scripts) and rehearse them. `dotnet-ef` is not installed here.
+- Positions come only from `PositionLedger` (confirmed transactions plus `investment_events`). Code that sets quantity or average price directly must call `AddMissingPositionEventAsync`, or the next transaction erases the change.
+- Calculations are pure code in `FinanceApp.Domain/Analytics`; `AnalyticsService` only loads, combines and rounds. Returns are fractions (0.0062 = 0.62%).
+- The API must keep working with the desktop version already installed: only add endpoints and optional fields.
 
 ### Visual validation
 
