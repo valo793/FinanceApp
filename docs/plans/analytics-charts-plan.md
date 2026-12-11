@@ -103,7 +103,7 @@ PostgreSQL com EF Core 10. Tudo é aditivo: a imagem atual da API funciona com o
 ## 5. Cálculo (biblioteca pura em `FinanceApp.Domain/Analytics`, com testes)
 
 - **Razão de posição:** transações confirmadas + `investment_events`, em ordem de data. Custo médio ponderado; venda não muda o preço médio.
-- **Retorno diário:** `(V₁ + vendas + proventos) / (V₀ + compras) − 1`, encadeado em meses e períodos (TWR). Entradas no início do dia, saídas no fim.
+- **Retorno diário** em dois fatores, encadeado em meses e períodos (TWR): o ganho do que já estava na carteira sobre V₀, e o ganho do que entrou no dia sobre o capital total. Com uma base só, uma compra grande esconderia o resultado do dia dos ativos antigos.
 - **Ganho:** `V₁ − V₀ − compras + vendas + proventos`. **Realizado** = proventos + (venda − custo médio). **Não realizado** = ganho − realizado.
 - **Líquido** usa o dinheiro movimentado; **bruto** soma de volta as taxas e os impostos.
 - **`position_set`** entra como fluxo a preço de mercado do dia, para uma correção de cadastro não virar lucro.
