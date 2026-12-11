@@ -143,7 +143,7 @@
 
                     <Grid x:Name="AssetsHeader" Grid.Row="2" Margin="0,16,0,8">
                         <TextBlock Style="{StaticResource FaSectionText}" VerticalAlignment="Center" Text="Meus ativos" />
-                        <Button HorizontalAlignment="Right" Height="44" Padding="20,0" Style="{StaticResource FaRaisedButton}" Content="Rebalanceamento" fa:MotionFx.Scramble="True" Click="Rebalance_Click" />
+                        <Button HorizontalAlignment="Right" Height="44" Padding="20,0" Style="{StaticResource FaRaisedButton}" Content="Rebalanceamento" Click="Rebalance_Click" />
                     </Grid>
 
                     <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

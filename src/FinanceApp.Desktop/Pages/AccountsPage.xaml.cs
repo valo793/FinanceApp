@@ -149,8 +149,10 @@ public sealed partial class AccountsPage : Page
 
     private void SizeCards()
     {
-        var w = CardScroller.ActualWidth;
-        var h = CardScroller.ActualHeight;
+        // The scroller carries 12 px of overflow room on each side (XAML): size the cards to the row, not to the room.
+        var room = CardStrip.Padding;
+        var w = CardScroller.ActualWidth - room.Left - room.Right;
+        var h = CardScroller.ActualHeight - room.Top - room.Bottom;
         if (w <= 0) return;
         var cardWidth = Math.Floor((w - 2 * CardStrip.Spacing) / 3);
         foreach (var child in CardStrip.Children.OfType<FrameworkElement>())

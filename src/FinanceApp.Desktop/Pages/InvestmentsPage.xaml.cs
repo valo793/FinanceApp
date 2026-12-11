@@ -178,7 +178,7 @@ public sealed partial class InvestmentsPage : Page
         else
         {
             MotionFx.GlyphDecode(EyebrowText, durationMs: 700);
-            MotionFx.TypeWipe(Headline, 0, 1100);
+            MotionFx.GlyphDecode(Headline, durationMs: 900);
             MorphTab(x);
         }
     }

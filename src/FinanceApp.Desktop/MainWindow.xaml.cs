@@ -273,7 +273,7 @@ public sealed partial class MainWindow : Window
                         if (t >= 1) { timer.Stop(); MotionFx.MagnetTo(magnet, 0, 0, 400); return; }
                         // Simulated pointer path across the button: (x, y) from (.05, .1) to (.95, .9).
                         double x = .05 + .9 * t, y = .1 + .8 * t;
-                        MotionFx.MagnetTo(magnet, (float)((x - .5) * 18), (float)((y - .5) * 14), 250);
+                        MotionFx.MagnetTo(magnet, (float)((x - .5) * MotionFx.MagnetX), (float)((y - .5) * MotionFx.MagnetY), 320);
                     };
                     timer.Start();
                 }
@@ -475,6 +475,9 @@ public sealed partial class MainWindow : Window
 
     private void AttachDockShadow()
     {
+        // Short, subtle drop shadow: at most ~5 px past the dock edge (leo, 11/12: no big halo, no flat cut). A SpriteVisual's DropShadow is not clipped
+        // to the visual's bounds (a LayerVisual's is, which produced the hard rectangle); its mask is the dock's own
+        // rounded shape rendered through a visual surface, so the shadow follows the 30 px corners.
         var compositor = ElementCompositionPreview.GetElementVisual(Dock).Compositor;
         var geometry = compositor.CreateRoundedRectangleGeometry();
         geometry.CornerRadius = new Vector2(30, 30);
@@ -482,27 +485,34 @@ public sealed partial class MainWindow : Window
         shape.FillBrush = compositor.CreateColorBrush(ColorHelper.FromArgb(0xFF, 0x25, 0x26, 0x30));
         var shapeVisual = compositor.CreateShapeVisual();
         shapeVisual.Shapes.Add(shape);
-        var layer = compositor.CreateLayerVisual();
-        layer.Children.InsertAtTop(shapeVisual);
+        var surface = compositor.CreateVisualSurface();
+        surface.SourceVisual = shapeVisual;
+        var mask = compositor.CreateSurfaceBrush(surface);
+        mask.Stretch = CompositionStretch.None;
+
+        var sprite = compositor.CreateSpriteVisual();
+        sprite.Brush = mask;
         var shadow = compositor.CreateDropShadow();
-        shadow.BlurRadius = 48;
-        shadow.Offset = new Vector3(0, 18, 0);
-        shadow.Color = ColorHelper.FromArgb(0xB0, 0x04, 0x04, 0x07);
-        layer.Shadow = shadow;
-        ElementCompositionPreview.SetElementChildVisual(DockShadowHost, layer);
+        shadow.BlurRadius = 5;
+        shadow.Offset = new Vector3(0, 1.5f, 0);
+        shadow.Color = ColorHelper.FromArgb(0xFF, 0x04, 0x04, 0x07);
+        shadow.Opacity = .45f;
+        shadow.Mask = mask;
+        sprite.Shadow = shadow;
+        ElementCompositionPreview.SetElementChildVisual(DockShadowHost, sprite);
 
         void Resize()
         {
             var size = new Vector2((float)Dock.ActualWidth, (float)Dock.ActualHeight);
             geometry.Size = size;
             shapeVisual.Size = size;
-            layer.Size = size;
+            surface.SourceSize = size;
+            sprite.Size = size;
         }
 
         Dock.SizeChanged += (_, _) => Resize();
         Resize();
     }
-
     // ───────────────────────── quick add & profile ─────────────────────────
 
     private void QuickAdd_Click(object sender, RoutedEventArgs e) => ShowQuickAdd(sender as FrameworkElement ?? TopQuickAddButton);

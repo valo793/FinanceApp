@@ -255,8 +255,9 @@ public static class MotionFx
     }
 
     /// <summary>
-    /// Page header entrance: Editorial Type Wipe on the title, Glyph Decode on its eyebrow the first time the page is
-    /// shown in the session, and the remaining header items (actions, selectors) staggered in.
+    /// Page header entrance: Glyph Decode (kanji resolving into the text) on the title and on its eyebrow, and the
+    /// remaining header items (actions, selectors) staggered in. The title no longer rises from below (leo, 11/12:
+    /// the decode belongs on titles and subtitles, not on buttons).
     /// </summary>
     public static void EditorialHeader(Panel header, TextBlock headline, string key)
     {
@@ -275,12 +276,8 @@ public static class MotionFx
             node = parent;
             if (parent == header) break;
         }
-        if (eyebrow is not null)
-        {
-            if (Motion.FirstReveal("eyebrow." + key)) GlyphDecode(eyebrow, null, 700);
-            else others.Insert(0, eyebrow);
-        }
-        TypeWipe(headline, 40);
+        if (eyebrow is not null) GlyphDecode(eyebrow, null, 700);
+        GlyphDecode(headline, null, 900);
         Motion.Stagger(others, 55, 12);
     }
 
@@ -626,6 +623,9 @@ public static class MotionFx
     // Reference (hover "magnetic"): the control follows the pointer by translate((x − .5)·18px, (y − .5)·14px),
     // easing back to rest on leave. Composition translation only, so the layout box stays where it is.
 
+    // Subtle pull (leo, 11/12: the old ±9 × ±7 px "followed too hard" and hit the edges of its box): ±3 × ±2 px.
+    internal const float MagnetX = 6, MagnetY = 4;
+
     public static readonly DependencyProperty MagneticProperty = DependencyProperty.RegisterAttached(
         "Magnetic", typeof(bool), typeof(MotionFx), new PropertyMetadata(false, OnMagneticChanged));
     public static bool GetMagnetic(DependencyObject o) => (bool)o.GetValue(MagneticProperty);
@@ -638,7 +638,7 @@ public static class MotionFx
         {
             if (!Motion.AnimationsEnabled || a.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Touch) return;
             var p = a.GetCurrentPoint(fe).Position;
-            MagnetTo(fe, (float)((p.X / Math.Max(1, fe.ActualWidth) - .5) * 18), (float)((p.Y / Math.Max(1, fe.ActualHeight) - .5) * 14), 250);
+            MagnetTo(fe, (float)((p.X / Math.Max(1, fe.ActualWidth) - .5) * MagnetX), (float)((p.Y / Math.Max(1, fe.ActualHeight) - .5) * MagnetY), 320);
         };
         fe.PointerExited += (_, _) => MagnetTo(fe, 0, 0, 400);
         fe.PointerCanceled += (_, _) => MagnetTo(fe, 0, 0, 400);

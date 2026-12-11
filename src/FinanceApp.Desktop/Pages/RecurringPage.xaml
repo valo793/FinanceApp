@@ -42,7 +42,7 @@
                                 AutomationProperties.Name="Mês anterior" ToolTipService.ToolTip="Mês anterior">
                             <fa:LineIcon Kind="chevron-left" Width="16" Height="16" />
                         </Button>
-                        <Button x:Name="TodayButton" Height="45" MinHeight="45" Padding="18,0" Style="{StaticResource FaRaisedButton}" Content="Hoje" fa:MotionFx.Scramble="True" Click="Today_Click" />
+                        <Button x:Name="TodayButton" Height="45" MinHeight="45" Padding="18,0" Style="{StaticResource FaRaisedButton}" Content="Hoje" Click="Today_Click" />
                         <Button x:Name="NextButton" Width="45" Height="45" MinHeight="45" Padding="0" Style="{StaticResource FaRaisedButton}" Click="Next_Click"
                                 AutomationProperties.Name="Próximo mês" ToolTipService.ToolTip="Próximo mês">
                             <fa:LineIcon Kind="chevron-right" Width="16" Height="16" />

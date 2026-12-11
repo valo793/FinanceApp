@@ -40,9 +40,10 @@
         </Grid>
 
         <!-- Card strip -->
-        <ScrollViewer x:Name="CardScroller" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+        <!-- Overflow room: the cards lift 3 px and tilt on hover; the scroller clips, so it extends 12 px past the row on every side and the strip pads it back (same visual position). -->
+            <ScrollViewer x:Name="CardScroller" Grid.Row="2" Margin="-12,-12,-12,-12" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
                       HorizontalScrollMode="Auto" VerticalScrollMode="Disabled" SizeChanged="CardScroller_SizeChanged">
-            <StackPanel x:Name="CardStrip" Orientation="Horizontal" Spacing="17" />
+            <StackPanel x:Name="CardStrip" Orientation="Horizontal" Spacing="17" Padding="12" />
         </ScrollViewer>
         <StackPanel x:Name="EmptyCards" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" Visibility="Collapsed">
             <TextBlock HorizontalAlignment="Center" FontSize="14" Foreground="{StaticResource FaSoftBrush}" Text="—  NENHUMA CONTA  —" />
@@ -63,7 +64,7 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <TextBlock Style="{StaticResource FaSectionText}" VerticalAlignment="Center" Text="Gerenciar contas" />
-                    <Button HorizontalAlignment="Right" Height="44" Padding="18,0" Style="{StaticResource FaRaisedButton}" Content="Editar contas" fa:MotionFx.Scramble="True" Click="EditAccounts_Click" />
+                    <Button HorizontalAlignment="Right" Height="44" Padding="18,0" Style="{StaticResource FaRaisedButton}" Content="Editar contas" Click="EditAccounts_Click" />
                     <TextBlock Grid.Row="1" VerticalAlignment="Center" Style="{StaticResource FaMutedText}" FontSize="16" Text="Nome, tipo, moeda e saldo inicial" />
                     <Grid Grid.Row="2">
                         <TextBlock Style="{StaticResource FaMutedText}" FontSize="16" VerticalAlignment="Center" Text="Inclua ou remova contas do seu patrimônio." />

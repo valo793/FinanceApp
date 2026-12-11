@@ -20,7 +20,7 @@
                        Foreground="{StaticResource FaInkBrush}" VerticalAlignment="Center" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="16">
                 <TextBlock x:Name="SwitchPrompt" Text="Ainda não tem conta?" FontSize="16" Foreground="{StaticResource FaMutedBrush}" VerticalAlignment="Center" />
-                <Button x:Name="SwitchButton" Content="Criar conta" fa:MotionFx.Scramble="True" Style="{StaticResource FaRaisedButton}" Height="46" Padding="20,0"
+                <Button x:Name="SwitchButton" Content="Criar conta" Style="{StaticResource FaRaisedButton}" Height="46" Padding="20,0"
                         Click="SwitchMode_Click" />
             </StackPanel>
         </Grid>

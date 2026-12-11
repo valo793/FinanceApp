@@ -26,16 +26,16 @@ public static class PageTransitions
 {
     public static readonly (PageTransitionKind Kind, string Label)[] Catalog =
     [
-        (PageTransitionKind.Diagonal, "Corte diagonal (padrão)"),
+        (PageTransitionKind.Diagonal, "Corte diagonal"),
         (PageTransitionKind.Shared, "Destaque rosa"),
         (PageTransitionKind.Curtain, "Cortina dividida"),
         (PageTransitionKind.Iris, "Íris radial"),
         (PageTransitionKind.Mosaic, "Mosaico"),
         (PageTransitionKind.Type, "Tipografia"),
-        (PageTransitionKind.Stack, "Pilha em profundidade"),
+        (PageTransitionKind.Stack, "Pilha 3D"),
         (PageTransitionKind.Track, "Trilho contínuo"),
         (PageTransitionKind.Dissolve, "Dissolver suave"),
-        (PageTransitionKind.Cascade, "Só a entrada em cascata"),
+        (PageTransitionKind.Cascade, "Só cascata"),
     ];
 
     private static readonly string PreferencePath = System.IO.Path.Combine(

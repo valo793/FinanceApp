@@ -115,7 +115,7 @@
                                                 <ComboBoxItem Content="Previstos" Tag="planned" />
                                             </ComboBox>
                                         </StackPanel>
-                                        <Button Content="Limpar filtros" fa:MotionFx.Scramble="True" Style="{StaticResource FaSoftButton}" HorizontalAlignment="Stretch" Click="ClearFilters_Click" />
+                                        <Button Content="Limpar filtros" Style="{StaticResource FaSoftButton}" HorizontalAlignment="Stretch" Click="ClearFilters_Click" />
                                     </StackPanel>
                                 </Flyout>
                             </Button.Flyout>

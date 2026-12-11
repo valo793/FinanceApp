@@ -133,15 +133,14 @@ public sealed partial class LoginPage : Page
     }
 
     /// <summary>
-    /// Editorial Type Wipe on the paper headline (one mask per line, second line .13 · d later), Glyph Decode on the
+    /// Glyph Decode on the paper headline (second line a beat later, no rise from below) and on the
     /// form title, Path Reveal of the ribbon strands and the form fields staggered in. Fields are usable at once:
     /// the stagger only moves them, it never delays focus or typing.
     /// </summary>
     private void PlayEditorial(bool firstLoad)
     {
-        const int wipe = 1300;
-        MotionFx.TypeWipe(ArtLineOne, firstLoad ? 140 : 0, wipe);
-        MotionFx.TypeWipe(ArtLineTwo, (firstLoad ? 140 : 0) + (int)(wipe * .13), wipe);
+        MotionFx.GlyphDecode(ArtLineOne, durationMs: 900);
+        MotionFx.GlyphDecode(ArtLineTwo, durationMs: 1050);
         MotionFx.GlyphDecode(FormTitle, durationMs: 1000);
         if (firstLoad) ArtWaves.Reveal(1100, 40);
         var fields = new List<UIElement>();
