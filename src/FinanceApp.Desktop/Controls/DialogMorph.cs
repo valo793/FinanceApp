@@ -1,3 +1,4 @@
+using Microsoft.UI;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Microsoft.UI.Composition;
@@ -66,6 +67,41 @@ public static class DialogMorph
     private static Windows.Foundation.Rect Bounds(FrameworkElement e) =>
         e.TransformToVisual(null).TransformBounds(new Windows.Foundation.Rect(0, 0, e.ActualWidth, e.ActualHeight));
 
+    private static Color FillOf(Button b) => b.Background is SolidColorBrush s ? s.Color : Color.FromArgb(0xFF, 0x25, 0x26, 0x30);
+
+    // The morph runs on the DialogFrame (the dialog's content), never on the card around it: merely taking the
+    // Composition visual of the ContentDialog's BackgroundElement makes XAML hit-test the dialog at a shifted
+    // position, so its buttons stopped responding to the pointer (leo, 11/12; HitTestReport / probe:hittest).
+    // While morphing, the card's own fill and border are made transparent (XAML properties on the dialog) and the
+    // frame's MorphSurface draws the card instead, inside the frame's clip.
+    private sealed class State
+    {
+        public required Button Source;
+        public required ContentDialog Dialog;
+        public required DialogFrame Frame;
+        public required Visual FrameVisual;
+        public required CompositionRoundedRectangleGeometry Shape;
+        public required SpriteVisual Tint;
+        public required ShapeVisual Glow;
+        public Brush? Background, BorderBrush;
+        public Microsoft.UI.Xaml.Media.Shadow? CardShadow;
+        public Border? Card;
+        public bool Closing;
+        public List<(DependencyObject Element, Brush Brush)> Painted { get; } = [];
+    }
+
+    private static void SetBackground(DependencyObject e, Brush? b)
+    {
+        switch (e)
+        {
+            case Panel p: p.Background = b; break;
+            case Border bd: bd.Background = b; break;
+            case Control c: c.Background = b; break;
+        }
+    }
+
+    private static readonly ConditionalWeakTable<ContentDialog, State> States = new();
+
     private static Border? Card(DependencyObject from)
     {
         for (var p = VisualTreeHelper.GetParent(from); p is not null; p = VisualTreeHelper.GetParent(p))
@@ -73,70 +109,101 @@ public static class DialogMorph
         return null;
     }
 
-    private static Color FillOf(Button b) => b.Background is SolidColorBrush s ? s.Color : Color.FromArgb(0xFF, 0x25, 0x26, 0x30);
-
-    private sealed class State
-    {
-        public required Button Source;
-        public required Border CardBorder;
-        public required Visual Card;
-        public required CompositionRoundedRectangleGeometry Shape;
-        public required SpriteVisual Tint;
-        public required ShapeVisual Glow;
-        public required ContainerVisual Layer;
-        public bool Closing;
-    }
-
-    private static readonly ConditionalWeakTable<ContentDialog, State> States = new();
-
     /// <summary>
     /// Runs the open morph if a source button was captured for <paramref name="dialog"/>. Returns false when it
-    /// cannot (no source, reduced motion, card not measured): the caller then uses its regular entrance.
+    /// cannot (no source, reduced motion, frame not measured): the caller then uses its regular entrance.
     /// </summary>
-    public static bool TryOpen(ContentDialog dialog, FrameworkElement content)
+    public static bool TryOpen(ContentDialog dialog, DialogFrame frame)
     {
         if (!Motion.AnimationsEnabled || !Sources.TryGetValue(dialog, out var source)) return false;
         Sources.Remove(dialog);
-        if (content.XamlRoot is null || !Usable(source, content.XamlRoot) || Card(content) is not { } cardBorder) return false;
-        if (cardBorder.ActualWidth < 40 || cardBorder.ActualHeight < 40) return false;
+        if (frame.XamlRoot is null || !Usable(source, frame.XamlRoot)) return false;
+        if (frame.ActualWidth < 40 || frame.ActualHeight < 40) return false;
 
-        var b = Bounds(source);
-        var s = Bounds(cardBorder);
-        var card = ElementCompositionPreview.GetElementVisual(cardBorder);
-        var c = card.Compositor;
-        float sw = (float)cardBorder.ActualWidth, sh = (float)cardBorder.ActualHeight;
-        var sourceRadius = (float)Math.Min(source.CornerRadius.TopLeft > 0 ? source.CornerRadius.TopLeft : b.Height / 2, b.Height / 2);
-        var cardRadius = (float)cardBorder.CornerRadius.TopLeft;
+        var fv = ElementCompositionPreview.GetElementVisual(frame);
+        var c = fv.Compositor;
+        float w = (float)frame.ActualWidth, h = (float)frame.ActualHeight;
+        var radius = (float)dialog.CornerRadius.TopLeft;
+        frame.MorphSurfacePart.CornerRadius = dialog.CornerRadius;
 
-        // Clip: a rounded rectangle centred in the card, growing from the button's size to the card's.
         var shape = c.CreateRoundedRectangleGeometry();
-        card.Clip = c.CreateGeometricClip(shape);
-        ElementCompositionPreview.SetIsTranslationEnabled(cardBorder, true);
-
-        // Overlay above the card's content: the button's fill (fades out) and the border light (runs at the end).
-        var layer = c.CreateContainerVisual();
-        layer.Size = new Vector2(sw, sh);
         var tint = c.CreateSpriteVisual();
-        tint.Size = new Vector2(sw, sh);
+        tint.Size = new Vector2(w, h);
         tint.Brush = c.CreateColorBrush(FillOf(source));
+        var glow = BuildGlow(c, w, h, radius);
+        var layer = c.CreateContainerVisual();
+        layer.Size = new Vector2(w, h);
         layer.Children.InsertAtTop(tint);
-        var glow = BuildGlow(c, sw, sh, cardRadius);
         layer.Children.InsertAtTop(glow);
-        ElementCompositionPreview.SetElementChildVisual(cardBorder, layer);
+        ElementCompositionPreview.SetElementChildVisual(frame.MorphOverlayPart, layer);
 
-        // The card's own shadow is not clipped by the morph clip and showed as a full-size ghost: drop it while the
-        // card is morphing and give it back once it has settled.
-        var savedShadow = cardBorder.Shadow;
-        cardBorder.Shadow = null;
-        var state = new State { Source = source, CardBorder = cardBorder, Card = card, Shape = shape, Tint = tint, Glow = glow, Layer = layer };
-        States.AddOrUpdate(dialog, state);
+        var st = new State { Source = source, Dialog = dialog, Frame = frame, FrameVisual = fv, Shape = shape, Tint = tint, Glow = glow, Card = Card(frame) };
+        States.AddOrUpdate(dialog, st);
+        HideCard(st, true);
         dialog.Closing += Dialog_Closing;
-
         ElementCompositionPreview.GetElementVisual(source).Opacity = 0; // the button "is" the dialog now
 
-        var from = new Morph(b, s, sw, sh, sourceRadius, cardRadius);
-        Animate(state, content, from, opening: true, OpenMs, onDone: () => { if (!state.Closing) cardBorder.Shadow = savedShadow; RunGlow(state); });
+        Animate(st, Geometry(st), opening: true, OpenMs, onDone: () =>
+        {
+            if (st.Closing) return;
+            Settle(st);
+            HideCard(st, false);
+            RunGlow(st);
+        });
         return true;
+    }
+
+    private static Morph Geometry(State st) => new(Bounds(st.Source), Bounds(st.Frame), (float)st.Frame.ActualWidth, (float)st.Frame.ActualHeight,
+        (float)Math.Min(st.Source.CornerRadius.TopLeft > 0 ? st.Source.CornerRadius.TopLeft : st.Source.ActualHeight / 2, st.Source.ActualHeight / 2),
+        (float)st.Dialog.CornerRadius.TopLeft);
+
+    /// <summary>Card fill/border/shadow off (the frame's surface stands in) or back on. XAML properties only.</summary>
+    private static void HideCard(State st, bool hide)
+    {
+        if (hide)
+        {
+            if (st.Card is { } card)
+            {
+                // XAML properties on the card element itself (the template does not track the dialog's Background).
+                st.Background ??= card.Background;
+                st.BorderBrush ??= card.BorderBrush;
+                card.Background = new SolidColorBrush(Colors.Transparent);
+                card.BorderBrush = new SolidColorBrush(Colors.Transparent);
+                // The template paints the dialog surface on more than the card (e.g. the dialog-space grid between
+                // card and content): clear every painted ancestor between the frame and the card.
+                if (st.Painted.Count == 0)
+                    for (var p = VisualTreeHelper.GetParent(st.Frame); p is not null && !ReferenceEquals(p, card); p = VisualTreeHelper.GetParent(p))
+                    {
+                        if (p is Panel { Background: not null } panel) st.Painted.Add((panel, panel.Background));
+                        else if (p is Border { Background: not null } border) st.Painted.Add((border, border.Background));
+                        else if (p is Control { Background: not null } control) st.Painted.Add((control, control.Background));
+                    }
+                foreach (var (e, _) in st.Painted) SetBackground(e, null);
+                st.CardShadow ??= card.Shadow;
+                card.Shadow = null;
+            }
+            st.Frame.MorphSurfacePart.Opacity = 1;
+        }
+        else
+        {
+            if (st.Card is { } card)
+            {
+                card.Background = st.Background;
+                card.BorderBrush = st.BorderBrush;
+                foreach (var (e, b) in st.Painted) SetBackground(e, b);
+                card.Shadow = st.CardShadow;
+            }
+            st.Frame.MorphSurfacePart.Opacity = 0;
+        }
+    }
+
+    private static void Settle(State st)
+    {
+        st.FrameVisual.StopAnimation("Translation");
+        st.FrameVisual.Properties.InsertVector3("Translation", Vector3.Zero);
+        st.FrameVisual.Clip = null;
+        ElementCompositionPreview.GetElementVisual(st.Frame.MorphContentPart).Opacity = 1;
+        st.Tint.Opacity = 0;
     }
 
     private readonly record struct Morph(Windows.Foundation.Rect Button, Windows.Foundation.Rect Card, float W, float H, float ButtonRadius, float CardRadius)
@@ -148,9 +215,9 @@ public static class DialogMorph
         public Vector2 StartOffset => new((W - (float)Button.Width) / 2, (H - (float)Button.Height) / 2);
     }
 
-    private static void Animate(State st, FrameworkElement content, Morph m, bool opening, int ms, Action? onDone)
+    private static void Animate(State st, Morph m, bool opening, int ms, Action? onDone)
     {
-        var c = st.Card.Compositor;
+        var c = st.FrameVisual.Compositor;
         // Container transform: an in-out curve, so the first frames stay near the button (the template is still
         // fading the dialog in) and the card settles softly; fades keep the reference ease.
         var ease = Motion.Ease(c);
@@ -177,6 +244,8 @@ public static class DialogMorph
             return k;
         }
 
+        ElementCompositionPreview.SetIsTranslationEnabled(st.Frame, true);
+        st.FrameVisual.Clip = c.CreateGeometricClip(st.Shape);
         var full = new Vector2(m.W, m.H);
         var move = c.CreateVector3KeyFrameAnimation();
         move.InsertKeyFrame(0f, opening ? m.StartTranslation : Vector3.Zero);
@@ -184,11 +253,11 @@ public static class DialogMorph
         move.Duration = dur;
 
         var batch = c.CreateScopedBatch(CompositionBatchTypes.Animation);
-        st.Card.StartAnimation("Translation", move);
+        st.FrameVisual.StartAnimation("Translation", move);
         st.Shape.StartAnimation("Size", V2(m.StartSize, full));
         st.Shape.StartAnimation("Offset", V2(m.StartOffset, Vector2.Zero));
         st.Shape.StartAnimation("CornerRadius", V2(new Vector2(m.ButtonRadius), new Vector2(m.CardRadius)));
-        var contentVisual = ElementCompositionPreview.GetElementVisual(content);
+        var contentVisual = ElementCompositionPreview.GetElementVisual(st.Frame.MorphContentPart);
         if (opening)
         {
             // Button fill gives way between 15 % and 60 %; the content arrives from 35 % to 90 %.
@@ -203,7 +272,6 @@ public static class DialogMorph
         batch.End();
         batch.Completed += (_, _) => onDone?.Invoke();
     }
-
     // ───── border light ─────
 
     private static ShapeVisual BuildGlow(Compositor c, float w, float h, float radius)
@@ -261,8 +329,7 @@ public static class DialogMorph
         if (!States.TryGetValue(dialog, out var st)) return;
         States.Remove(dialog);
         st.Closing = true;
-        var content = dialog.Content as FrameworkElement;
-        var root = st.CardBorder.XamlRoot;
+        var root = st.Frame.XamlRoot;
         var sourceVisual = ElementCompositionPreview.GetElementVisual(st.Source);
 
         void Restore()
@@ -270,29 +337,28 @@ public static class DialogMorph
             try
             {
                 sourceVisual.Opacity = 1;
-                ElementCompositionPreview.SetElementChildVisual(st.CardBorder, null);
-                st.Card.Clip = null;
-                st.Card.Properties.InsertVector3("Translation", Vector3.Zero);
+                ElementCompositionPreview.SetElementChildVisual(st.Frame.MorphOverlayPart, null);
+                Settle(st);
+                st.FrameVisual.Opacity = 1;
+                HideCard(st, false);
             }
             catch (Exception) { }
         }
 
-        if (!Motion.AnimationsEnabled || content is null || root is null || !Usable(st.Source, root))
+        if (!Motion.AnimationsEnabled || root is null || !Usable(st.Source, root))
         {
-            sourceVisual.Opacity = 1;
-            return; // regular close; the button simply comes back
+            Restore(); // regular close; the button simply comes back
+            return;
         }
 
         var deferral = args.GetDeferral();
-        st.CardBorder.Shadow = null;
-        var m = new Morph(Bounds(st.Source), Bounds(st.CardBorder), (float)st.CardBorder.ActualWidth, (float)st.CardBorder.ActualHeight,
-            (float)Math.Min(st.Source.CornerRadius.TopLeft > 0 ? st.Source.CornerRadius.TopLeft : st.Source.ActualHeight / 2, st.Source.ActualHeight / 2),
-            (float)st.CardBorder.CornerRadius.TopLeft);
+        st.Glow.Opacity = 0;
+        HideCard(st, true);
         // The card ends exactly on the button: hand back to the real button and close without the template fade.
-        Animate(st, content, m, opening: false, CloseMs, onDone: () =>
+        Animate(st, Geometry(st), opening: false, CloseMs, onDone: () =>
         {
             sourceVisual.Opacity = 1;
-            st.Card.Opacity = 0;
+            st.FrameVisual.Opacity = 0;
             dialog.Closed += Reset;
             deferral.Complete();
         });
@@ -300,8 +366,7 @@ public static class DialogMorph
         void Reset(ContentDialog d, ContentDialogClosedEventArgs _)
         {
             d.Closed -= Reset;
-            Restore();
-            st.Card.Opacity = 1; // a dialog instance shown again starts clean
+            Restore(); // a dialog instance shown again starts clean
         }
     }
 }

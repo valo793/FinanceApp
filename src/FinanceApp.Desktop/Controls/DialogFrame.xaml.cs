@@ -57,6 +57,10 @@ public sealed partial class DialogFrame : UserControl
         Footer.Margin = new Thickness(0, 16, 0, 0);
     }
 
+    internal Border MorphSurfacePart => MorphSurface;
+    internal Border MorphOverlayPart => MorphOverlay;
+    internal FrameworkElement MorphContentPart => Root;
+
     public event EventHandler<DialogPrimaryEventArgs>? PrimaryRequested;
 
     public object? Body

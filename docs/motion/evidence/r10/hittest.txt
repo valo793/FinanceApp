@@ -1,0 +1,7 @@
+probe:hittest antes da correção (Sair, morph a partir do botão), 1440×900:
+FAIL 'Cancelar' at (762,535) top=(nothing)  — área de clique real (1176,824)-(1264,864)
+FAIL 'Sair'     at (888,535) top=(nothing)  — área de clique real (1288,824)-(1400,864)
+
+Isolamento: Desativado e Reduzido OK; morph desligado OK; só obter o visual de Composition do BackgroundElement do ContentDialog já basta para falhar.
+
+Depois da correção (morph no DialogFrame), 1440×900: Sair, Atalhos de teclado, Nova receita, Novo gasto, Nova categoria, Nova fonte, Nova conta, Nova recorrência, Novo investimento — "all buttons are the topmost hit target". 1280×720: Sair, Nova receita, Nova categoria, Nova conta, Novo investimento — idem.

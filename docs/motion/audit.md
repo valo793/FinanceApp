@@ -289,3 +289,8 @@ O papel ocupa uma metade inteira da janela (de ponta a ponta, sem margem nem can
 Halo de foco dos campos (`MicroFx.FieldTrace`): de 9 px para 3 px (alfa 0x40) em todos os formulários, porque o halo maior era cortado pelos contêineres. O formulário do login ganhou 4 px de folga lateral (o ScrollViewer recorta o conteúdo).
 
 Evidência em `evidence/r9/` (1280, 1440, 1920, Reduzido).
+## Rodada 10 — botões dos popups sem resposta (11/12)
+
+Regressão da rodada 7: com o morph botão → popup, os botões dos diálogos não recebiam o clique do mouse (UI Automation Invoke funcionava, por isso as capturas não pegaram). Causa: obter o visual de Composition do `BackgroundElement` do ContentDialog (o cartão) faz o XAML testar o clique do diálogo numa posição deslocada. Correção: o morph agora anima só o `DialogFrame` (translação + clip arredondado), e o cartão some por propriedades XAML (fundo, borda e sombra transparentes, inclusive dos painéis pintados entre o cartão e o frame) enquanto o `MorphSurface` do frame desenha o cartão; no fim tudo volta e o clip sai. Visual igual ao anterior.
+
+Regressão: `probe:hittest` (DEBUG, `Controls/HitTestReport.cs`) confere, para cada botão dos popups abertos (ou da página, sem popup), se ele é o alvo do clique no seu centro, e grava em `%LOCALAPPDATA%\FinanceApp\Logs\probe-hittest.txt`. Rodar depois de qualquer mudança de motion em diálogos. Evidência em `evidence/r10/`.

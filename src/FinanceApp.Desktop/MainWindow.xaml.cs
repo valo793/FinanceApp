@@ -332,6 +332,13 @@ public sealed partial class MainWindow : Window
             case "unfield":
                 if (MicroFx.FindField(arg) is { } fieldOff) MicroFx.FieldTo(fieldOff, false);
                 break;
+            case "hittest":
+                // hittest — for every button in the open dialogs/popups, is that button the topmost pointer hit
+                // target at its centre? (UIA Invoke bypasses hit-testing, so it cannot catch an overlay.) Nothing is
+                // clicked. Result in %LOCALAPPDATA%\FinanceApp\Logs\probe-hittest.txt.
+                System.IO.File.AppendAllText(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FinanceApp", "Logs", "probe-hittest.txt"),
+                    HitTestReport.Run(Content.XamlRoot));
+                break;
             case "go":
             {
                 // go:<Kind>:<tag> — dock navigation with one catalogue transition, without saving the preference.

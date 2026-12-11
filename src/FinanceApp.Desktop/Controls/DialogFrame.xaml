@@ -6,6 +6,9 @@
     <!-- Modal chrome from docs/design/figma/Modal/*.png:
          eyebrow + 36 px title, round close button, horizontal body, footer with required-fields note,
          Cancelar (raised) and the pink primary action. Measurements are Figma px ÷ 2. -->
+    <Grid x:Name="MorphHost">
+    <!-- Button → dialog morph surface: stands in for the card while the dialog grows out of a button (DialogMorph). The card itself (ContentDialog BackgroundElement) is never animated: touching its Composition visual breaks pointer hit-testing in the dialog. -->
+    <Border x:Name="MorphSurface" Opacity="0" IsHitTestVisible="False" Background="{StaticResource FaSurfaceBrush}" BorderBrush="{StaticResource FaLineBrush}" BorderThickness="1" />
     <Grid x:Name="Root" Padding="32,34,32,32" RowSpacing="0" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -45,5 +48,7 @@
                 <Button x:Name="PrimaryButton" Style="{StaticResource FaPrimaryButton}" MinWidth="120" Click="Primary_Click" />
             </StackPanel>
         </Grid>
+    </Grid>
+    <Border x:Name="MorphOverlay" IsHitTestVisible="False" />
     </Grid>
 </UserControl>
