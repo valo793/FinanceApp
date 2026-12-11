@@ -9,7 +9,7 @@ O ciclo completo foi ensaiado num PostgreSQL 16 local: versão atual do staging 
 ## 1. Publicar as imagens
 
 1. Junte o branch `ui/figma-fidelity` na `main` e envie. O workflow **FinanceApp release** monta as imagens.
-2. Espere `linux`, `publish` e `scan` ficarem verdes. Não continue com o `scan` vermelho.
+2. Espere `linux`, `publish` e `scan` ficarem verdes. Não continue com o `scan` vermelho. O alerta alto conhecido, do `Microsoft.Bcl.Cryptography` 10.0.2 (GHSA-jhxf-6qff-p2jg), já foi resolvido com a versão 10.0.16.
 3. Baixe o artefato `release-metadata`. O `release.json` traz os dois endereços com digest, usados no passo 2.
 
 ## 2. Preparar a VM
@@ -119,6 +119,27 @@ Por último, abra o app no Windows e confira a Carteira e as Transações.
 
 Nos próximos `docker compose up`, inclua sempre `--file "$NEW"`.
 
+## Opcional: apagar os dados fictícios do cadastro antigo
+
+Contas criadas antes desta versão nasceram com ativos e lançamentos inventados (Petrobras, Itaú, Bitcoin, um salário de R$ 8.000). Eles distorcem as análises. O `demo-cleanup.sql` apaga só o que continua igual ao original, só na conta informada. Ativo em que você mexeu fica.
+
+Faça isto depois do passo 6, com um backup novo (repita o passo 3). Copie o arquivo para a VM e simule primeiro:
+
+```bash
+sql -v email=SEU_EMAIL < demo-cleanup.sql
+```
+
+A simulação lista o que sairia e não altera nada. Se a lista estiver certa, apague:
+
+```bash
+sql -v email=SEU_EMAIL -v apply=yes < demo-cleanup.sql
+```
+
+Não há como desfazer, a não ser pelo backup. Duas coisas ficam para você:
+
+- O saldo inicial de R$ 50.000 da conta "Corretora XP" também era inventado. Corrija-o pelo app.
+- O gráfico antigo de patrimônio ainda guarda saldos diários calculados com os dados fictícios. As análises novas não usam esse histórico.
+
 ## Voltar a versão
 
 Use esta opção na maioria dos casos. A versão antiga funciona com o banco novo, então só as imagens voltam.
@@ -160,5 +181,6 @@ $COMPOSE --file "$OLD" up --detach --no-deps --no-build --pull never api worker
 |---|---|
 | `migration.sql` | O mesmo conteúdo da migração do EF, para leitura. O passo 5 já a aplica. Se preferir aplicar este arquivo à mão, rode o passo 5 depois mesmo assim, porque ele também preenche as posições |
 | `rollback.sql` | Desfaz a migração |
+| `demo-cleanup.sql` | Opcional: apaga os dados fictícios de uma conta. Simula por padrão |
 
 Para só listar o que o preenchimento faria, depois da migração: `$COMPOSE --file "$NEW" run --rm --no-deps migrate --backfill-analytics --dry-run`.
