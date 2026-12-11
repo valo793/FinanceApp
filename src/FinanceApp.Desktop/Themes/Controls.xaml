@@ -140,6 +140,7 @@
         <Setter Property="Padding" Value="16,6,16,7" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontFamily" Value="{StaticResource FaFontText}" />
+        <Setter Property="fa:MicroFx.TooltipReveal" Value="True" />
     </Style>
     <Style TargetType="FlyoutPresenter">
         <Setter Property="Background" Value="{StaticResource FaRaisedBrush}" />
@@ -309,6 +310,7 @@
         <Setter Property="CornerRadius" Value="{StaticResource FaRadiusField}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Padding" Value="16,12,16,12" />
+        <Setter Property="fa:MicroFx.FieldTrace" Value="True" />
     </Style>
     <Style TargetType="PasswordBox">
         <Setter Property="MinHeight" Value="47" />
@@ -317,6 +319,7 @@
         <Setter Property="CornerRadius" Value="{StaticResource FaRadiusField}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Padding" Value="16,12,16,12" />
+        <Setter Property="fa:MicroFx.FieldTrace" Value="True" />
     </Style>
     <Style TargetType="NumberBox">
         <Setter Property="MinHeight" Value="47" />
@@ -332,6 +335,8 @@
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="Padding" Value="16,5,0,7" />
         <Setter Property="fa:InlineChevron.IsEnabled" Value="True" />
+        <Setter Property="fa:MicroFx.FieldTrace" Value="True" />
+        <Setter Property="fa:MicroFx.Dropdown" Value="True" />
     </Style>
     <Style TargetType="CalendarDatePicker">
         <Setter Property="MinHeight" Value="47" />
@@ -346,6 +351,7 @@
         <Setter Property="Foreground" Value="{StaticResource FaMutedBrush}" />
         <Setter Property="MinHeight" Value="28" />
         <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="fa:MicroFx.DrawCheck" Value="True" />
     </Style>
     <!-- Figma 09 / Sistema de componentes: 48×26 pill track with a large round knob (20) that glides on the
          COMPOSE ease. Hover brightens the track, press squashes the knob, keyboard focus draws the pink ring. -->
@@ -387,11 +393,13 @@
                                 <VisualStateGroup.Transitions>
                                     <VisualTransition To="On"><Storyboard>
                                         <DoubleAnimationUsingKeyFrames Storyboard.TargetName="KnobTranslateTransform" Storyboard.TargetProperty="X"><SplineDoubleKeyFrame KeyTime="0:0:0.24" Value="22" KeySpline="0.22,1 0.36,1" /></DoubleAnimationUsingKeyFrames>
+                                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="KnobScale" Storyboard.TargetProperty="ScaleX"><SplineDoubleKeyFrame KeyTime="0:0:0.09" Value="1.4" KeySpline="0.22,1 0.36,1" /><SplineDoubleKeyFrame KeyTime="0:0:0.28" Value="1" KeySpline="0.22,1 0.36,1" /></DoubleAnimationUsingKeyFrames><DoubleAnimationUsingKeyFrames Storyboard.TargetName="KnobScale" Storyboard.TargetProperty="ScaleY"><SplineDoubleKeyFrame KeyTime="0:0:0.09" Value="0.86" KeySpline="0.22,1 0.36,1" /><SplineDoubleKeyFrame KeyTime="0:0:0.28" Value="1" KeySpline="0.22,1 0.36,1" /></DoubleAnimationUsingKeyFrames>
                                         <DoubleAnimationUsingKeyFrames Storyboard.TargetName="TrackOn" Storyboard.TargetProperty="Opacity"><SplineDoubleKeyFrame KeyTime="0:0:0.24" Value="1" KeySpline="0.22,1 0.36,1" /></DoubleAnimationUsingKeyFrames>
                                         <ColorAnimationUsingKeyFrames Storyboard.TargetName="KnobFill" Storyboard.TargetProperty="Color"><SplineColorKeyFrame KeyTime="0:0:0.24" Value="#101116" KeySpline="0.22,1 0.36,1" /></ColorAnimationUsingKeyFrames>
                                     </Storyboard></VisualTransition>
                                     <VisualTransition To="Off"><Storyboard>
                                         <DoubleAnimationUsingKeyFrames Storyboard.TargetName="KnobTranslateTransform" Storyboard.TargetProperty="X"><SplineDoubleKeyFrame KeyTime="0:0:0.24" Value="0" KeySpline="0.22,1 0.36,1" /></DoubleAnimationUsingKeyFrames>
+                                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="KnobScale" Storyboard.TargetProperty="ScaleX"><SplineDoubleKeyFrame KeyTime="0:0:0.09" Value="1.4" KeySpline="0.22,1 0.36,1" /><SplineDoubleKeyFrame KeyTime="0:0:0.28" Value="1" KeySpline="0.22,1 0.36,1" /></DoubleAnimationUsingKeyFrames><DoubleAnimationUsingKeyFrames Storyboard.TargetName="KnobScale" Storyboard.TargetProperty="ScaleY"><SplineDoubleKeyFrame KeyTime="0:0:0.09" Value="0.86" KeySpline="0.22,1 0.36,1" /><SplineDoubleKeyFrame KeyTime="0:0:0.28" Value="1" KeySpline="0.22,1 0.36,1" /></DoubleAnimationUsingKeyFrames>
                                         <DoubleAnimationUsingKeyFrames Storyboard.TargetName="TrackOn" Storyboard.TargetProperty="Opacity"><SplineDoubleKeyFrame KeyTime="0:0:0.24" Value="0" KeySpline="0.22,1 0.36,1" /></DoubleAnimationUsingKeyFrames>
                                         <ColorAnimationUsingKeyFrames Storyboard.TargetName="KnobFill" Storyboard.TargetProperty="Color"><SplineColorKeyFrame KeyTime="0:0:0.24" Value="#B1ABB8" KeySpline="0.22,1 0.36,1" /></ColorAnimationUsingKeyFrames>
                                     </Storyboard></VisualTransition>

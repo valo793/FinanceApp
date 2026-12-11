@@ -118,10 +118,10 @@
                                 </Grid>
                                 <StackPanel Orientation="Horizontal" Spacing="2">
                                     <TextBlock x:Name="HistoryCaption" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource FaMutedBrush}" Text="Histórico em formação ·" Margin="0,0,4,0" />
-                                    <Button x:Name="Range1M" Content="1M" Tag="1M" Style="{StaticResource FaChipButton}" Click="Range_Click" />
-                                    <Button x:Name="Range3M" Content="3M" Tag="3M" Style="{StaticResource FaChipButton}" Click="Range_Click" />
-                                    <Button x:Name="Range1Y" Content="1A" Tag="1Y" Style="{StaticResource FaChipButton}" Click="Range_Click" />
-                                    <Button x:Name="RangeAll" Content="Tudo" Tag="ALL" Style="{StaticResource FaChipButton}" Click="Range_Click" />
+                                    <Button x:Name="Range1M" Content="1M" Tag="1M" Style="{StaticResource FaChipButton}" fa:MicroFx.Hover="Fill" Click="Range_Click" />
+                                    <Button x:Name="Range3M" Content="3M" Tag="3M" Style="{StaticResource FaChipButton}" fa:MicroFx.Hover="Fill" Click="Range_Click" />
+                                    <Button x:Name="Range1Y" Content="1A" Tag="1Y" Style="{StaticResource FaChipButton}" fa:MicroFx.Hover="Fill" Click="Range_Click" />
+                                    <Button x:Name="RangeAll" Content="Tudo" Tag="ALL" Style="{StaticResource FaChipButton}" fa:MicroFx.Hover="Fill" Click="Range_Click" />
                                 </StackPanel>
                             </StackPanel>
                         </Border>

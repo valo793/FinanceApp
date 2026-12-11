@@ -18,8 +18,17 @@
                 <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="12" CharacterSpacing="0" Text="CONFIGURAÇÕES / FEITO PARA VOCÊ" />
                 <TextBlock x:Name="Headline" Style="{StaticResource FaTitleText}" Text="Seu espaço, suas preferências." />
             </StackPanel>
-            <Button x:Name="SaveButton" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Height="46" Padding="20,0"
-                    Style="{StaticResource FaPrimaryButton}" fa:MotionFx.Magnetic="True" Content="Salvar alterações" Click="SaveSettings_Click" />
+            <!-- Save Sync (reference CONFIRM "save"): Não salvo → Salvando… → Salvo, following the real save. -->
+            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Orientation="Horizontal" Spacing="14">
+                <Border x:Name="SaveBadge" VerticalAlignment="Center" CornerRadius="12" Padding="11,6,12,7" Background="#1AF4EFE7">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Ellipse x:Name="SaveSignal" Width="7" Height="7" VerticalAlignment="Center" Fill="#CE3177" />
+                        <TextBlock x:Name="SaveText" FontSize="12" Foreground="{StaticResource FaSoftBrush}" Text="Salvo" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+                <Button x:Name="SaveButton" Height="46" Padding="20,0"
+                        Style="{StaticResource FaPrimaryButton}" fa:MotionFx.Magnetic="True" Content="Salvar alterações" Click="SaveSettings_Click" />
+            </StackPanel>
         </Grid>
 
         <Grid x:Name="Body" Grid.Row="1" ColumnSpacing="25">
@@ -34,11 +43,11 @@
                     <TextBlock Margin="0,18,0,0" FontSize="15" TextWrapping="Wrap" Foreground="{StaticResource FaOnPaperBrush}"
                                Text="Ajuste a experiência sem perder de vista o que importa." />
                     <StackPanel x:Name="IndexLinks" Margin="-8,18,0,0" Spacing="10">
-                        <Button Tag="1" Style="{StaticResource FaLinkButton}" Foreground="{StaticResource FaOnPaperBrush}" FontSize="15" Click="Index_Click"
+                        <Button Tag="1" Style="{StaticResource FaLinkButton}" fa:MicroFx.Hover="Underline" Foreground="{StaticResource FaOnPaperBrush}" FontSize="15" Click="Index_Click"
                                 Content="01  Aparência" AutomationProperties.Name="Ir para Aparência" />
-                        <Button Tag="2" Style="{StaticResource FaLinkButton}" Foreground="{StaticResource FaOnPaperBrush}" FontSize="15" Click="Index_Click"
+                        <Button Tag="2" Style="{StaticResource FaLinkButton}" fa:MicroFx.Hover="Underline" Foreground="{StaticResource FaOnPaperBrush}" FontSize="15" Click="Index_Click"
                                 Content="02  Dashboard e privacidade" AutomationProperties.Name="Ir para Dashboard e privacidade" />
-                        <Button Tag="3" Style="{StaticResource FaLinkButton}" Foreground="{StaticResource FaOnPaperBrush}" FontSize="15" Click="Index_Click"
+                        <Button Tag="3" Style="{StaticResource FaLinkButton}" fa:MicroFx.Hover="Underline" Foreground="{StaticResource FaOnPaperBrush}" FontSize="15" Click="Index_Click"
                                 Content="03  Segurança de acesso" AutomationProperties.Name="Ir para Segurança de acesso" />
                     </StackPanel>
                 </StackPanel>

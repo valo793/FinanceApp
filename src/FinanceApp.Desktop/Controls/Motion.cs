@@ -355,7 +355,8 @@ public static class Motion
     /// </summary>
     public static void PrivacyReveal(params UIElement?[] elements)
     {
-        if (!FadesEnabled) return;
+        // Ctrl+H runs a whole-window Palette Dissolve; a second, local fade would dim the figures under it.
+        if (!FadesEnabled || MicroFx.DissolveActive) return;
         foreach (var el in elements)
         {
             if (el is null) continue;

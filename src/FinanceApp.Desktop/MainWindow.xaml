@@ -149,10 +149,11 @@
             </Border>
         </Grid>
 
-        <Grid x:Name="ToastHost" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,92,48,0">
+        <!-- Toast Stack (InfoBarService): newest first, at most three; GlobalInfoBar is only the style template. -->
+        <StackPanel x:Name="ToastHost" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,92,48,0" Spacing="10" Width="420">
             <InfoBar x:Name="GlobalInfoBar" IsOpen="False" Severity="Informational" IsIconVisible="True" Message="" MaxWidth="420"
                      Background="{StaticResource FaRaisedBrush}" Foreground="{StaticResource FaInkBrush}" CornerRadius="16" />
-        </Grid>
+        </StackPanel>
 
         <!-- Transition layer (Split Curtain, Continuous Track bitmaps, Shared Highlight): MotionFx.Layer. -->
         <Grid x:Name="FxLayer" IsHitTestVisible="False" />

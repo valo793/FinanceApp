@@ -283,11 +283,11 @@ public sealed partial class InvestmentsPage : Page
         if (points.Count > 1 && points.First().Value > 0)
         {
             var change = (points.Last().Value - points.First().Value) / points.First().Value * 100;
-            HistoryCaption.Text = $"Histórico {(change >= 0 ? "+" : "−")}{Math.Abs(change).ToString("N2", PtBr)}% ·";
+            SetHistoryCaption($"Histórico {(change >= 0 ? "+" : "−")}{Math.Abs(change).ToString("N2", PtBr)}% ·");
         }
         else
         {
-            HistoryCaption.Text = "Histórico em formação ·";
+            SetHistoryCaption("Histórico em formação ·");
         }
         foreach (var chip in new[] { Range1M, Range3M, Range1Y, RangeAll })
         {
@@ -549,6 +549,14 @@ public sealed partial class InvestmentsPage : Page
     }
 
     // ───────────── Range / rebalance ─────────────
+
+    // Digit Roll on the period figure: up when the change grew, down when it shrank.
+    private void SetHistoryCaption(string value)
+    {
+        var from = MicroFx.NumberIn(HistoryCaption.Text); var to = MicroFx.NumberIn(value);
+        if (from is null || to is null || !HistoryCaption.IsLoaded) { HistoryCaption.Text = value; return; }
+        MicroFx.RollText(HistoryCaption, value, to >= from ? 1 : -1);
+    }
 
     private void Range_Click(object sender, RoutedEventArgs e)
     {

@@ -103,3 +103,25 @@ round 3 replaces them as follows. Per-item classification of the whole brief: `a
 Metric count now runs on a 16 ms dispatcher timer (not `CompositionTarget.Rendering`, which pauses while the window is occluded and
 left figures stuck mid-count, sometimes at "R$ 0,00"); a recount that interrupts another resumes from the shown value and always ends on
 the exact text.
+## Round 4 — micro-interactions and remaining transitions (11/12)
+
+| Effect | Behaviour | Where |
+|---|---|---|
+| Accent Fill | pink fill scaleX 0→1 from the left, 600 ms (.2,.8,.2,1); label turns ink | `Hover="Fill"` (Carteira range chips) |
+| Kinetic Underline | 4 px pink line scaleX from the left, 450 ms | `Hover="Underline"` (Settings index) |
+| Border Trace | 3 px top line from the left, bottom from the right, 580 ms | `Hover="Border"` (Exportar); field focus |
+| Focus Glow | 9 px ring #F34F99 at 15 %, fades with the trace | TextBox, PasswordBox, ComboBox |
+| Icon Arrival | ↗ arrives from −19 px with fade, label shifts −7 | `Hover="Icon"` (Ver recorrências, Ver todas) |
+| Checkbox Draw | tick stroked along its path, 320 ms | CheckBox style |
+| Dropdown / Chevron | list unmasked top→bottom 380 ms, items 25 ms stagger; chevron 180°, 240 ms | ComboBox style |
+| Tooltip Reveal | fade, y 6→0, scale .96→1 from bottom centre, 240 ms | ToolTip style |
+| Dock magnification | icon scale ≤1.3, lift ≤6 px, cosine falloff over 130 px | dock |
+| Soft Dissolve | out d·.48 (fade, y −18, blur by 8 offset copies), in d·.52 (fade, y 18→0); d = 640 | dock navigation |
+| Palette Dissolve | snapshot of the old state fades out over the new, 620 ms | privacy mode (Ctrl+H) |
+| Digit Roll | old value out above, new in from below inside a mask (reverse when decreasing) | pending count, history caption |
+| Tile Shuffle | FLIP from old to new positions | account strip |
+| Toast Stack | newest on top, y 12→0 in 350 ms (.16,1,.3,1), FLIP for the rest, max 3, auto-dismiss 5.6 s (not errors) | `InfoBarService` |
+| Save Sync | Não salvo (#C99451 dot) / Salvando… (dot breathes 700 ms) / Salvo (#CE3177 dot, pink badge) after the API accepts | Settings |
+| Toggle Morph | knob 1.4 × .86 mid-travel, back to round on arrival | ToggleSwitch template |
+
+At Reduzido every item above becomes a 140 ms fade (or no motion); at Desativado nothing animates.

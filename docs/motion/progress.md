@@ -90,3 +90,13 @@ same algorithms (`Controls/MotionFx.cs`, `PointerFx.cs`, `SuccessMark.cs`; FxLay
 - Validated in the running app (Debug, 1440×900, signed in and signed out), Completo and Reduzido: `evidence/r3/`.
 - Idle CPU (Debug, 1440×900): Visão geral ~1 %, Contas ~2.5 %, Carteira ~3.8 % of one core, no growth over time.
 - `motion.txt` was set to Reduced only during the Reduzido capture and removed afterwards (default Completo).
+## Round 4 — remaining audit items (11/12)
+
+- Done: Kinetic Underline, Accent Fill, Border Trace, Icon Arrival, Focus Glow, Checkbox Draw, Dropdown + Chevron, Tooltip Reveal,
+  dock magnification, Soft Dissolve (dock pages), Palette Dissolve (privacy mode), Digit Roll, Tile Shuffle (FLIP), Toast Stack (3),
+  Save Sync (Settings), Toggle Morph, Event Reveal (mosaicIn). Code: `Controls/MicroFx.cs`, `Services/InfoBarService.cs`, `SettingsPage`.
+- Evaluated, not applied (reasons in `audit.md`): Chart Morph, Accordion, Progress Tape, Signal Sweep, State Sequence, Depth Stack, Iris,
+  Mosaic, Diagonal, Type Takeover. Undo stays out (API contract).
+- Fixed during validation: Magnetic `StopAnimation` crash on page unload; ComboBox chevron rotation crash (E_ACCESSDENIED).
+- Capture tool: bursts now composite popup windows (dropdown lists, tooltips).
+- Evidence: `evidence/r4/` (Completo strips and crops, `reduzido-*` for Reduced).

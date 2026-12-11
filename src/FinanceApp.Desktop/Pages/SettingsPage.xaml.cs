@@ -24,6 +24,12 @@ public sealed partial class SettingsPage : Page
             if (e.PropertyName == nameof(SettingsViewModel.MfaEnabled)) DispatcherQueue.TryEnqueue(UpdateMfaText);
         };
         Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(SaveText, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        ThemeInput.SelectionChanged += (_, _) => UpdateSync();
+        WindowModeInput.SelectionChanged += (_, _) => UpdateSync();
+        PeriodInput.SelectionChanged += (_, _) => UpdateSync();
+        ShowValuesInput.Toggled += (_, _) => UpdateSync();
+        Unloaded += (_, _) => StopBreathing();
         Loaded += async (_, _) =>
         {
             MotionFx.EditorialHeader(Header, Headline, "settings");
@@ -35,6 +41,8 @@ public sealed partial class SettingsPage : Page
             SelectComboBoxTag(WindowModeInput, ViewModel.WindowMode);
             SelectComboBoxTag(PeriodInput, ViewModel.DefaultDashboardPeriod);
             UpdateMfaText();
+            _savedState = CurrentState();
+            SetSync(SyncState.Saved, animate: false);
 
             if (this.XamlRoot?.Content is FrameworkElement root)
             {
@@ -124,13 +132,73 @@ public sealed partial class SettingsPage : Page
         ViewModel.WindowMode = (WindowModeInput.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "windowed";
         ViewModel.DefaultDashboardPeriod = (PeriodInput.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "current_month";
 
+        SetSync(SyncState.Saving);
         await ViewModel.SaveCommand.ExecuteAsync(null);
+        // "Salvo" only after the server accepted the change; a failure keeps "Não salvo".
+        if (ViewModel.ErrorMessage is null) _savedState = CurrentState();
+        UpdateSync(force: true);
 
         if (this.XamlRoot?.Content is FrameworkElement root)
         {
             root.RequestedTheme = ViewModel.Theme == "light" ? ElementTheme.Light : ElementTheme.Dark;
         }
     }
+
+    // ───────────── Save Sync ─────────────
+    // Reference (CONFIRM "save"): a badge with a signal dot. Não salvo: amber dot; Salvando…: the dot breathes
+    // (opacity 1 → .2 → 1 every .7 s); Salvo: pink dot on a pink-tinted badge. The text cross-fades between states.
+
+    private enum SyncState { Unsaved, Saving, Saved }
+    private string? _savedState;
+    private SyncState? _sync;
+
+    private string CurrentState() => string.Join("|",
+        (ThemeInput.SelectedItem as ComboBoxItem)?.Tag, (WindowModeInput.SelectedItem as ComboBoxItem)?.Tag,
+        (PeriodInput.SelectedItem as ComboBoxItem)?.Tag, ShowValuesInput.IsOn);
+
+    private void UpdateSync(bool force = false)
+    {
+        if (_savedState is null || (_sync == SyncState.Saving && !force)) return;
+        SetSync(CurrentState() == _savedState ? SyncState.Saved : SyncState.Unsaved);
+    }
+
+    private void SetSync(SyncState state, bool animate = true)
+    {
+        if (_sync == state) return;
+        _sync = state;
+        SaveText.Text = state switch { SyncState.Saving => "Salvando…", SyncState.Saved => "Salvo", _ => "Não salvo" };
+        SaveSignal.Fill = new Microsoft.UI.Xaml.Media.SolidColorBrush(state == SyncState.Unsaved
+            ? Windows.UI.Color.FromArgb(0xFF, 0xC9, 0x94, 0x51) : Windows.UI.Color.FromArgb(0xFF, 0xCE, 0x31, 0x77));
+        SaveBadge.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(state == SyncState.Saved
+            ? Windows.UI.Color.FromArgb(0x29, 0xF3, 0x4F, 0x99) : Windows.UI.Color.FromArgb(0x1A, 0xF4, 0xEF, 0xE7));
+        if (state == SyncState.Saving) StartBreathing(); else StopBreathing();
+        if (animate && Motion.FadesEnabled) MotionFx.FadeInOver(SaveText, Motion.AnimationsEnabled ? MotionTokens.Micro : MotionTokens.ReducedFade);
+    }
+
+    private void StartBreathing()
+    {
+        if (!Motion.AnimationsEnabled) return;
+        var v = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(SaveSignal);
+        var a = v.Compositor.CreateScalarKeyFrameAnimation();
+        a.InsertKeyFrame(0f, 1f);
+        a.InsertKeyFrame(.5f, .2f, v.Compositor.CreateLinearEasingFunction());
+        a.InsertKeyFrame(1f, 1f, v.Compositor.CreateLinearEasingFunction());
+        a.Duration = TimeSpan.FromMilliseconds(700);
+        a.IterationBehavior = Microsoft.UI.Composition.AnimationIterationBehavior.Forever;
+        v.StartAnimation("Opacity", a);
+    }
+
+    private void StopBreathing()
+    {
+        var v = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(SaveSignal);
+        v.StopAnimation("Opacity");
+        v.Opacity = 1;
+    }
+
+#if DEBUG
+    /// <summary>Motion probe: plays the badge states without saving anything.</summary>
+    internal void ProbeSaveSync(int step) => SetSync(step switch { 0 => SyncState.Unsaved, 1 => SyncState.Saving, _ => SyncState.Saved });
+#endif
 
     private static TextBox CodeBox() => new()
     {

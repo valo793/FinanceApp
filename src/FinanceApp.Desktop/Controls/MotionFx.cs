@@ -642,7 +642,12 @@ public static class MotionFx
         };
         fe.PointerExited += (_, _) => MagnetTo(fe, 0, 0, 400);
         fe.PointerCanceled += (_, _) => MagnetTo(fe, 0, 0, 400);
-        fe.Unloaded += (_, _) => { ElementCompositionPreview.GetElementVisual(fe).StopAnimation("Translation"); };
+        fe.Unloaded += (_, _) =>
+        {
+            // StopAnimation throws if Translation was never enabled (the pointer never touched the control).
+            ElementCompositionPreview.SetIsTranslationEnabled(fe, true);
+            try { ElementCompositionPreview.GetElementVisual(fe).StopAnimation("Translation"); } catch (ArgumentException) { }
+        };
     }
 
     internal static void MagnetTo(FrameworkElement fe, float x, float y, int ms)
@@ -809,6 +814,19 @@ public static class MotionFx
         a.InsertKeyFrame(1f, to, Motion.Ease(c));
         a.Duration = TimeSpan.FromMilliseconds(ms);
         return a;
+    }
+
+    internal static void FadeInOver(UIElement element, int ms, int delayMs = 0)
+    {
+        var v = ElementCompositionPreview.GetElementVisual(element);
+        var c = v.Compositor;
+        var a = c.CreateScalarKeyFrameAnimation();
+        a.InsertKeyFrame(0f, 0f);
+        a.InsertKeyFrame(1f, 1f, Motion.Ease(c));
+        a.Duration = TimeSpan.FromMilliseconds(ms);
+        a.DelayTime = TimeSpan.FromMilliseconds(delayMs);
+        a.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+        v.StartAnimation("Opacity", a);
     }
 
     /// <summary>The Reduzido substitute: 140 ms opacity fade.</summary>

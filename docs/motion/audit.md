@@ -42,12 +42,12 @@ A coluna "antes" é o estado depois de M1–M4 (commit `4cd88c3`), que foi o que
 ### 2. Transições de página
 | Item | Classificação | Nota |
 |---|---|---|
-| Soft Dissolve | Simplificada | Entre páginas do dock fica o stagger de entrada (rise + fade), sem o blur de 10 px nem a fase de saída da página anterior |
+| Soft Dissolve | Fiel (rodada 4) | Entre páginas do dock: a página antiga sai em d·.48 (fade, sobe 18 px, desfoque) e a nova entra em d·.52 (fade, sobe de 18 px); d = 640. O desfoque de 10 px é aproximado por 8 cópias do snapshot deslocadas 7 px (sem Win2D). Topo e dock ficam nítidos por cima (`evidence/r4/soft-dissolve-strip.png`) |
 | Continuous Track | Fiel | Ver acima; usada nas abas da Carteira e nos meses, não entre páginas do dock |
 | Sheet Lift | Fiel | Modais: translateY(106 %) e scale .96 → 1, 520 ms, a partir do topo. O raio 28 → 0 do HTML não se aplica, porque o modal continua arredondado (Figma) |
 | Shared Highlight | Fiel | Ver acima |
 | Split Curtain (pós-auth) | Fiel | Ver acima |
-| Depth Stack, Iris, Mosaic, Diagonal, Type Takeover | Não implementada | Foram avaliadas e não estão em nenhum fluxo. A tela já tem Track, Shared e Curtain como transições espaciais, e mais variantes deixariam a navegação inconsistente |
+| Depth Stack, Iris, Mosaic, Diagonal, Type Takeover | Avaliado, não aplicado | Nenhum fluxo do app pede essas transições: as trocas de página usam Soft Dissolve (dock), Track (abas e meses), Shared Highlight (card → página) e Curtain (pós-login). Depth Stack exigiria modais empilhados (só um diálogo pode ficar aberto no WinUI); Iris, Mosaic, Diagonal e Type Takeover seriam uma quinta linguagem de transição sem lugar no Figma |
 
 ### 3. Tipografia
 | Item | Classificação | Nota |
@@ -55,39 +55,39 @@ A coluna "antes" é o estado depois de M1–M4 (commit `4cd88c3`), que foi o que
 | Glyph Decode | Fiel | Ver acima |
 | Editorial Type Wipe | Fiel | Ver acima |
 | Glyph Scramble | Fiel | Ver acima |
-| Kinetic Underline | Não implementada | |
+| Kinetic Underline | Fiel (rodada 4) | `fa:MicroFx.Hover="Underline"`: linha rosa de 4 px que cresce da esquerda (scaleX, 450 ms) no hover ou foco do teclado. Índice das Configurações (`evidence/r4/kinetic-underline-strip.png`) |
 | Metric Count | Fiel | 720 ms com a curva do sistema (o HTML usa 1100 ms com 1−(1−p)³, de forma equivalente). Nunca recomeça do zero. Corrigido nesta rodada: o contador parava no meio (às vezes em "R$ 0,00") quando a janela ficava ocluída ou quando uma recontagem interrompia outra. Agora usa um timer de 16 ms que sempre termina no texto exato; validado em 3 inícios seguidos |
-| Digit Roll | Não implementada | |
+| Digit Roll | Fiel (rodada 4) | `MicroFx.RollText`: o valor antigo sai por cima e o novo entra por baixo, numa máscara (ao contrário quando diminui). Contador de pendentes das Recorrências e legenda do histórico da Carteira; só roda quando o valor muda (`evidence/r4/digit-roll-crop.png`, via probe) |
 
 ### 4. Dock
 | Item | Classificação | Nota |
 |---|---|---|
 | Indicador | Fiel | Desliza na curva do sistema (Short) |
 | Hover lift | Parcial | Camada de hover com transição; sem elevação |
-| Magnification | Não implementada | |
-| Icon Arrival | Não implementada | |
+| Magnification | Fiel (rodada 4) | Ícones do dock crescem até 1,3× e sobem até 6 px conforme a distância do ponteiro (queda cosseno em 130 px); só em Completo (`evidence/r4/dock-magnify-crop.png`) |
+| Icon Arrival | Fiel (rodada 4) | `Hover="Icon"`: a seta ↗ chega de −19 px com fade e o texto abre espaço. "Ver recorrências" (Visão geral) e "Ver todas" (Recorrências) (`evidence/r4/icon-arrival-strip.png`) |
 | Label reveal | Parcial | O rótulo da página ativa entra deslizando; os outros não se revelam no hover |
 | Press Compression | Fiel | Escala .97 no FaButtonBase |
-| Tooltips | Simplificada | ToolTip nativo do WinUI |
+| Tooltips | Fiel (rodada 4) | Tooltip Reveal no estilo global: fade, sobe 6 px e escala .96 → 1 a partir da borda de baixo (`evidence/r4/tooltip-reveal-crop.png`) |
 
 ### 5. Microinterações
 | Item | Classificação | Nota |
 |---|---|---|
 | Lift | Parcial | Hover de botões e cards com transição; sem a elevação animada do HTML |
-| Accent Fill | Não implementada | |
-| Underline | Não implementada | |
-| Border Trace | Não implementada | |
+| Accent Fill | Fiel (rodada 4) | `Hover="Fill"`: fundo rosa cresce da esquerda (scaleX, 600 ms, .2,.8,.2,1) e o texto vira tinta escura. Chips 1M/3M/1A/Tudo da Carteira (`evidence/r4/accent-fill-strip.png`) |
+| Underline | Fiel (rodada 4) | Ver Kinetic Underline |
+| Border Trace | Fiel (rodada 4) | `Hover="Border"` (Exportar) e foco de TextBox, PasswordBox e ComboBox, incluindo login e modais: linha de 3 px no topo a partir da esquerda e na base a partir da direita (580 ms), com Focus Glow nos campos (`evidence/r4/border-trace-strip.png`, `evidence/r4/field-trace-retract-strip.png`) |
 | Cursor Spotlight | Fiel | Cards de conta |
 | Magnetic | Fiel | translate((x−.5)·18, (y−.5)·14), 250 ms seguindo o ponteiro e 400 ms para voltar ao centro. Botões primários "+ Nova …" e "Salvar alterações" (`14-…crop.png`) |
 | Perspective Tilt | Fiel | Cards de conta |
 | Glyph Scramble | Fiel | |
-| Icon Arrival | Não implementada | |
+| Icon Arrival | Fiel (rodada 4) | `Hover="Icon"`: a seta ↗ chega de −19 px com fade e o texto abre espaço. "Ver recorrências" (Visão geral) e "Ver todas" (Recorrências) (`evidence/r4/icon-arrival-strip.png`) |
 | Press | Fiel | .97 com assentamento de 240 ms |
-| Focus Glow | Simplificada | Foco visual nativo |
-| Toggle Morph | Parcial | O knob desliza (template próprio); o trilho não se deforma como no HTML |
-| Checkbox Draw | Não implementada | CheckBox nativo |
-| Chevron Rotation | Simplificada | Comportamento nativo de ComboBox e Expander |
-| Tooltip Reveal | Simplificada | Nativo |
+| Focus Glow | Fiel (rodada 4) | Halo rosa de 9 px (#F34F99 a 15 %) em volta do campo focado, junto com o Border Trace |
+| Toggle Morph | Fiel (rodada 4) | O knob estica (1,4 × .86) no meio do trajeto e volta a ser redondo ao chegar (`evidence/r4/toggle-morph-crop.png`). Item só do brief; o HTML não tem toggle |
+| Checkbox Draw | Fiel (rodada 4) | O check é desenhado ao longo do traço (320 ms) em vez de aparecer (`evidence/r4/checkbox-draw-crop.png`, "Lançamento fixo (recorrente)"). Item só do brief |
+| Chevron Rotation | Fiel (rodada 4) | O chevron do ComboBox gira 180° ao abrir e volta ao fechar (240 ms). O glifo do template (AnimatedIcon) é trocado por um chevron simples na mesma célula, porque o AnimatedIcon não aceita a rotação (`evidence/r4/chevron-rotation-crop.png`) |
+| Tooltip Reveal | Fiel (rodada 4) | Ver Dock › Tooltips |
 
 ### 6. Visão geral
 | Item | Classificação | Nota |
@@ -98,9 +98,9 @@ A coluna "antes" é o estado depois de M1–M4 (commit `4cd88c3`), que foi o que
 | Path Reveal | Fiel | Ondas do Saldo e linha do caixa (ver acima) |
 | Donut Sweep | N/A | A Visão geral não tem donut (o design usa uma barra de gastos); o ring da Carteira está em Allocation |
 | Bar Growth | Parcial | A barra cresce da esquerda (GrowFromLeft); sem crescimento por segmento |
-| Chart Morph | Não implementada | Ao trocar o mês, o gráfico é redesenhado em vez de transformado |
+| Chart Morph | N/A | Nenhum gráfico troca de dados em cena: a Evolução do caixa só muda ao recarregar, e os chips de período da Carteira mudam só a legenda (que agora usa Digit Roll) |
 | Skeleton universal | Fiel | `ShowSkeleton`: barras na geometria real de cada texto, forma e botão, com shimmer de 220 px. Na saída: fantasma some entre 43 % e 69 %, conteúdo sobe 7 px entre 48 % e 74 %. Sem atraso artificial: só aparece enquanto a requisição real não respondeu (com o túnel rápido costuma ser invisível). A evidência usa um probe DEBUG que o mantém por 1,4 s (`11-…png`) |
-| Privacy Reveal | Parcial | Os valores voltam com fade; sem decode (não vai em dinheiro, por regra) |
+| Privacy Reveal | Fiel (rodada 4) | Ctrl+H usa Palette Dissolve: um snapshot da tela antiga se dissolve sobre a nova (620 ms) (`evidence/r4/palette-dissolve-privacidade-strip.png`). Sem decode em dinheiro, por regra |
 
 ### 7. Contas
 | Item | Classificação | Nota |
@@ -108,7 +108,7 @@ A coluna "antes" é o estado depois de M1–M4 (commit `4cd88c3`), que foi o que
 | Tilt, Spotlight | Fiel | |
 | Lift | Parcial | |
 | Shared Highlight | N/A | O card de conta não abre uma página de detalhe |
-| Tile Shuffle | Não implementada | |
+| Tile Shuffle | Fiel (rodada 4) | FLIP: ao reconstruir a faixa (ativas primeiro), cada card anima da posição antiga para a nova. Com a única conta real de hoje não há movimento para mostrar, e não criei dados falsos (`evidence/r4/tile-shuffle-1-conta-strip.png`) |
 | Live Preview | Parcial | A prévia no modal assenta com transição; não é um morph |
 | Count | Fiel | |
 
@@ -119,9 +119,9 @@ A coluna "antes" é o estado depois de M1–M4 (commit `4cd88c3`), que foi o que
 | Grid Stagger | Fiel | |
 | Sparkline Path Reveal | N/A | A Carteira e a Watchlist não desenham sparklines nos dados atuais |
 | Candlestick | N/A | Não há gráfico de candles |
-| Chart Morph | Não implementada | |
+| Chart Morph | N/A | Nenhum gráfico troca de dados em cena: a Evolução do caixa só muda ao recarregar, e os chips de período da Carteira mudam só a legenda (que agora usa Digit Roll) |
 | Allocation Morph | Parcial | O anel de alocação varre de 0 até o valor (SweepIn); não faz morph entre estados |
-| Tile Shuffle, Icon Arrival, Signal Sweep | Não implementada | |
+| Tile Shuffle, Icon Arrival, Signal Sweep | Avaliado, não aplicado | Os ativos não reordenam em cena, não há link com seta nesta página e não há operação longa real para o Signal Sweep |
 | Count | Fiel | |
 | Orbit (Watchlist) | Fiel | Loop ambiente que para quando a página está oculta, a janela inativa ou o nível abaixo de Completo |
 
@@ -131,7 +131,7 @@ A coluna "antes" é o estado depois de M1–M4 (commit `4cd88c3`), que foi o que
 | Row Stagger | Fiel | Primeiras linhas; virtualização mantida |
 | Insert Reveal | Parcial | A nova linha entra com fade e rise; sem abrir espaço antes |
 | Collapse Exit | Parcial | As linhas se reposicionam depois de excluir; a linha removida não colapsa |
-| Tile Shuffle, Icon Arrival, Accent Fill | Não implementada | |
+| Accent Fill / Border Trace | Fiel (rodada 4) | Exportar com Border Trace. Tile Shuffle e Icon Arrival não se aplicam (a lista é ordenada por data) |
 | Count | Fiel | Totais |
 | Success Morph | Fiel | No toast de sucesso, depois da resposta real |
 | Undo | Não implementada | Não é seguro: a exclusão é imediata na API e não há endpoint de restauração (contrato não alterado) |
@@ -142,8 +142,8 @@ A coluna "antes" é o estado depois de M1–M4 (commit `4cd88c3`), que foi o que
 | Continuous Track (meses) | Fiel | Com decode do nome do mês |
 | Selection Morph | Parcial | O destaque do dia desliza e assenta; sem deformação |
 | Grid Stagger (mosaico do calendário) | Fiel | Diagonal |
-| Event Reveal | Parcial | Fade + rise |
-| Progress Tape, State Sequence | Não implementada | |
+| Event Reveal | Fiel (rodada 4) | Os eventos do dia entram com o mosaicIn do HTML (opacidade, y 22, escala .96, passo 45 ms) |
+| Progress Tape, State Sequence | Avaliado, não aplicado | Nenhuma operação real tem etapas ou progresso conhecido; percentuais seriam inventados |
 | Sheet Lift | Fiel | Modal "Nova recorrência" (`12-…png`) |
 
 ### 11. Login
@@ -152,7 +152,7 @@ A coluna "antes" é o estado depois de M1–M4 (commit `4cd88c3`), que foi o que
 | Type Wipe | Fiel | "Mais clareza. / Mais possibilidades.", por linha |
 | Glyph Decode nos destaques | Fiel | Título do formulário ("Entre na sua conta." / "Crie sua conta.") |
 | Campos em stagger | Fiel | 35 ms |
-| Border Trace | Não implementada | |
+| Border Trace | Fiel (rodada 4) | `Hover="Border"` (Exportar) e foco de TextBox, PasswordBox e ComboBox, incluindo login e modais: linha de 3 px no topo a partir da esquerda e na base a partir da direita (580 ms), com Focus Glow nos campos (`evidence/r4/border-trace-strip.png`, `evidence/r4/field-trace-retract-strip.png`) |
 | Success Morph | Fiel | |
 | Split Curtain | Fiel | |
 | Referências ambientes | Fiel | As ondas da arte são desenhadas por Path Reveal na 1ª carga |
@@ -160,27 +160,27 @@ A coluna "antes" é o estado depois de M1–M4 (commit `4cd88c3`), que foi o que
 ### 12. Configurações
 | Item | Classificação | Nota |
 |---|---|---|
-| Palette Dissolve | Não implementada | |
-| Toggle Morph | Parcial | |
-| Save Sync | Não implementada | |
-| Border Trace | Não implementada | |
-| Accordion | Não implementada | Seções abrem sem animação de altura |
+| Palette Dissolve | Fiel (rodada 4), aplicado à privacidade | O tema claro está desabilitado ("Claro · em breve"), então não há troca de paleta; o mesmo efeito vale para o modo privacidade (Ctrl+H) |
+| Toggle Morph | Fiel (rodada 4) | O knob estica (1,4 × .86) no meio do trajeto e volta a ser redondo ao chegar (`evidence/r4/toggle-morph-crop.png`). Item só do brief; o HTML não tem toggle |
+| Save Sync | Fiel (rodada 4) | Nas Configurações, selo ao lado de Salvar: Não salvo (ponto âmbar) quando o formulário difere do salvo, Salvando… (ponto pulsando a cada 700 ms) durante a chamada real, Salvo (ponto e fundo rosa) só depois que a API aceita; falha volta para Não salvo (`evidence/r4/save-sync-strip.png`, via probe) |
+| Border Trace | Fiel (rodada 4) | `Hover="Border"` (Exportar) e foco de TextBox, PasswordBox e ComboBox, incluindo login e modais: linha de 3 px no topo a partir da esquerda e na base a partir da direita (580 ms), com Focus Glow nos campos (`evidence/r4/border-trace-strip.png`, `evidence/r4/field-trace-retract-strip.png`) |
+| Accordion | N/A | Não há Expander nem seção recolhível no app |
 | Success Morph | Fiel | No ícone de qualquer toast de sucesso (o mesmo SuccessMark) |
 
 ### 13. Modais
 | Item | Classificação | Nota |
 |---|---|---|
 | Sheet Lift | Fiel | |
-| Depth Stack | Não implementada | |
+| Depth Stack | Avaliado, não aplicado | Só um diálogo pode ficar aberto no WinUI; não há pilha |
 | Backdrop | Simplificada | Smoke nativo do ContentDialog |
 | Campos em stagger | Fiel | 60 ms |
-| Focus Glow | Simplificada | |
-| Border Trace | Não implementada | |
+| Focus Glow | Fiel (rodada 4) | Halo rosa de 9 px (#F34F99 a 15 %) em volta do campo focado, junto com o Border Trace |
+| Border Trace | Fiel (rodada 4) | `Hover="Border"` (Exportar) e foco de TextBox, PasswordBox e ComboBox, incluindo login e modais: linha de 3 px no topo a partir da esquerda e na base a partir da direita (580 ms), com Focus Glow nos campos (`evidence/r4/border-trace-strip.png`, `evidence/r4/field-trace-retract-strip.png`) |
 | Validação | Fiel | A mensagem sobe e o rodapé faz Shake (0, −7, 6, −4, 2, 0 px em 360 ms; só em Completo) (`13-…png`) |
-| Dropdown | Simplificada | Nativo |
-| Checkbox Draw | Não implementada | |
-| Toggle | Parcial | |
-| Success, Save Sync | Fiel / Não implementada | O sucesso aparece no toast; não há Save Sync |
+| Dropdown | Fiel (rodada 4) | A lista se revela de cima para baixo (máscara, 380 ms) com os itens em stagger de 25 ms; o chevron gira (`evidence/r4/dropdown-reveal-strip.png`) |
+| Checkbox Draw | Fiel (rodada 4) | O check é desenhado ao longo do traço (320 ms) em vez de aparecer (`evidence/r4/checkbox-draw-crop.png`, "Lançamento fixo (recorrente)"). Item só do brief |
+| Toggle | Fiel (rodada 4) | Ver Toggle Morph |
+| Success, Save Sync | Fiel / N/A | O sucesso aparece no toast. Os modais fecham ao salvar, então não há estado "salvo" para mostrar (Save Sync está nas Configurações) |
 | Nunca bloquear a digitação | Fiel | Nenhum efeito tira o foco nem desabilita inputs |
 
 ### 14. Loading e feedback
@@ -188,10 +188,10 @@ A coluna "antes" é o estado depois de M1–M4 (commit `4cd88c3`), que foi o que
 |---|---|---|
 | Skeleton | Fiel | |
 | Orbit | Fiel | |
-| Tape, Signal, State Sequence | Não implementada | |
+| Tape, Signal, State Sequence | Avaliado, não aplicado | Sem operação real com etapas ou percentual conhecido. As cargas usam skeleton e orbit |
 | Success | Fiel | |
-| Save Sync | Não implementada | |
-| Toast Stack | Parcial | Um toast por vez, que se reassenta quando outro chega; não há pilha de até 3 |
+| Save Sync | Fiel (rodada 4) | Nas Configurações, selo ao lado de Salvar: Não salvo (ponto âmbar) quando o formulário difere do salvo, Salvando… (ponto pulsando a cada 700 ms) durante a chamada real, Salvo (ponto e fundo rosa) só depois que a API aceita; falha volta para Não salvo (`evidence/r4/save-sync-strip.png`, via probe) |
+| Toast Stack | Fiel (rodada 4) | Pilha de até 3: o novo entra no topo subindo 12 px (350 ms, .16,1,.3,1), os outros descem por FLIP e o mais antigo sai. Sucesso e info somem sozinhos em 5,6 s; erros ficam (`evidence/r4/toast-stack-strip.png`, via probe) |
 | Undo | Não implementada | Ver Transações |
 | Approval / Publish | N/A | Não há esses fluxos |
 | Sem percentuais inventados, sem sucesso antes da resposta | Fiel | |
@@ -212,8 +212,34 @@ ferramenta de captura escreve nele. O probe alimenta posições simuladas direto
 dispara a cortina, o sucesso do login (só visual) e um toast de sucesso com o texto "Prévia de movimento (DEBUG): nenhum dado foi
 alterado.". O probe não chama a API e não grava dados. O build Release não contém o probe.
 
-## Fora de escopo nesta rodada (lista honesta do que ainda não existe)
+## Rodada 4 (11/12/2026)
 
-Kinetic Underline, Digit Roll, Border Trace, Accent Fill, Icon Arrival, magnificação do dock, Checkbox Draw, Palette Dissolve,
-Save Sync, Toast Stack de 3, Tile Shuffle, Chart Morph, Progress Tape, State Sequence, Signal Sweep, Depth Stack, Iris, Mosaic,
-Diagonal, Type Takeover e Undo (este último bloqueado pelo contrato da API).
+Implementados nesta rodada, todos em `Controls/MicroFx.cs` salvo indicação: Kinetic Underline, Accent Fill, Border Trace, Icon Arrival
+(propriedade anexada `fa:MicroFx.Hover`), Border Trace + Focus Glow nos campos (`FieldTrace`, no estilo de TextBox, PasswordBox e ComboBox),
+Checkbox Draw, Dropdown reveal + Chevron Rotation, Tooltip Reveal, magnificação do dock, Soft Dissolve entre páginas do dock, Palette Dissolve
+(modo privacidade), Digit Roll, Tile Shuffle (FLIP), Toast Stack (`Services/InfoBarService.cs`), Save Sync (`Pages/SettingsPage`), Toggle
+Morph (template do ToggleSwitch em `Themes/Controls.xaml`) e Event Reveal com mosaicIn.
+
+Evidências em `evidence/r4/`: faixas de 8 quadros com o tempo de cada um (`*-strip.png`) e recortes ampliados (`*-crop.png`).
+Os arquivos `reduzido-*` mostram o mesmo app com Movimento = Reduzido: só fades de 140 ms, sem deslocamento, desfoque ou magnificação.
+
+Notas da validação:
+- A captura em rajada agora também pinta as janelas de popup do processo (lista do ComboBox, tooltip), como o `shot:` já fazia.
+- Dois crashes foram encontrados e corrigidos durante a validação: o Magnetic chamava `StopAnimation("Translation")` ao descarregar uma
+  página sem a translação habilitada (só aparecia agora, porque o Soft Dissolve troca a página de forma diferente); e animar a rotação do
+  glifo do ComboBox derrubava o app ao abrir a lista (E_ACCESSDENIED nativo). O chevron agora gira por um `RotateTransform` num glifo próprio.
+- Novos comandos do probe DEBUG: `hover:`/`unhover:`, `field:`/`unfield:`, `open:`/`close:` (ComboBox), `switch:` (ToggleSwitch),
+  `tooltip:`, `dock`, `privacy`, `toast-stack`, `savesync`, `roll`, `shuffle`. Todos mudam só a tela: nada é salvo e a API não é chamada.
+  O `switch:` foi usado duas vezes seguidas, e o formulário voltou a "Salvo" sem salvar.
+- Digit Roll, Save Sync e Toast Stack foram mostrados pelo probe porque, com os dados reais, os valores não mudam durante a captura (0 pendentes
+  nos dois meses; o histórico da Carteira é o mesmo em todos os períodos). No uso normal eles só rodam com mudança real.
+
+## O que continua fora (com o motivo)
+
+- **Undo**: bloqueado pelo contrato da API (a exclusão é imediata e não há restauração).
+- **Chart Morph, Accordion**: N/A, nada no app troca dados de gráfico em cena nem recolhe seções.
+- **Progress Tape, Signal Sweep, State Sequence**: avaliados, não aplicados. Não há operação real com etapas ou percentual conhecido.
+- **Depth Stack, Iris, Mosaic, Diagonal, Type Takeover**: avaliados, não aplicados (ver Navegação).
+- **Palette Dissolve de tema**: o tema claro ainda está desabilitado; o efeito foi aplicado ao modo privacidade.
+- Itens ainda **Parcial** fora da lista desta rodada: elevação no hover (Lift), revelação do rótulo do dock no hover, Bar Growth por
+  segmento, Allocation Morph, Insert Reveal/Collapse Exit nas transações, Selection Morph no calendário e o backdrop do diálogo.

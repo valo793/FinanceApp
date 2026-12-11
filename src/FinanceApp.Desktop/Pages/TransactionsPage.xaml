@@ -120,7 +120,7 @@
                                 </Flyout>
                             </Button.Flyout>
                         </Button>
-                        <Button Style="{StaticResource FaRaisedButton}" Height="44" Padding="18,0" Content="Exportar" Click="Export_Click"
+                        <Button Style="{StaticResource FaRaisedButton}" Height="44" Padding="18,0" Content="Exportar" fa:MicroFx.Hover="Border" Click="Export_Click"
                                 ToolTipService.ToolTip="Exportar as linhas exibidas em CSV" />
                     </StackPanel>
 

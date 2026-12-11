@@ -88,14 +88,30 @@ public sealed partial class AccountsPage : Page
         var active = accounts.Count(a => a.IsActive);
         ActiveCountText.Text = active == 1 ? "1 conta ativa" : $"{active} contas ativas";
 
+        BuildStrip(accounts);
+    }
+
+    // Tile Shuffle: cards keyed by account id glide from their previous place when the order changes
+    // (an account activated or deactivated moves); the others stay put.
+    private void BuildStrip(IReadOnlyList<AccountDto> accounts)
+    {
+        var before = MicroFx.CapturePositions(CardStrip);
         CardStrip.Children.Clear();
         EmptyCards.Visibility = accounts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         for (int i = 0; i < accounts.Count; i++)
         {
-            CardStrip.Children.Add(BuildCard(accounts[i], i));
+            var card = BuildCard(accounts[i], i);
+            card.Tag = accounts[i].Id;
+            CardStrip.Children.Add(card);
         }
         SizeCards();
+        MicroFx.Flip(CardStrip, before, enterNew: false);
     }
+
+#if DEBUG
+    /// <summary>Motion probe: replays the shuffle with the current cards in reverse order (display only).</summary>
+    internal void ProbeShuffle() => BuildStrip(Ordered(ViewModel.Accounts ?? []).Reverse().ToList());
+#endif
 
     private static string VariantFor(AccountDto a, int index) => CardArtStore.LoadVariant(a.Id) ?? Variants[index % Variants.Length];
 

@@ -42,7 +42,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
 
         ConfigureTitleBar();
-        App.Host.Services.GetRequiredService<InfoBarService>().Register(GlobalInfoBar);
+        App.Host.Services.GetRequiredService<InfoBarService>().Register(ToastHost, GlobalInfoBar);
         _ = RestoreWindowModeAsync();
 
         MotionFx.Layer = FxLayer;
@@ -61,6 +61,7 @@ public sealed partial class MainWindow : Window
 
         Dock.Loaded += (_, _) => AttachDockShadow();
         DockItems.SizeChanged += (_, _) => MoveDockIndicator(animate: false);
+        MicroFx.AttachDockMagnify(DockItems);
         // Visual validation of the signed-out screens without touching the stored session.
         if (Environment.GetEnvironmentVariable("FINANCEAPP_SKIP_SESSION_RESTORE") != "1")
         {
@@ -188,7 +189,10 @@ public sealed partial class MainWindow : Window
     public void Navigate(string tag)
     {
         var match = Destinations.FirstOrDefault(d => d.Tag == tag);
-        if (match.Page is not null) NavigateTo(match.Page);
+        if (match.Page is null || RootFrame.CurrentSourcePageType == match.Page) return;
+        // Soft Dissolve between shell pages; the dock answers at once, the page follows the out phase.
+        SelectDockItem(match.Tag);
+        MicroFx.SoftDissolve(RootFrame, () => NavigateTo(match.Page));
     }
 
     /// <summary>
@@ -286,7 +290,105 @@ public sealed partial class MainWindow : Window
             case "toast-success":
                 App.Host.Services.GetRequiredService<InfoBarService>().Success("Prévia de movimento (DEBUG): nenhum dado foi alterado.");
                 break;
+            case "toast-stack":
+            {
+                var toasts = App.Host.Services.GetRequiredService<InfoBarService>();
+                toasts.Success("Prévia (DEBUG) 1/4: nenhum dado foi alterado.");
+                After(500, () => toasts.Info("Prévia (DEBUG) 2/4: nenhum dado foi alterado."));
+                After(1000, () => toasts.Success("Prévia (DEBUG) 3/4: nenhum dado foi alterado."));
+                After(1500, () => toasts.Info("Prévia (DEBUG) 4/4: a mais antiga sai."));
+                break;
+            }
+            case "hover":
+                if (MicroFx.FindHoverTarget(arg) is { } hoverOn) MicroFx.HoverTo(hoverOn, true);
+                break;
+            case "unhover":
+                if (MicroFx.FindHoverTarget(arg) is { } hoverOff) MicroFx.HoverTo(hoverOff, false);
+                break;
+            case "field":
+                if (MicroFx.FindField(arg) is { } fieldOn) MicroFx.FieldTo(fieldOn, true);
+                break;
+            case "open":
+                // UIA Expand is refused when the window is not in the foreground; open the list from inside instead.
+                if (MicroFx.FindField(arg) is ComboBox combo) combo.IsDropDownOpen = true;
+                break;
+            case "close":
+                if (MicroFx.FindField(arg) is ComboBox comboOff) comboOff.IsDropDownOpen = false;
+                break;
+            case "switch":
+                // UIA finds the label TextBlock first (same text); flip the switch itself. The form is not saved.
+                if (FindNamed(RootGrid, arg) is ToggleSwitch sw) sw.IsOn = !sw.IsOn;
+                break;
+            case "unfield":
+                if (MicroFx.FindField(arg) is { } fieldOff) MicroFx.FieldTo(fieldOff, false);
+                break;
+            case "dock":
+            {
+                // Simulated pointer travelling along the dock (left → right), then leaving it.
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var timer = DispatcherQueue.CreateTimer();
+                timer.Interval = TimeSpan.FromMilliseconds(16);
+                timer.Tick += (_, _) =>
+                {
+                    var t = clock.ElapsedMilliseconds / 1400.0;
+                    if (t >= 1) { timer.Stop(); MicroFx.Magnify(DockItems, null); return; }
+                    MicroFx.Magnify(DockItems, DockItems.ActualWidth * (.04 + .92 * t));
+                };
+                timer.Start();
+                break;
+            }
+            case "tooltip":
+                if (FindNamed(RootGrid, arg) is FrameworkElement owner && ToolTipService.GetToolTip(owner) is { } original)
+                {
+                    var tip = original as ToolTip ?? new ToolTip { Content = original };
+                    if (!ReferenceEquals(tip, original)) ToolTipService.SetToolTip(owner, tip);
+                    tip.PlacementTarget = owner;
+                    tip.Placement = Microsoft.UI.Xaml.Controls.Primitives.PlacementMode.Top;
+                    tip.XamlRoot = owner.XamlRoot;
+                    tip.IsOpen = true;
+                    After(1600, () => { tip.IsOpen = false; if (!ReferenceEquals(tip, original)) ToolTipService.SetToolTip(owner, original); });
+                }
+                break;
+            case "privacy":
+                MicroFx.PaletteDissolve(RootGrid, () => App.Host.Services.GetRequiredService<DashboardViewModel>().ToggleValuesVisibilityCommand.Execute(null));
+                break;
+            case "roll":
+                (RootFrame.Content as RecurringPage)?.ProbeRoll();
+                break;
+            case "shuffle":
+                (RootFrame.Content as AccountsPage)?.ProbeShuffle();
+                break;
+            case "savesync":
+                if (RootFrame.Content is SettingsPage settings)
+                {
+                    settings.ProbeSaveSync(0);
+                    After(600, () => settings.ProbeSaveSync(1));
+                    After(1900, () => settings.ProbeSaveSync(2));
+                }
+                break;
         }
+    }
+
+    private void After(int ms, Action action)
+    {
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(ms);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) => { timer.Stop(); Motion.LiveTimers.Remove(timer); action(); };
+        Motion.LiveTimers.Add(timer);
+        timer.Start();
+    }
+
+    private static DependencyObject? FindNamed(DependencyObject root, string name)
+    {
+        var n = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < n; i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is UIElement ui && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(ui) == name) return child;
+            if (FindNamed(child, name) is { } hit) return hit;
+        }
+        return null;
     }
 #endif
 
@@ -698,7 +800,8 @@ public sealed partial class MainWindow : Window
     {
         args.Handled = true;
         if (!_signedIn) return;
-        App.Host.Services.GetRequiredService<DashboardViewModel>().ToggleValuesVisibilityCommand.Execute(null);
+        // Palette Dissolve: the current look cross-fades into the other privacy mode without moving anything.
+        MicroFx.PaletteDissolve(RootGrid, () => App.Host.Services.GetRequiredService<DashboardViewModel>().ToggleValuesVisibilityCommand.Execute(null));
     }
 
     private void ToggleFullScreen()

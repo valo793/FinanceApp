@@ -107,7 +107,7 @@
                         </ScrollViewer>
 
                         <Button Grid.Row="3" HorizontalAlignment="Left" Height="44" Padding="18,0" Style="{StaticResource FaRaisedButton}"
-                                Content="Ver todas" Click="ShowAll_Click" />
+                                Content="Ver todas" fa:MicroFx.Hover="Icon" Click="ShowAll_Click" />
                     </Grid>
                 </Border>
             </Grid>

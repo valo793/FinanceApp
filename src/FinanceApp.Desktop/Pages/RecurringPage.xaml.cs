@@ -116,7 +116,13 @@ public sealed partial class RecurringPage : Page
 
         var occurrences = ViewModel.Occurrences ?? [];
         var inMonth = occurrences.Where(o => o.PlannedDate.Year == month.Year && o.PlannedDate.Month == month.Month).ToList();
-        PendingText.Text = inMonth.Count.ToString(PtBr);
+        // Digit Roll: the count rolls up when it grows and down when it shrinks (month change, new data).
+        var pending = inMonth.Count.ToString(PtBr);
+        if (int.TryParse(PendingText.Text, out var shownCount) && PendingText.IsLoaded) MicroFx.RollText(PendingText, pending, inMonth.Count >= shownCount ? 1 : -1);
+        else PendingText.Text = pending;
+#if DEBUG
+        _probePending = pending;
+#endif
         PayText.Text = Money(inMonth.Where(o => o.TransactionKind != "income").Sum(o => o.Amount));
         ReceiveText.Text = Money(inMonth.Where(o => o.TransactionKind == "income").Sum(o => o.Amount));
 
@@ -295,7 +301,8 @@ public sealed partial class RecurringPage : Page
         DayList.Children.Clear();
         foreach (var o in items) DayList.Children.Add(BuildOccurrenceRow(o));
         // Event reveal: the day's commitments rise in, one after another.
-        Motion.Stagger(new UIElement[] { DayEyebrow }.Concat(items.Count == 0 ? new UIElement[] { DayEmpty } : DayList.Children).ToList(), 50, 10);
+        // Event Reveal: the day's eyebrow and events arrive as the reference mosaicIn (opacity, y 22, scale .96).
+        MotionFx.GridStagger(new UIElement[] { DayEyebrow }.Concat(items.Count == 0 ? new UIElement[] { DayEmpty } : DayList.Children).ToList(), 45, 700);
     }
 
     private FrameworkElement BuildOccurrenceRow(PlannedOccurrence o)
@@ -486,4 +493,19 @@ public sealed partial class RecurringPage : Page
             ViewModel.ErrorMessage = ex.Message;
         }
     }
+
+#if DEBUG
+    private string _probePending = "0";
+
+    /// <summary>Motion probe: rolls the counter up to a preview value and back to the real one (display only).</summary>
+    internal void ProbeRoll()
+    {
+        MicroFx.RollText(PendingText, "3", 1);
+        var back = DispatcherQueue.CreateTimer();
+        back.Interval = TimeSpan.FromMilliseconds(1100);
+        back.IsRepeating = false;
+        back.Tick += (_, _) => { back.Stop(); MicroFx.RollText(PendingText, _probePending, -1); };
+        back.Start();
+    }
+#endif
 }

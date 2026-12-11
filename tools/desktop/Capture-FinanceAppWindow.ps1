@@ -174,7 +174,9 @@ function Save-Burst([string]$spec) {
     for ($i = 0; $i -lt $count; $i++) {
         $t0 = $clock.ElapsedMilliseconds
         $snap = Get-Snapshot $h
-        if ($null -ne $snap) { $frames.Add([pscustomobject]@{ Snap = $snap; Ms = $t0 }) }
+        # Popups (dropdown lists, tooltips) are separate windows of the process: grab them in the same frame.
+        $pops = @(foreach ($p in [FaWin32b]::WindowsOf([uint32]$proc.Id)) { if ($p -ne $h) { $s = Get-Snapshot $p; if ($null -ne $s) { $s } } })
+        if ($null -ne $snap) { $frames.Add([pscustomobject]@{ Snap = $snap; Pops = $pops; Ms = $t0 }) }
         if ($every -gt 0) { $left = $every - ($clock.ElapsedMilliseconds - $t0); if ($left -gt 0) { Start-Sleep -Milliseconds $left } }
     }
     $i = 0; $saved = @()
@@ -182,6 +184,7 @@ function Save-Burst([string]$spec) {
         $canvas = New-Object System.Drawing.Bitmap $w, $hh
         $g = [System.Drawing.Graphics]::FromImage($canvas)
         $g.DrawImage($fr.Snap.Bitmap, $fr.Snap.Rect.Left - $origin.X, $fr.Snap.Rect.Top - $origin.Y)
+        foreach ($p in $fr.Pops) { $g.DrawImage($p.Bitmap, $p.Rect.Left - $origin.X, $p.Rect.Top - $origin.Y); $p.Bitmap.Dispose() }
         $g.Dispose(); $fr.Snap.Bitmap.Dispose()
         $file = Join-Path $OutDir ("{0}-{1:000}-{2:0000}ms.png" -f $name, $i, $fr.Ms)
         $canvas.Save($file, [System.Drawing.Imaging.ImageFormat]::Png); $saved += [pscustomobject]@{ File = $file; Ms = $fr.Ms; Bmp = $canvas }; $i++
