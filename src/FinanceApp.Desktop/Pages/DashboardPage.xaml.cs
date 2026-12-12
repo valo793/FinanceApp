@@ -3,23 +3,22 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using FinanceApp.Desktop.Controls;
-using FinanceApp.Desktop.Services;
+using FinanceApp.Desktop.Controls.Analytics;
 using FinanceApp.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
-using Windows.UI;
-using Path = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace FinanceApp.Desktop.Pages;
 
 public sealed partial class DashboardPage : Page
 {
     private static readonly CultureInfo PtBr = new("pt-BR");
-    private decimal? _accumulatedPercent;
+
+    private readonly OverviewView _overview = new();
+    private readonly ProjectionsView _projections = new() { Visibility = Visibility.Collapsed };
 
     public DashboardViewModel ViewModel { get; }
 
@@ -27,32 +26,65 @@ public sealed partial class DashboardPage : Page
     {
         ViewModel = App.Host.Services.GetRequiredService<DashboardViewModel>();
         InitializeComponent();
+        Tabs.SetTabs(("Visão geral", "home"), ("Projeções", "target"));
+        Tabs.Requested += SelectTab;
+        OverviewPanel.Children.Insert(0, _overview);
+        TrackHost.Children.Add(_projections);
+        ApplyTab(animate: false);
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         Unloaded += (_, _) => MotionFx.HideSkeleton(this);
         Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
-        SaldoCard.SizeChanged += (_, _) => ApplyDensity(new Size(Root.ActualWidth, Root.ActualHeight));
         Loaded += async (_, _) =>
         {
-            UpdateMonth();
-            // Grid stagger: each Bento card arrives on its own beat.
+            MonthText.Text = DateTime.Now.ToString("MMM yyyy", PtBr).Replace(".", "").ToUpperInvariant();
             MotionFx.EditorialHeader(Header, Headline, "dashboard");
-            MotionFx.GridStagger(new UIElement[] { SaldoCard, PaperCard, ResultCard, CashCard, SpendCard, RecurringCard }, 55);
+            MotionFx.GridStagger(Cards, 55);
             Render();
             PlayMetrics();
             // Universal Skeleton until the first overview of the session arrives (no artificial minimum time).
             if (ViewModel.Overview is null)
                 DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
                 {
-                    if (ViewModel.Overview is null) MotionFx.ShowSkeleton(this, new[] { SaldoCard, PaperCard, ResultCard, CashCard, SpendCard, RecurringCard });
+                    if (ViewModel.Overview is null) MotionFx.ShowSkeleton(this, Cards);
                 });
+            var analytics = Current.LoadAsync();
             await ViewModel.LoadCommand.ExecuteAsync(null);
             MotionFx.HideSkeleton(this);
-            await LoadAccumulatedAsync();
+            await analytics;
         };
     }
 
+    private Border[] Cards => [SaldoCard, SpendCard, RecurringCard];
+
+    private AnalyticsView Current => Tabs.SelectedIndex == 0 ? _overview : _projections;
+
+    private bool _trackPending;
+
+    private void SelectTab(int index)
+    {
+        if (_trackPending) return;
+        _trackPending = true;
+        MotionFx.TrackSwap(TrackHost, () =>
+        {
+            _trackPending = false;
+            Tabs.Select(index, animate: true);
+            ApplyTab(animate: true);
+            _ = Current.LoadAsync();
+        }, index > Tabs.SelectedIndex ? 1 : -1, scroller: Scroller);
+    }
+
+    private void ApplyTab(bool animate)
+    {
+        var overview = Tabs.SelectedIndex == 0;
+        Headline.Text = overview ? "Visão geral" : "Projeções";
+        Subtitle.Text = overview ? "Saúde financeira, patrimônio e fluxo de caixa." : "Metas financeiras, capacidade de aporte e poder de compra.";
+        OverviewPanel.Visibility = overview ? Visibility.Visible : Visibility.Collapsed;
+        _projections.Visibility = overview ? Visibility.Collapsed : Visibility.Visible;
+        if (animate) MotionFx.GlyphDecode(Headline, durationMs: 900);
+    }
+
 #if DEBUG
-    internal void ProbeSkeleton() => MotionFx.ShowSkeleton(this, new[] { SaldoCard, PaperCard, ResultCard, CashCard, SpendCard, RecurringCard });
+    internal void ProbeSkeleton() => MotionFx.ShowSkeleton(this, Cards);
 #endif
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -65,83 +97,47 @@ public sealed partial class DashboardPage : Page
             DispatcherQueue.TryEnqueue(Render);
         }
         if (e.PropertyName == nameof(DashboardViewModel.HideValues))
-            DispatcherQueue.TryEnqueue(() => Motion.PrivacyReveal(SaldoContent, InvestedText, ResultGrid, SpendList));
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                _overview.Refresh();
+                _projections.Refresh();
+                Motion.PrivacyReveal(SaldoContent, SpendList, Current);
+            });
         // Every figure change goes through the metric count so the remembered value is always the one on screen.
         if (e.PropertyName is nameof(DashboardViewModel.Overview) or nameof(DashboardViewModel.CurrentBalanceText)
-            or nameof(DashboardViewModel.InvestedNetWorthText) or nameof(DashboardViewModel.HideValues)) PlayMetrics();
+            or nameof(DashboardViewModel.HideValues)) PlayMetrics();
     }
 
     // Metric count on the figures (from zero on the first reveal of the session, then from the last value shown),
-    // and the intro gestures (spend bar growth, cash line trace) once per session when data first arrives.
+    // and the intro gestures (spend bar growth, card strands) once per session when data first arrives.
     private void PlayMetrics()
     {
         if (ViewModel.Overview is null) return;
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
             Motion.CountUp(BalanceText, "dash.balance");
-            Motion.CountUp(InvestedText, "dash.invested");
-            Motion.CountUp(NetResultValue, "dash.net");
             if (Motion.FirstReveal("dash.charts"))
             {
                 Motion.GrowFromLeft(SpendBar, MotionTokens.Long, 120);
-                // Path Reveal: the cash line and the Saldo card strands draw themselves (stroke-dashoffset → 0).
-                if (CashChartHost.Visibility == Visibility.Visible) MotionFx.DrawStroke(CashLine, 900, 200);
                 SaldoWaves.Reveal(900, 30);
             }
         });
     }
-    // The 1280×720 frame keeps body type and shrinks only the display type (headline 40→30, saldo 64→46).
+
+    // The 1280×720 frame keeps body type and shrinks only the display type.
     private void ApplyDensity(Size size)
     {
         var compact = size.Width < 1360 || size.Height < 800;
         Headline.FontSize = compact ? 30 : 40;
-        BalanceText.FontSize = compact ? 46 : 64;
-        RowGap.Height = new GridLength(compact ? 18 : 21);
-        Header.Margin = new Thickness(0, 0, 0, compact ? 16 : 24);
-
-        // Compact frame (1280×720) pulls the card insets in so nothing clips at 200 px card height.
-        var inset = compact ? new Thickness(17, 15, 17, 14) : new Thickness(21, 22, 21, 20);
-        PaperCard.Padding = compact ? new Thickness(17, 14, 17, 12) : new Thickness(21, 22, 21, 18);
-        CashCard.Padding = inset;
-        SpendCard.Padding = inset;
-        RecurringCard.Padding = inset;
-        ResultCard.Padding = new Thickness(compact ? 17 : 21, 0, compact ? 17 : 21, 0);
-        ResultGrid.RowSpacing = compact ? 12 : 18;
-        SaldoContent.Padding = compact ? new Thickness(17, 22, 17, 0) : new Thickness(21, 30, 21, 0);
-        CashGrid.RowSpacing = compact ? 8 : 12;
-        CashEmpty.Padding = compact ? new Thickness(14, 12, 14, 12) : new Thickness(16, 22, 16, 22);
-        CashChartHost.Height = compact ? 70 : 110;
-        RecurringStack.Spacing = compact ? 8 : 14;
-        RecurringTitle.Margin = new Thickness(0, compact ? 4 : 10, 0, 0);
-
+        BalanceText.FontSize = compact ? 40 : 52;
+        Header.Margin = new Thickness(0, 0, 0, compact ? 12 : 18);
+        SpendCard.Padding = RecurringCard.Padding = compact ? new Thickness(17, 15, 17, 14) : new Thickness(21, 22, 21, 20);
+        SaldoContent.Padding = compact ? new Thickness(17, 20, 17, 0) : new Thickness(21, 24, 21, 0);
+        RecurringStack.Spacing = compact ? 8 : 12;
+        RecurringTitle.Margin = new Thickness(0, compact ? 2 : 4, 0, 0);
         // Wave art occupies the lower ~40 % of the Saldo card in every frame.
-        var cardH = SaldoCard.ActualHeight > 0 ? SaldoCard.ActualHeight : 280;
-        SaldoWaves.Height = Math.Max(60, cardH * 0.40);
-        SaldoWaves.Margin = new Thickness(compact ? 17 : 21, 0, 28, Math.Max(14, cardH * 0.08));
-    }
-
-    private void UpdateMonth()
-    {
-        var now = DateTime.Now;
-        var month = PtBr.DateTimeFormat.GetMonthName(now.Month);
-        MonthEyebrow.Text = $"{month.ToUpperInvariant()} / {now.Year}";
-        var title = char.ToUpper(month[0], PtBr) + month[1..] + " " + now.Year;
-        MonthButtonText.Text = title;
-        MonthFlyoutCurrent.Text = title;
-    }
-
-    private async System.Threading.Tasks.Task LoadAccumulatedAsync()
-    {
-        try
-        {
-            var summary = await App.Host.Services.GetRequiredService<ApiClient>().GetInvestmentSummaryAsync();
-            _accumulatedPercent = summary?.GainLossPercent;
-        }
-        catch
-        {
-            _accumulatedPercent = null; // decorative caption only; the card still shows the invested total
-        }
-        Render();
+        SaldoWaves.Height = MonthCards.Height * .38;
+        SaldoWaves.Margin = new Thickness(compact ? 17 : 21, 0, 28, MonthCards.Height * .08);
     }
 
     private string Money(decimal value) => ViewModel.HideValues ? "R$ •••••" : value.ToString("C2", PtBr);
@@ -153,15 +149,6 @@ public sealed partial class DashboardPage : Page
         ErrorBanner.Visibility = string.IsNullOrEmpty(ViewModel.ErrorMessage) ? Visibility.Collapsed : Visibility.Visible;
         ErrorText.Text = ViewModel.ErrorMessage ?? string.Empty;
 
-        // Resultado do mês: "– R$ 1.955,50" with a typographic minus, as in the Figma.
-        var net = o?.NetResult ?? 0;
-        NetResultValue.Text = ViewModel.HideValues ? "R$ •••••" : (net < 0 ? "– " : "") + Math.Abs(net).ToString("C2", PtBr);
-
-        AccumulatedText.Text = _accumulatedPercent is { } p && !ViewModel.HideValues
-            ? $"{(p >= 0 ? "+" : "–")}{Math.Abs(p).ToString("N2", PtBr)}% acumulado"
-            : string.Empty;
-
-        RenderCash(o);
         RenderSpend(o);
 
         var pending = o?.PendingRecurrences ?? 0;
@@ -175,66 +162,6 @@ public sealed partial class DashboardPage : Page
             RecurringTitle.Text = pending == 1 ? "1 compromisso à frente." : $"{pending} compromissos à frente.";
             RecurringBody.Text = "Recorrências pendentes neste mês. Confirme ou ajuste antes do vencimento.";
         }
-    }
-
-    private void RenderCash(FinanceApp.Contracts.Dashboards.DashboardOverviewDto? o)
-    {
-        var points = o?.CashflowSeries?.OrderBy(x => x.Date).ToList() ?? [];
-        CashCountText.Text = points.Count switch
-        {
-            0 => "Nenhum registro ainda",
-            1 => "1 registro disponível",
-            _ => $"{points.Count} registros disponíveis"
-        };
-
-        var hasTrend = points.Count >= 2;
-        CashEmpty.Visibility = hasTrend ? Visibility.Collapsed : Visibility.Visible;
-        CashChartHost.Visibility = hasTrend ? Visibility.Visible : Visibility.Collapsed;
-        CashFootnote.Text = hasTrend
-            ? $"{points[0].Date.ToString("dd MMM", PtBr)} — {points[^1].Date.ToString("dd MMM", PtBr)}"
-            : "Histórico insuficiente para exibir tendência.";
-        CashEmptyDate.Text = points.Count == 1
-            ? $"—  {points[0].Date.ToString("dd MMM", PtBr).ToUpperInvariant().Replace(".", "")}  —"
-            : "—  SEM REGISTROS  —";
-        if (hasTrend) DrawCash(points.Select(x => (double)x.Balance).ToArray());
-    }
-
-    private double[] _cashValues = [];
-
-    private void CashChart_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        if (_cashValues.Length >= 2) DrawCash(_cashValues);
-    }
-
-    private void DrawCash(double[] values)
-    {
-        _cashValues = values;
-        double w = CashChartHost.ActualWidth, h = CashChartHost.ActualHeight;
-        if (w < 10 || h < 10) return;
-        double min = values.Min(), max = values.Max();
-        if (Math.Abs(max - min) < 0.0001) { min -= 1; max += 1; }
-        Point At(int i) => new(i * w / (values.Length - 1), 6 + (h - 12) * (1 - (values[i] - min) / (max - min)));
-
-        var line = new PathFigure { StartPoint = At(0), IsFilled = false };
-        var area = new PathFigure { StartPoint = new Point(0, h), IsClosed = true };
-        area.Segments.Add(new LineSegment { Point = At(0) });
-        for (int i = 1; i < values.Length; i++)
-        {
-            line.Segments.Add(new LineSegment { Point = At(i) });
-            area.Segments.Add(new LineSegment { Point = At(i) });
-        }
-        area.Segments.Add(new LineSegment { Point = new Point(w, h) });
-        CashLine.Data = new PathGeometry { Figures = { line } };
-        CashArea.Data = new PathGeometry { Figures = { area } };
-        CashArea.Fill = new LinearGradientBrush
-        {
-            StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1),
-            GradientStops =
-            {
-                new GradientStop { Color = Color.FromArgb(0x55, 0xF3, 0x4E, 0x9C), Offset = 0 },
-                new GradientStop { Color = Color.FromArgb(0x00, 0xF3, 0x4E, 0x9C), Offset = 1 }
-            }
-        };
     }
 
     private static readonly string[] SpendColorKeys = ["FaPinkBrush", "FaPaperBrush", "FaVioletBrush", "FaAmberBrush", "FaBlueBrush", "FaGreenBrush"];
@@ -264,8 +191,8 @@ public sealed partial class DashboardPage : Page
             SpendBar.Children.Add(seg);
 
             var row = new Grid();
-            row.Children.Add(new TextBlock { Text = segments[i].Name, FontSize = 16, Foreground = (Brush)Application.Current.Resources["FaMutedBrush"], TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 120, 0) });
-            row.Children.Add(new TextBlock { Text = Money(segments[i].Amount), FontSize = 16, Foreground = (Brush)Application.Current.Resources["FaInkBrush"], HorizontalAlignment = HorizontalAlignment.Right });
+            row.Children.Add(new TextBlock { Text = segments[i].Name, FontSize = 15, Foreground = (Brush)Application.Current.Resources["FaMutedBrush"], TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 120, 0) });
+            row.Children.Add(new TextBlock { Text = Money(segments[i].Amount), FontSize = 15, Foreground = (Brush)Application.Current.Resources["FaInkBrush"], HorizontalAlignment = HorizontalAlignment.Right });
             AutomationPropertiesSet(row, $"{segments[i].Name}: {Money(segments[i].Amount)}");
             SpendList.Children.Add(row);
         }
@@ -275,6 +202,4 @@ public sealed partial class DashboardPage : Page
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(e, name);
 
     private void OpenRecurring_Click(object sender, RoutedEventArgs e) => (App.MainWindow as MainWindow)?.NavigateFrom(RecurringCard, "recurring");
-
-    private void OpenTransactions_Click(object sender, RoutedEventArgs e) => (App.MainWindow as MainWindow)?.Navigate("transactions");
 }

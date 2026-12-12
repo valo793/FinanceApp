@@ -41,11 +41,11 @@ public sealed class AnalyticsPresentationTests
     [Fact]
     public void Money_shows_the_sign_and_hides_the_amount_on_request()
     {
-        AnalyticsText.Money(104_640.49m).Should().Be("R$ 104.640");
-        AnalyticsText.Money(-0.4m).Should().Be("R$ 0");
-        AnalyticsText.SignedMoney(640m).Should().Be("+ R$ 640");
-        AnalyticsText.SignedMoney(-180m).Should().Be("− R$ 180");
-        AnalyticsText.SignedMoney(0m).Should().Be("R$ 0");
+        AnalyticsText.Money(104_640.49m).Should().Be(NoBreak("R$ 104.640"));
+        AnalyticsText.Money(-0.4m).Should().Be(NoBreak("R$ 0"));
+        AnalyticsText.SignedMoney(640m).Should().Be(NoBreak("+ R$ 640"));
+        AnalyticsText.SignedMoney(-180m).Should().Be(NoBreak("− R$ 180"));
+        AnalyticsText.SignedMoney(0m).Should().Be(NoBreak("R$ 0"));
         AnalyticsText.SignedMoney(640m, hide: true).Should().NotContain("640");
         AnalyticsText.AxisMoney(90_000, hide: true).Should().NotContain("90");
     }
@@ -56,8 +56,8 @@ public sealed class AnalyticsPresentationTests
         AnalyticsText.SignedPercent(0.102).Should().Be("+10,20%");
         AnalyticsText.SignedPercent(-0.0225).Should().Be("−2,25%");
         AnalyticsText.SignedPercent(-0.00001).Should().Be("+0,00%");
-        AnalyticsText.Points(0.006).Should().Be("+0,60 p.p.");
-        AnalyticsText.Points(null).Should().Be("—");
+        AnalyticsText.Points(0.006).Should().Be(NoBreak("+0,60 p.p."));
+        AnalyticsText.Points(null).Should().Be(NoBreak("—"));
         AnalyticsText.Percent(null).Should().Be("—");
     }
 
@@ -72,4 +72,7 @@ public sealed class AnalyticsPresentationTests
         AnalyticsText.Month(new DateOnly(2026, 12, 1)).Should().Be("Dez");
         AnalyticsText.Month(new DateOnly(2026, 2, 1), year: true).Should().Be("Fev 26");
     }
+
+    /// <summary>A line never breaks between the sign, the symbol and the figure.</summary>
+    private static string NoBreak(string text) => text.Replace(' ', '\u00A0');
 }

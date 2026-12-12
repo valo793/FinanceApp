@@ -396,12 +396,17 @@ public static class MotionFx
 
     private static readonly ConditionalWeakTable<FrameworkElement, Grid> Tracks = new();
 
-    public static async void TrackSwap(FrameworkElement host, Action swap, int direction, int d = PageTransition)
+    /// <summary>Height of the floating dock and its margin, from the bottom of the window.</summary>
+    public const double DockBand = 96;
+
+    /// <param name="scroller">The page that holds a host taller than the window. It returns to the top, and the leaving panel stays between the tabs and the dock.</param>
+    public static async void TrackSwap(FrameworkElement host, Action swap, int direction, int d = PageTransition, ScrollViewer? scroller = null)
     {
         var layer = Layer;
         if (layer is null || !Motion.AnimationsEnabled || host.ActualWidth <= 0 || host.XamlRoot is null)
         {
             swap();
+            scroller?.ChangeView(null, 0, null, disableAnimation: true);
             if (Motion.FadesEnabled && !Motion.AnimationsEnabled) FadeIn(host);
             return;
         }
@@ -409,7 +414,7 @@ public static class MotionFx
 
         var rtb = new RenderTargetBitmap();
         try { await rtb.RenderAsync(host); }
-        catch (Exception) { swap(); return; }
+        catch (Exception) { swap(); scroller?.ChangeView(null, 0, null, disableAnimation: true); return; }
 
         var w = (float)host.ActualWidth;
         var hh = (float)host.ActualHeight;
@@ -426,6 +431,20 @@ public static class MotionFx
         Tracks.AddOrUpdate(host, box);
 
         swap();
+
+        // The swap may move the host (a header with one more line): the leaving bitmap rides at the new height.
+        host.UpdateLayout();
+        var top = host.TransformToVisual(layer).TransformPoint(new Point(0, 0)).Y;
+        box.Margin = new Thickness(origin.X, top, 0, 0);
+        if (scroller is { Content: UIElement content })
+        {
+            // The new panel starts at the top of the page. The bitmap keeps the rows that were on screen and is cut
+            // to the area below the tabs and above the dock.
+            var settled = scroller.TransformToVisual(layer).TransformPoint(new Point(0, 0)).Y + host.TransformToVisual(content).TransformPoint(new Point(0, 0)).Y;
+            var bottom = host.XamlRoot.Size.Height - DockBand;
+            box.Clip.Rect = new Rect(0, Math.Max(0, settled - top), w, Math.Max(0, bottom - Math.Max(settled, top)));
+            scroller.ChangeView(null, 0, null, disableAnimation: true);
+        }
 
         var dir = direction >= 0 ? 1f : -1f;
         var hv = ElementCompositionPreview.GetElementVisual(host);

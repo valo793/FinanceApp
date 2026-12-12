@@ -6,23 +6,23 @@ namespace FinanceApp.Desktop.Controls.Charts;
 public static class AnalyticsText
 {
     public const string Missing = "—";
-    public const string HiddenMoney = "R$ •••••";
+    public const string HiddenMoney = "R$\u00A0•••••";
 
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
     public static string Money(decimal value, bool hide = false) =>
-        hide ? HiddenMoney : (Math.Round(value) < 0 ? "− " : "") + "R$ " + Math.Abs(value).ToString("N0", PtBr);
+        hide ? HiddenMoney : (Math.Round(value) < 0 ? "−\u00A0" : "") + "R$\u00A0" + Math.Abs(value).ToString("N0", PtBr);
 
     public static string Price(decimal value, string currency = "BRL")
     {
         var symbol = currency switch { "BRL" => "R$", "USD" => "US$", _ => currency };
-        return $"{symbol} {value.ToString(Math.Abs(value) < 1 ? "N4" : "N2", PtBr)}";
+        return $"{symbol}\u00A0{value.ToString(Math.Abs(value) < 1 ? "N4" : "N2", PtBr)}";
     }
 
     public static string SignedMoney(decimal value, bool hide = false) =>
         hide ? HiddenMoney : Math.Round(value) switch
         {
-            > 0 => "+ " + Money(value),
+            > 0 => "+\u00A0" + Money(value),
             _ => Money(value)
         };
 
@@ -34,7 +34,7 @@ public static class AnalyticsText
 
     /// <summary>Difference between two rates, in percentage points.</summary>
     public static string Points(double? value) =>
-        value is null ? Missing : SignedPercent(value).Replace("%", " p.p.");
+        value is null ? Missing : SignedPercent(value).Replace("%", "\u00A0p.p.");
 
     public static string AxisMoney(double value, bool hide = false) => hide ? "•••" : Math.Abs(value) switch
     {
@@ -44,6 +44,9 @@ public static class AnalyticsText
     };
 
     public static string AxisPercent(double value) => $"{Number(value * 100)}%";
+
+    /// <summary>For wrapped sentences: without the joiner, WinUI may break a line between "R" and "$".</summary>
+    public static string Prose(string text) => text.Replace("R$", "R\u2060$");
 
     public static string Number(double value) =>
         (value < -1e-9 ? "−" : "") + Math.Abs(value).ToString("#,##0.##", PtBr);

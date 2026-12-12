@@ -242,6 +242,16 @@ public sealed partial class MainWindow : Window
         return null;
     }
 
+    private static IEnumerable<Controls.Charts.ChartSurface> Charts(DependencyObject root)
+    {
+        for (var i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is Controls.Charts.ChartSurface chart) yield return chart;
+            else foreach (var inner in Charts(child)) yield return inner;
+        }
+    }
+
     private void RunProbe(string line)
     {
         var cmd = line.Split('#')[0].Trim();
@@ -284,6 +294,10 @@ public sealed partial class MainWindow : Window
                     };
                     timer.Start();
                 }
+                break;
+            case "chart":
+                // chart:<point> shows the tooltip of that point on every chart of the page; chart: hides it.
+                foreach (var chart in Charts(RootFrame)) chart.Hover(int.TryParse(arg, out var point) ? point : null);
                 break;
             case "skeleton":
                 // Replays the dashboard's first-load skeleton for 1.4 s (the cache usually makes the real one too short to see).

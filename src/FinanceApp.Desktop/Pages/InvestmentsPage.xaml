@@ -6,8 +6,11 @@
     Background="Transparent"
     NavigationCacheMode="Required">
 
-    <!-- Figma 07 Carteira / 08 Watchlist: organic tabs that grow out of one container. -->
+    <!-- Figma 07 Carteira / 08 Watchlist and docs/design/figma/analytics: Performance, Comparativos, Watchlist.
+         Carteira fills the window (its list scrolls inside); the analytics tabs use the page scroll. -->
     <Grid x:Name="Root" fa:ShellLayout.IsPageRoot="True">
+        <ScrollViewer x:Name="Scroller" AutomationProperties.Name="Página" IsTabStop="True" UseSystemFocusVisuals="False" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
+        <Grid x:Name="Body">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -18,48 +21,22 @@
             <StackPanel Spacing="2">
                 <TextBlock x:Name="EyebrowText" Style="{StaticResource FaEyebrowText}" FontSize="12" CharacterSpacing="0" Text="INVESTIMENTOS / CONSTRUIR" />
                 <TextBlock x:Name="Headline" Style="{StaticResource FaTitleText}" Text="Patrimônio em movimento." />
+                <TextBlock x:Name="Subtitle" Style="{StaticResource FaMutedText}" FontSize="15" Visibility="Collapsed" />
             </StackPanel>
             <Button x:Name="AddButton" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Height="46" Padding="20,0"
                     Style="{StaticResource FaPrimaryButton}" fa:MotionFx.Magnetic="True" Content="+ Novo investimento" Click="AddInvestment_Click" />
         </Grid>
 
-        <!-- Tab strip; the selected tab shape slides between tabs and merges into the container below. -->
-        <Grid x:Name="TabStrip" Grid.Row="1" Height="55" Margin="0,-3,0,-1" Canvas.ZIndex="1">
-            <Path x:Name="TabShape" HorizontalAlignment="Left" VerticalAlignment="Bottom" Fill="{StaticResource FaSurfaceBrush}"
-                  IsHitTestVisible="False">
-                <Path.RenderTransform>
-                    <TranslateTransform x:Name="TabShift" X="0" />
-                </Path.RenderTransform>
-            </Path>
-            <Path x:Name="TabOutline" HorizontalAlignment="Left" VerticalAlignment="Bottom" Stroke="{StaticResource FaLineBrush}" StrokeThickness="1"
-                  IsHitTestVisible="False">
-                <Path.RenderTransform>
-                    <TranslateTransform x:Name="TabOutlineShift" X="0" />
-                </Path.RenderTransform>
-            </Path>
-            <StackPanel Orientation="Horizontal" Margin="34,3,0,0" Spacing="8" HorizontalAlignment="Left">
-                <Button x:Name="PortfolioTab" Width="210" Height="52" MinHeight="0" CornerRadius="16,16,0,0" Style="{StaticResource FaLinkButton}"
-                        Foreground="{StaticResource FaInkBrush}" Click="PortfolioTab_Click" AutomationProperties.Name="Carteira real">
-                    <StackPanel Orientation="Horizontal" Spacing="18">
-                        <fa:LineIcon Kind="trend" Width="22" Height="22" />
-                        <TextBlock Text="Carteira real" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Button x:Name="WatchlistTab" Width="210" Height="52" MinHeight="0" CornerRadius="16,16,0,0" Style="{StaticResource FaLinkButton}"
-                        Foreground="{StaticResource FaMutedBrush}" Click="WatchlistTab_Click" AutomationProperties.Name="Watchlist">
-                    <StackPanel Orientation="Horizontal" Spacing="18">
-                        <fa:LineIcon Kind="eye" Width="22" Height="22" />
-                        <TextBlock Text="Watchlist" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-            </StackPanel>
+        <Grid Grid.Row="1">
+            <fa:OrganicTabs x:Name="Tabs" />
             <TextBlock x:Name="TabNote" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,24,0" FontSize="11" CharacterSpacing="20"
                        Foreground="{StaticResource FaMutedBrush}" Text="POSIÇÃO CONSOLIDADA" />
         </Grid>
 
-        <Border x:Name="Container" Grid.Row="2" Style="{StaticResource FaCard}" CornerRadius="22" Padding="24,18,24,20">
-            <!-- Continuous Track: Carteira and Watchlist share one horizontal rail inside the panel (MotionFx.TrackSwap). -->
-            <Grid x:Name="TrackHost">
+        <!-- Continuous Track: the panels of the tabs share one horizontal rail (MotionFx.TrackSwap). -->
+        <Grid x:Name="TrackHost" Grid.Row="2">
+        <Border x:Name="Container" Style="{StaticResource FaCard}" CornerRadius="22" Padding="24,18,24,20">
+            <Grid>
                 <!-- ───────── Carteira real ───────── -->
                 <Grid x:Name="PortfolioView">
                     <Grid.RowDefinitions>
@@ -156,7 +133,7 @@
                 </Grid>
 
                 <!-- ───────── Watchlist ───────── -->
-                <Grid x:Name="WatchlistView" Visibility="Collapsed">
+                <Grid x:Name="ClassicWatchlist" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition x:Name="HeroRow" Height="*" MinHeight="180" />
                         <RowDefinition Height="Auto" />
@@ -193,12 +170,15 @@
                     </Grid>
                     <Grid Grid.Row="2">
                         <TextBlock x:Name="WatchEmptyText" Style="{StaticResource FaMutedText}" FontSize="15" Text="Nenhum ativo acompanhado ainda." />
-                        <ScrollViewer x:Name="WatchScroller" MaxHeight="136" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
+                        <ScrollViewer x:Name="WatchScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
                             <StackPanel x:Name="WatchList" Spacing="4" />
                         </ScrollViewer>
                     </Grid>
                 </Grid>
             </Grid>
         </Border>
+        </Grid>
+        </Grid>
+        </ScrollViewer>
     </Grid>
 </Page>

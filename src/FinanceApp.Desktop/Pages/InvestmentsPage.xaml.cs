@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using FinanceApp.Contracts.Investments;
 using FinanceApp.Contracts.Transactions;
 using FinanceApp.Desktop.Controls;
+using FinanceApp.Desktop.Controls.Analytics;
 using FinanceApp.Desktop.Services;
 using FinanceApp.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,14 +23,11 @@ namespace FinanceApp.Desktop.Pages;
 public sealed partial class InvestmentsPage : Page
 {
     private static readonly CultureInfo PtBr = new("pt-BR");
-    private const double TabWidth = 210, TabGap = 8, TabInset = 34, TabRadius = 16, TabFillet = 12;
-    // The tab strip is TabStripHeight tall and overlaps the panel by 1 px (its border). The panel's top stroke is
-    // centred 0.5 px above the strip's bottom, so the outline's baseline sits there and its fillets land on that
-    // stroke; the fill reaches the strip's bottom to cover the stroke under the tab. 3 px of headroom keep the
-    // tab's top stroke inside the strip (it used to be clipped). TabInset 34 puts the first fillet (34 − 12 = 22)
-    // past the panel's 22 px corner, so it meets a straight edge instead of the curve.
-    private const double TabStripHeight = 55, TabHeight = 52;
+    private const int Portfolio = 0, Performance = 1, Comparison = 2, Watchlist = 3;
 
+    private readonly PerformanceView _performance = new();
+    private readonly ComparisonView _comparison = new();
+    private readonly WatchlistView _watchlist = new();
     private Storyboard? _orbitSpin;
 
     public InvestmentsViewModel ViewModel { get; }
@@ -39,7 +37,12 @@ public sealed partial class InvestmentsPage : Page
     {
         ViewModel = App.Host.Services.GetRequiredService<InvestmentsViewModel>();
         InitializeComponent();
-        BuildTabShape();
+        Tabs.SetTabs(("Carteira", "trend"), ("Performance", "chart"), ("Comparativos", "compare"), ("Watchlist", "eye"));
+        Tabs.Requested += SelectTab;
+        _watchlist.Menu = id => Find(id) is { } item ? BuildAssetMenu(item) : null;
+        _watchlist.Manage = id => { if (Find(id) is { } item) _ = ShowDetailsAsync(item); };
+        foreach (var view in Analytics) TrackHost.Children.Add(view);
+        ApplyTab(animate: false);
         BuildOrbit();
 
         ViewModel.PropertyChanged += (_, e) =>
@@ -61,26 +64,32 @@ public sealed partial class InvestmentsPage : Page
             if (e.PropertyName == nameof(DashboardViewModel.HideValues))
             {
                 DispatcherQueue.TryEnqueue(Render);
-                DispatcherQueue.TryEnqueue(() => Motion.PrivacyReveal(Container));
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    foreach (var view in Analytics) view.Refresh();
+                    Motion.PrivacyReveal(TrackHost);
+                });
             }
         };
         Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
+        Scroller.SizeChanged += (_, _) => FitToWindow();
         Loaded += async (_, _) =>
         {
-            ApplyMode(animate: false);
+            ApplyTab(animate: false);
             MotionFx.EditorialHeader(Header, Headline, "investments");
-            Motion.Stagger(new UIElement[] { TabStrip, Container }, 70, 18);
+            Motion.Stagger(new UIElement[] { Tabs, TrackHost }, 70, 18);
             if (App.MainWindow is { } w) { w.Activated -= Window_Activated; w.Activated += Window_Activated; }
             Motion.LevelChanged -= MotionLevel_Changed;
             Motion.LevelChanged += MotionLevel_Changed;
             StartOrbit();
             Render();
+            var analytics = LoadAnalyticsAsync();
             await ViewModel.LoadCommand.ExecuteAsync(null);
+            await analytics;
         };
         Unloaded += (_, _) =>
         {
             _orbitSpin?.Stop();
-            StopTabMorph();
             if (App.MainWindow is { } w) w.Activated -= Window_Activated;
             Motion.LevelChanged -= MotionLevel_Changed;
         };
@@ -109,144 +118,86 @@ public sealed partial class InvestmentsPage : Page
 
     // ───────────── Tabs ─────────────
 
-    private void BuildTabShape()
-    {
-        TabShape.Height = TabOutline.Height = TabStripHeight;
-        SetTab(TabInset - TabFillet, TabWidth + 2 * TabFillet);
-    }
+    private AnalyticsView[] Analytics => [_performance, _comparison, _watchlist];
 
-    /// <summary>Tab with rounded top corners and outward fillets that melt into the container's top edge.</summary>
-    private static PathGeometry TabGeometry(double w, double top, double bottom, double r, double f, bool closed)
-    {
-        static Windows.Foundation.Point P(double x, double y) => new(x, y);
-        var fig = new PathFigure { StartPoint = P(0, bottom), IsClosed = closed, IsFilled = closed };
-        fig.Segments.Add(new QuadraticBezierSegment { Point1 = P(f, bottom), Point2 = P(f, bottom - f) });
-        fig.Segments.Add(new LineSegment { Point = P(f, top + r) });
-        fig.Segments.Add(new QuadraticBezierSegment { Point1 = P(f, top), Point2 = P(f + r, top) });
-        fig.Segments.Add(new LineSegment { Point = P(w - f - r, top) });
-        fig.Segments.Add(new QuadraticBezierSegment { Point1 = P(w - f, top), Point2 = P(w - f, top + r) });
-        fig.Segments.Add(new LineSegment { Point = P(w - f, bottom - f) });
-        fig.Segments.Add(new QuadraticBezierSegment { Point1 = P(w - f, bottom), Point2 = P(w, bottom) });
-        var g = new PathGeometry();
-        g.Figures.Add(fig);
-        return g;
-    }
-    private void PortfolioTab_Click(object sender, RoutedEventArgs e) => SelectTab(watchlist: false);
+    /// <summary>Analytics of the current tab; null on Carteira.</summary>
+    private AnalyticsView? Current => Tabs.SelectedIndex == Portfolio ? null : Analytics[Tabs.SelectedIndex - 1];
 
-    private void WatchlistTab_Click(object sender, RoutedEventArgs e) => SelectTab(watchlist: true);
+    /// <summary>An empty Watchlist shows the invitation to add assets; without the analytics API, the plain list.</summary>
+    private bool ShowsClassicWatchlist => Tabs.SelectedIndex == Watchlist && (_watchlist.IsEmpty || _watchlist.HasFailed);
+
+    private InvestmentDto? Find(Guid id) => ViewModel.Investments.FirstOrDefault(x => x.Id == id);
 
     private bool _trackPending;
 
     // Continuous Track: the current panel leaves on the rail while the other one arrives from the side of its tab;
     // the tab outline morphs across at the same time.
-    private void SelectTab(bool watchlist)
+    private void SelectTab(int index)
     {
-        if (ViewModel.IsWatchlistMode == watchlist || _trackPending) return;
+        if (_trackPending) return;
         _trackPending = true;
         MotionFx.TrackSwap(TrackHost, () =>
         {
             _trackPending = false;
-            ViewModel.IsWatchlistMode = watchlist; // reloads the matching list
-            ApplyMode(animate: true);
+            Tabs.Select(index, animate: true);
+            ViewModel.IsWatchlistMode = index == Watchlist; // reloads the matching list
+            ApplyTab(animate: true);
             Render();
             StartOrbit();
-        }, watchlist ? 1 : -1);
+            _ = LoadAnalyticsAsync();
+        }, index > Tabs.SelectedIndex ? 1 : -1, scroller: Scroller);
     }
 
-    private void ApplyMode(bool animate)
+    private void ApplyTab(bool animate)
     {
-        var watch = ViewModel.IsWatchlistMode;
-        EyebrowText.Text = watch ? "INVESTIMENTOS / OBSERVAR" : "INVESTIMENTOS / CONSTRUIR";
-        Headline.Text = watch ? "Seu próximo movimento começa aqui." : "Patrimônio em movimento.";
-        AddButton.Content = watch ? "+ Acompanhar ativo" : "+ Novo investimento";
-        TabNote.Text = watch ? "SEPARADA DO PATRIMÔNIO" : "POSIÇÃO CONSOLIDADA";
-        PortfolioTab.Foreground = Res(watch ? "FaMutedBrush" : "FaInkBrush");
-        WatchlistTab.Foreground = Res(watch ? "FaInkBrush" : "FaMutedBrush");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(PortfolioTab, watch ? "" : "Selecionada");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(WatchlistTab, watch ? "Selecionada" : "");
-        PortfolioView.Visibility = watch ? Visibility.Collapsed : Visibility.Visible;
-        WatchlistView.Visibility = watch ? Visibility.Visible : Visibility.Collapsed;
-
-        var x = TabInset - TabFillet + (watch ? TabWidth + TabGap : 0);
-        if (!animate || !Motion.AnimationsEnabled)
+        var (eyebrow, title, subtitle, note) = Tabs.SelectedIndex switch
         {
-            StopTabMorph();
-            SetTab(x, TabWidth + 2 * TabFillet);
-            // Reduzido: the new panel only cross-fades in; Desativado: it simply appears.
-            if (animate) Motion.SlideIn(watch ? WatchlistView : PortfolioView, 0);
-        }
-        else
-        {
-            MotionFx.GlyphDecode(EyebrowText, durationMs: 700);
-            MotionFx.GlyphDecode(Headline, durationMs: 900);
-            MorphTab(x);
-        }
-    }
-
-    // ───────────── Organic Tab Morph ─────────────
-    // The selected tab is one outline with the panel (fillets melt into its top edge). On a switch it does not
-    // slide as a rigid block: the leading edge sets off first and the trailing edge follows 22 % later, so the
-    // outline stretches toward the new tab and contracts into it. The geometry is rebuilt each frame.
-
-    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _tabMorph;
-    private double _tabLeft, _tabWidthNow = TabWidth + 2 * TabFillet;
-
-    private void SetTab(double left, double width)
-    {
-        _tabLeft = left; _tabWidthNow = width;
-        double r = TabRadius, f = TabFillet, baseline = TabStripHeight - 0.5, top = baseline - TabHeight;
-        // Fill: from the stroke's outer edge down to the strip's bottom (covers the panel stroke under the tab).
-        TabShape.Data = TabGeometry(width, top - 0.5, TabStripHeight, r, f, closed: true);
-        TabOutline.Data = TabGeometry(width, top, baseline, r, f, closed: false);
-        TabShape.Width = TabOutline.Width = width;
-        TabShift.X = TabOutlineShift.X = left;
-    }
-
-    private void StopTabMorph()
-    {
-        _tabMorph?.Stop();
-        _tabMorph = null;
-    }
-
-    private void MorphTab(double toLeft)
-    {
-        StopTabMorph();
-        double baseW = TabWidth + 2 * TabFillet;
-        double fromLeft = _tabLeft, fromRight = _tabLeft + _tabWidthNow;
-        double toRight = toLeft + baseW;
-        var right = toLeft > fromLeft;
-        const double duration = 640, lag = .22;
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        // Dispatcher timer (~60 Hz) rather than the render tick, which pauses while the window is occluded.
-        var timer = DispatcherQueue.CreateTimer();
-        timer.Interval = TimeSpan.FromMilliseconds(16);
-        _tabMorph = timer;
-        timer.Tick += (_, _) =>
-        {
-            var t = Math.Min(1, clock.ElapsedMilliseconds / duration);
-            var lead = Motion.EaseValue(Math.Min(1, t / (1 - lag)));
-            var trail = Motion.EaseValue(Math.Clamp((t - lag) / (1 - lag), 0, 1));
-            var l = fromLeft + (toLeft - fromLeft) * (right ? trail : lead);
-            var r = fromRight + (toRight - fromRight) * (right ? lead : trail);
-            SetTab(l, Math.Max(baseW * .6, r - l));
-            if (t >= 1) { StopTabMorph(); SetTab(toLeft, baseW); }
+            Performance => ("FINANCEAPP / INVESTIMENTOS", "Performance", "Retorno dos ativos e contribuição para a carteira.", ""),
+            Comparison => ("FINANCEAPP / INVESTIMENTOS", "Comparativos", "Rentabilidade da carteira frente aos benchmarks.", ""),
+            Watchlist => ("FINANCEAPP / INVESTIMENTOS", "Oportunidades", "Histórico, indicadores e alertas para pesquisa.", "SEPARADA DO PATRIMÔNIO"),
+            _ => ("INVESTIMENTOS / CONSTRUIR", "Patrimônio em movimento.", "", "POSIÇÃO CONSOLIDADA")
         };
-        timer.Start();
+        EyebrowText.Text = eyebrow;
+        Headline.Text = title;
+        Subtitle.Text = subtitle;
+        Subtitle.Visibility = subtitle.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        TabNote.Text = note;
+        AddButton.Content = Tabs.SelectedIndex == Watchlist ? "+ Acompanhar ativo" : "+ Novo investimento";
+        ApplyPanels();
+        if (!animate) return;
+        MotionFx.GlyphDecode(EyebrowText, durationMs: 700);
+        MotionFx.GlyphDecode(Headline, durationMs: 900);
     }
+
+    private void ApplyPanels()
+    {
+        var classic = ShowsClassicWatchlist;
+        Container.Visibility = Current is null || classic ? Visibility.Visible : Visibility.Collapsed;
+        PortfolioView.Visibility = classic ? Visibility.Collapsed : Visibility.Visible;
+        ClassicWatchlist.Visibility = classic ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var view in Analytics) view.Visibility = view == Current && !classic ? Visibility.Visible : Visibility.Collapsed;
+        FitToWindow();
+    }
+
+    /// <summary>Carteira and the plain Watchlist end above the dock; the analytics are as tall as they need.</summary>
+    private void FitToWindow() => Body.Height = Container.Visibility == Visibility.Visible && Scroller.ActualHeight > 0 ? Scroller.ActualHeight : double.NaN;
+
+    private async Task LoadAnalyticsAsync()
+    {
+        if (Current is not { } view) return;
+        await view.LoadAsync();
+        if (view != Current) return;
+        ApplyPanels();
+        Render();
+        StartOrbit();
+    }
+
     // ───────────── Render ─────────────
 
     private void Render()
     {
-        ApplyModeTextsOnly();
         if (ViewModel.IsWatchlistMode) RenderWatchlist();
         else RenderPortfolio();
-    }
-
-    private void ApplyModeTextsOnly()
-    {
-        var watch = ViewModel.IsWatchlistMode;
-        PortfolioView.Visibility = watch ? Visibility.Collapsed : Visibility.Visible;
-        WatchlistView.Visibility = watch ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void RenderPortfolio()
@@ -313,9 +264,13 @@ public sealed partial class InvestmentsPage : Page
     private void RenderWatchlist()
     {
         var count = ViewModel.AssetRows.Count;
-        WatchCountText.Text = count == 1 ? "1 ativo" : $"{count} ativos";
+        WatchCountText.Text = (count == 1 ? "1 ativo" : $"{count} ativos") + (_watchlist.HasFailed ? " · análises indisponíveis" : "");
         var empty = count == 0;
-        HeroButton.Content = empty ? "Adicionar primeiro ativo" : "Acompanhar outro ativo";
+        // The invitation is for an empty list; with assets the list takes the whole panel.
+        Hero.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        HeroRow.MinHeight = empty ? 180 : 0;
+        HeroRow.Height = empty ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        WatchListRow.Height = empty ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
         WatchEmptyText.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         WatchScroller.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         WatchList.Children.Clear();
@@ -692,7 +647,7 @@ public sealed partial class InvestmentsPage : Page
     // the motion level is Completo. A constant loop elsewhere cost ~16 % of a core with the page idle.
     private void StartOrbit()
     {
-        var shouldRun = IsLoaded && ViewModel.IsWatchlistMode && Motion.AnimationsEnabled && _windowActive;
+        var shouldRun = IsLoaded && ShowsClassicWatchlist && Motion.AnimationsEnabled && _windowActive;
         if (!shouldRun || _orbitSpinTarget?.RenderTransform is not RotateTransform rotate)
         {
             _orbitSpin?.Stop();
@@ -764,6 +719,7 @@ public sealed partial class InvestmentsPage : Page
             };
 
             await ViewModel.CreateInvestmentCommand.ExecuteAsync(request);
+            await LoadAnalyticsAsync();
         }
     }
 
@@ -806,6 +762,7 @@ public sealed partial class InvestmentsPage : Page
             };
 
             await ViewModel.UpdateInvestmentCommand.ExecuteAsync((existing.Id, request));
+            await LoadAnalyticsAsync();
         }
     }
 
@@ -817,6 +774,7 @@ public sealed partial class InvestmentsPage : Page
         if (ok)
         {
             await ViewModel.DeleteInvestmentCommand.ExecuteAsync(id);
+            await LoadAnalyticsAsync();
         }
     }
 
@@ -859,6 +817,7 @@ public sealed partial class InvestmentsPage : Page
 
                 await apiClient.CreateTransactionAsync(request);
                 await ViewModel.LoadCommand.ExecuteAsync(null);
+                await LoadAnalyticsAsync();
                 App.Host.Services.GetRequiredService<InfoBarService>().Success("Transação de investimento registrada com sucesso!");
             }
         }
