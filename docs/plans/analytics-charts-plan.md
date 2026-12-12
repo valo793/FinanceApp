@@ -160,13 +160,16 @@ PostgreSQL com EF Core 10. Tudo é aditivo: a imagem atual da API funciona com o
 | 11/12 | Ativo excluído sai das análises, exceto se já tinha sido vendido: o resultado dele faz parte do passado |
 | 11/12 | Cotação em moeda estrangeira é convertida para reais nas análises. A Carteira atual soma sem converter, então os totais podem diferir |
 | 11/12 | Sem data da meta, a projeção usa 10 anos |
+| 12/12 | Os gráficos são controles próprios (`TrendChart`, `BarChart`), sem biblioteca. A seção 11 descreve ideias da v1; as telas seguem os seis mockups |
+| 12/12 | Filtros e períodos novos consultam a API; R$/%, Mensal/Acumulado e Nominal/Real trocam localmente, porque uma resposta traz todos |
+| 12/12 | As telas são validadas com respostas sintéticas locais (`FINANCEAPP_FIXTURE`, só em DEBUG). Nada fictício vai para o staging |
 | 11/12 | Desdobramentos têm endpoint próprio: `GET /investments/{id}/events`, `POST` e `DELETE /investments/{id}/splits` |
 
-| Fase | Estado em 11/12 |
+| Fase | Estado em 12/12 |
 |---|---|
 | B1 a B4 | Prontas no branch `ui/figma-fidelity`: 83 testes unitários e 17 de integração |
 | B5 | `deploy/analytics/DEPLOY.md` pronto. Migração, volta de versão, rollback e restauração ensaiados com os executáveis reais no PostgreSQL local. Os comandos Docker não foram ensaiados |
-| D1 a D3 | Não iniciadas |
+| D1 a D3 | Prontas no branch. Falta conferir com a API nova: em 12/12 o servidor não respondia |
 
 ## 11. Desktop: gráficos, interações e motion (da v1, vale para D2 e D3)
 

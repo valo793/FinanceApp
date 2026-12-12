@@ -28,7 +28,16 @@ dotnet publish .\src\FinanceApp.Desktop\FinanceApp.Desktop.csproj -c Release -r 
 - Calculations are pure code in `FinanceApp.Domain/Analytics`; `AnalyticsService` only loads, combines and rounds. Returns are fractions (0.0062 = 0.62%).
 - The API must keep working with the desktop version already installed: only add endpoints and optional fields.
 
+### Analytics UI
+
+- Views in `Controls/Analytics/` (built in C# from `Parts`, base `AnalyticsView`), charts in `Controls/Charts/` (`TrendChart`, `BarChart` on `ChartSurface`), tabs in `Controls/OrganicTabs.cs`. Dashboard hosts Visão geral and Projeções; Investimentos hosts Performance, Comparativos and Watchlist.
+- Format figures with `AnalyticsText` (no-break spaces, hidden values). Wrap running text in `AnalyticsText.Prose`.
+- With an API that lacks `/analytics`, the views show an error card and the Watchlist falls back to the plain list. Keep that working.
+
 ### Visual validation
+
+- Synthetic data, DEBUG only: `python tools/desktop/make-fixture.py` makes a folder of API answers; pass it as `-Fixture <dir>` to the capture script. It replaces the API and moves the app's local files into `<dir>/appdata`, so the saved session and preferences stay untouched. `FINANCEAPP_FIXTURE_DELAY=<ms>` shows loading states.
+- `scroll:<percent>` scrolls the page; `probe:chart:<index>` shows every chart's tooltip and `probe:chart:` hides it. Figures contain U+00A0, so names such as "+ R$ 510" need it in `invoke:`.
 
 - `tools/desktop/Capture-FinanceAppWindow.ps1 -Executable <exe> -Width 1280 -Height 720 -OutDir <dir> -Steps 'wait:6000','invoke:Transações','shot:name'`
   - Drives the app **only through UI Automation** (`invoke:`, `toggle:`, `expand:`, `focus:` by automation name). Never add synthetic mouse/keyboard input — it lands in whatever window the user has focused.

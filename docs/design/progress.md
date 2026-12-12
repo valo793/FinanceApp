@@ -38,3 +38,19 @@ Legenda: Impl = Implementado · Comp = Compilado · Exec = Executado · VisVal =
 ## Pendências conhecidas
 
 Ver `divergence-matrix.md` (inclui problemas pré-existentes que não alterei).
+
+## Telas de análise (12/12/2026)
+
+Capturas em `validation/analytics/`, com dados sintéticos e build Debug.
+
+| Tela | 1280 / 1440 / 1920 | Vazio | API sem análises | Valores ocultos |
+|---|---|---|---|---|
+| Visão geral | ✓ / ✓ / ✓ | ✓ | ✓ | ✓ |
+| Projeções | ✓ / ✓ / ✓ | ✓ | ✓ | ✓ |
+| Performance | ✓ / ✓ / ✓ | ✓ | ✓ | ✓ |
+| Comparativos | ✓ / ✓ / ✓ | ✓ | mesmo cartão de erro, não capturado | só percentuais |
+| Watchlist | ✓ / ✓ / ✓ | ✓ convite | ✓ lista simples | preços de mercado visíveis |
+| Painéis de detalhe e "Meta e premissas" | ✓ / ✓ / ✓ | — | — | não capturado |
+
+- `dotnet test tests/FinanceApp.UnitTests`: 102 aprovados.
+- Não validado: dados reais, porque o servidor não respondia. "Salvar" em "Meta e premissas" não foi acionado.

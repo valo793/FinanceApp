@@ -51,3 +51,17 @@ P2 corrigidos e validados (1440): toggle de Configurações com trilho 48×26 e 
 P2 ainda pendentes: checkbox pequeno do Figma; forma das ondas do Login; espaçamentos do calendário de Recorrências e "Neste mês"; tamanho do saldo em Contas; larguras do grid inferior em 1920; prefixo "R$ " nos campos numéricos; altura das linhas da Busca global (o estilo já define 40 px; não reproduzi os 46 medidos).
 
 Divergência mantida de propósito: o rodapé do Login mostra "Conectado a 127.0.0.1:5000" em vez de "Dados demonstrativos · ambiente de apresentação", porque o app usa dados reais e o texto do Figma seria falso.
+
+## Telas de análise (12/12/2026, mockups em `figma/analytics`)
+
+| Mockup | App | Motivo |
+|---|---|---|
+| Selo "dados ilustrativos" | Selo com o mês atual no Dashboard | O app usa dados reais |
+| Abas coladas à esquerda, sem ícone | Abas com ícone e recuo, como na Carteira (Figma 07) | Um só padrão de abas no app |
+| Filtros de período em Projeções | Horizonte e botão "Ajustar meta e premissas" | A projeção depende do prazo da meta, não de um período passado |
+| R$/% em Comparativos | Sem essa troca | Índices não têm valor em reais |
+| Filtro de instituição na Watchlist | Período, classe e ativo | Ativo acompanhado não tem conta |
+| P/VP na Watchlist | Ausente | A API não tem fonte para esse dado |
+| Visão geral termina em "Quem moveu a carteira" | Mais uma linha: saldo, gastos do mês e recorrências | Já existiam no Dashboard e continuam úteis |
+
+A paleta do Figma não separa bem âmbar e verde para daltônicos. Legenda, tooltip com o nome da série e tabelas compensam.
