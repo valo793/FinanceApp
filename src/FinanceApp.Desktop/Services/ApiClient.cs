@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FinanceApp.Contracts.Accounts;
+using FinanceApp.Contracts.Analytics;
 using FinanceApp.Contracts.Auth;
 using FinanceApp.Contracts.Categories;
 using FinanceApp.Contracts.Common;
@@ -440,6 +441,42 @@ public sealed class ApiClient
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Post, "api/v1/investments/sync"), cancellationToken);
         response.EnsureSuccessStatusCode();
+    }
+
+    // ── Analytics ────────────────────────────────────────────────
+    public Task<AnalyticsOverviewDto> GetAnalyticsOverviewAsync(int months, CancellationToken cancellationToken = default) =>
+        GetAnalyticsAsync<AnalyticsOverviewDto>($"overview?months={months}", cancellationToken);
+
+    public Task<PortfolioPerformanceDto> GetPerformanceAsync(PortfolioQuery query, CancellationToken cancellationToken = default) =>
+        GetAnalyticsAsync<PortfolioPerformanceDto>($"performance?{query}", cancellationToken);
+
+    public Task<PortfolioComparisonDto> GetComparisonAsync(PortfolioQuery query, CancellationToken cancellationToken = default) =>
+        GetAnalyticsAsync<PortfolioComparisonDto>($"comparison?{query}", cancellationToken);
+
+    public Task<WatchlistAnalyticsDto> GetWatchlistAnalyticsAsync(int months, CancellationToken cancellationToken = default) =>
+        GetAnalyticsAsync<WatchlistAnalyticsDto>($"watchlist?months={months}", cancellationToken);
+
+    public Task<GoalProjectionDto> GetGoalProjectionAsync(CancellationToken cancellationToken = default) =>
+        GetAnalyticsAsync<GoalProjectionDto>("projections", cancellationToken);
+
+    public async Task SaveProjectionSettingsAsync(ProjectionSettingsDto settings, CancellationToken cancellationToken = default)
+    {
+        var response = await SendWithRefreshAsync(() => new HttpRequestMessage(HttpMethod.Put, "api/v1/analytics/projection-settings")
+        {
+            Content = JsonContent.Create(settings)
+        }, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    private async Task<T> GetAnalyticsAsync<T>(string path, CancellationToken cancellationToken)
+    {
+        var response = await SendWithRefreshAsync(() =>
+            new HttpRequestMessage(HttpMethod.Get, $"api/v1/analytics/{path}"), cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new ApiProblemException(response.StatusCode, "O servidor ainda não tem as análises. Atualize a API para usar esta tela.");
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken)
+            ?? throw new ApiProblemException(response.StatusCode, "A API respondeu sem dados.");
     }
 
     // ── User Preferences ──────────────────────────────────────────

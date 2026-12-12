@@ -104,6 +104,8 @@ public sealed partial class AddTransactionDialog : ContentDialog
         UnitPriceInput.NumberFormatter = new Windows.Globalization.NumberFormatting.DecimalFormatter(new[] { "pt-BR" }, "BR") { FractionDigits = 2, IsGrouped = true };
         QuantityInput.NumberFormatter = new Windows.Globalization.NumberFormatting.DecimalFormatter(new[] { "pt-BR" }, "BR") { FractionDigits = 0, IsGrouped = true };
 
+        FeesInput.NumberFormatter = TaxesInput.NumberFormatter = UnitPriceInput.NumberFormatter;
+        CostFields.Visibility = Visibility.Visible;
         CategoryField.Visibility = Visibility.Collapsed;
         IsFixedInput.Visibility = Visibility.Collapsed;
         InvestmentField.Visibility = Visibility.Visible;
@@ -133,8 +135,14 @@ public sealed partial class AddTransactionDialog : ContentDialog
             BuySellFields.Visibility = Visibility.Visible;
             AmountInput.IsReadOnly = true;
             AmountInput.IsTabStop = false;
-            ValueHint.Text = "Calculado por quantidade × preço unitário.";
+            ValueHint.Text = _type == "investment_buy"
+                ? "Quantidade × preço unitário, mais taxas e impostos."
+                : "Quantidade × preço unitário, menos taxas e impostos.";
             RecalculateAmount();
+        }
+        else
+        {
+            ValueHint.Text = "Informe o valor que entrou na conta, já sem taxas e impostos.";
         }
     }
 
@@ -167,7 +175,9 @@ public sealed partial class AddTransactionDialog : ContentDialog
     private void RecalculateAmount()
     {
         if (!_ready || !IsBuySell) return;
-        _amount = Math.Round((decimal)(Safe(QuantityInput.Value) * Safe(UnitPriceInput.Value)), 2);
+        var costs = Safe(FeesInput.Value) + Safe(TaxesInput.Value);
+        var traded = Safe(QuantityInput.Value) * Safe(UnitPriceInput.Value);
+        _amount = Math.Round((decimal)(_type == "investment_buy" ? traded + costs : traded - costs), 2);
         AmountInput.Text = _amount.ToString("C2", PtBr);
     }
 
@@ -191,6 +201,12 @@ public sealed partial class AddTransactionDialog : ContentDialog
     public Guid? InvestmentId => InvestmentInput.SelectedValue as Guid?;
     public decimal? InvestmentQuantity => IsBuySell ? (decimal?)Safe(QuantityInput.Value) : null;
     public decimal? UnitPrice => IsBuySell ? (decimal?)Safe(UnitPriceInput.Value) : null;
+    public decimal? FeesAmount => CostOf(FeesInput);
+    public decimal? TaxesAmount => CostOf(TaxesInput);
+
+    /// <summary>An empty field means the cost was not informed.</summary>
+    private static decimal? CostOf(NumberBox input) => double.IsNaN(input.Value) ? null : Math.Round((decimal)input.Value, 2);
+
     public bool IsFixed => !IsInvestment && (IsFixedInput.IsChecked ?? false);
 
     public string Frequency => (FrequencyInput.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "monthly";
@@ -210,7 +226,7 @@ public sealed partial class AddTransactionDialog : ContentDialog
         }
         else if (_amount <= 0)
         {
-            e.Cancel = true; e.Error = "Informe um valor maior que zero."; AmountInput.Focus(FocusState.Programmatic);
+            e.Cancel = true; e.Error = _type == "investment_sell" ? "As taxas e os impostos passam do valor da venda." : "Informe um valor maior que zero."; AmountInput.Focus(FocusState.Programmatic);
         }
         else if (AccountId is null)
         {

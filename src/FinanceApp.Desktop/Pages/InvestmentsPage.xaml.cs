@@ -758,7 +758,9 @@ public sealed partial class InvestmentsPage : Page
                 IndexerType = dialog.IndexerType,
                 IndexerRate = dialog.IndexerRate,
                 IndexerAdditionalRate = dialog.IndexerAdditionalRate,
-                IsWatchlist = dialog.IsWatchlist
+                IsWatchlist = dialog.IsWatchlist,
+                AccountId = dialog.AccountId,
+                PurchaseDate = dialog.PurchaseDate
             };
 
             await ViewModel.CreateInvestmentCommand.ExecuteAsync(request);
@@ -850,7 +852,9 @@ public sealed partial class InvestmentsPage : Page
                     Status = "confirmed",
                     InvestmentId = dialog.InvestmentId,
                     InvestmentQuantity = dialog.InvestmentQuantity,
-                    UnitPrice = dialog.UnitPrice
+                    UnitPrice = dialog.UnitPrice,
+                    FeesAmount = dialog.FeesAmount,
+                    TaxesAmount = dialog.TaxesAmount
                 };
 
                 await apiClient.CreateTransactionAsync(request);
