@@ -8,8 +8,11 @@
     <ProjectReference Include="..\..\src\FinanceApp.Infrastructure\FinanceApp.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Desktop is a WinUI project; this policy file has no UI dependencies and is compiled in directly. -->
+    <!-- Desktop is a WinUI project; these files have no UI dependencies and are compiled in directly. -->
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\SessionRestorePolicy.cs" Link="Desktop\SessionRestorePolicy.cs" />
+    <Compile Include="..\..\src\FinanceApp.Desktop\Controls\Charts\ChartScale.cs" Link="Desktop\ChartScale.cs" />
+    <Compile Include="..\..\src\FinanceApp.Desktop\Controls\Charts\AnalyticsText.cs" Link="Desktop\AnalyticsText.cs" />
+    <Compile Include="..\..\src\FinanceApp.Desktop\Services\PortfolioQuery.cs" Link="Desktop\PortfolioQuery.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="FluentAssertions" Version="8.8.0" />
