@@ -1,6 +1,6 @@
   # Production readiness
 
-Updated: 2026-12-03
+Updated: 2026-12-11
 
 FinanceApp is not approved for production yet. Deployment must stop when any
 blocking item below is open.
@@ -12,16 +12,18 @@ blocking item below is open.
 | Secrets outside Git | Pass in staging | API/worker read mounted files generated inside the VM; host user cannot read them. |
 | JWT fallback removed | Pass | Missing/short keys throw; issuer and audience are mandatory; tests cover failure cases. |
 | Database exposure | Pass in staging | PostgreSQL has no host listener; API publishes only `127.0.0.1:18081` and the LAN-IP probe fails. |
-| User isolation | Partial / blocker | Negative account list/get tests pass. Equivalent API-level coverage is still required for transactions, categories, wallets, recurring items, investments and preferences. |
+| User isolation | Partial / blocker | Negative service tests now reject cross-user account, category and wallet references in transaction, recurrence and investment writes. API-level tests across all resources remain required before real data. |
 | Vulnerable packages | Pass | NuGet audit on 2026-12-03 reports no vulnerable package for the API. |
 | Windows solution build | Pass | Release build completes with warnings only on .NET SDK 10.0.404. |
-| Linux backend CI | Partial | Unit tests passed in an immutable Linux SDK container; the GitHub workflow has not run remotely yet. |
+| Linux backend CI | Pass for staging release | GitHub CI run 48901773795 and release run 48901773779 passed for b1da752; 88 local unit tests passed. |
 | Runtime container gate | Pass in staging | Images use immutable base digests; migrations and health passed; resources/logging are bounded. |
 | External HTTPS | Blocker | Caddy site, internal DNS/hosts and Windows CA trust are deliberately not enabled. |
 
 ## Staging evidence
 
-- Deployed commit: `b11e019de1908e503bc7899fc2cae265d639e794`.
+- API/worker image commit: `b1da7526c3c6d003bec2dd449f938d1db4a8f5b0` (CI run 48901773779); the Compose release directory remains `b11e019de1908e503bc7899fc2cae265d639e794` with a root-only analytics override and receipt.
+- A gated staging migration created a fresh PostgreSQL backup, retained the volume, and verified API 200, protected analytics route 401, OpenAPI 404 and worker running. Independent loopback checks returned 200/401/404 after apply.
+- The Windows desktop was published again in `artifacts/desktop-staging/win-x64`; the existing shortcut launched the new executable.
 - Health endpoint: `200 Healthy` over loopback.
 - Protected endpoint without JWT: `401`.
 - OpenAPI in Production: `404`.
