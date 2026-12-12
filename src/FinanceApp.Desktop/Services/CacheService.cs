@@ -12,11 +12,7 @@ public sealed class CacheService
 
     public CacheService()
     {
-        _cacheDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "FinanceApp",
-            "Cache"
-        );
+        _cacheDirectory = Path.Combine(AppData.Folder, "Cache");
 
         if (!Directory.Exists(_cacheDirectory))
         {

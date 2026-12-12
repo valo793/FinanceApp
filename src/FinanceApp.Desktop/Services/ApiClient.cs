@@ -51,6 +51,13 @@ public sealed class ApiClient
             throw new InvalidOperationException("Api:BaseUrl must use HTTPS unless it targets loopback.");
         }
 
+#if DEBUG
+        if (FixtureHandler.Folder is { } fixture)
+        {
+            _httpClient = new HttpClient(new FixtureHandler(fixture)) { BaseAddress = baseUri };
+            return;
+        }
+#endif
         _httpClient = new HttpClient { BaseAddress = baseUri };
     }
 

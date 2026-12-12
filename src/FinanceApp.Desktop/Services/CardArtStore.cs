@@ -16,8 +16,7 @@ public static class CardArtStore
 {
     public enum Slot { Logo, Card }
 
-    public static string Root { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FinanceApp", "card-art");
+    public static string Root { get; } = Path.Combine(AppData.Folder, "card-art");
 
     private static string FileFor(Guid id, Slot slot, string ext) => Path.Combine(Root, $"{id:N}-{slot.ToString().ToLowerInvariant()}{ext}");
 

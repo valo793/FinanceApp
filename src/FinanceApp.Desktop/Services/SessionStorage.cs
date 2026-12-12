@@ -9,8 +9,7 @@ namespace FinanceApp.Desktop.Services;
 /// </summary>
 public sealed class SessionStorage
 {
-    private static readonly string StorageDir =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FinanceApp");
+    private static readonly string StorageDir = AppData.Folder;
 
     private static readonly string FilePath = Path.Combine(StorageDir, "session.json");
 
