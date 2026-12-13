@@ -20,12 +20,13 @@ dotnet publish .\src\FinanceApp.Desktop\FinanceApp.Desktop.csproj -c Release -r 
 
 ### Backend, database and analytics
 
-- Plan, decisions and open questions: `docs/plans/analytics-charts-plan.md`. Only the user deploys; their guide is `deploy/analytics/DEPLOY.md`.
+- Plan, decisions and open questions: `docs/plans/analytics-charts-plan.md`. Only the user deploys; their guides are `deploy/analytics/DEPLOY.md` (first deploy) and `deploy/analytics/ATUALIZAR-IMAGENS.md` (new images, no migration).
 - Local PostgreSQL, for rehearsals and integration tests only: `pwsh tools/devdb/devdb.ps1 start|stop|status|reset`. It listens on 127.0.0.1:55432 and lives in `%USERPROFILE%\FinanceApp-devdb`; to remove it, stop it and delete that folder.
 - Integration tests are skipped unless `FINANCEAPP_TEST_PG` is set: `$env:FINANCEAPP_TEST_PG='Host=127.0.0.1;Port=55432;Username=postgres'; dotnet test tests/FinanceApp.IntegrationTests`. They create and drop their own databases and refuse a non-loopback host.
 - After changing a migration, regenerate `deploy/analytics/*.sql` (idempotent scripts) and rehearse them. `dotnet-ef` is not installed here.
 - Positions come only from `PositionLedger` (confirmed transactions plus `investment_events`). Code that sets quantity or average price directly must call `AddMissingPositionEventAsync`, or the next transaction erases the change.
 - Calculations are pure code in `FinanceApp.Domain/Analytics`; `AnalyticsService` only loads, combines and rounds. Returns are fractions (0.0062 = 0.62%).
+- Yahoo has no cryptocurrency in reais: `YahooFinancePriceService` answers `XXX-BRL` with `XXX-USD` times the dollar of the day. Every caller gets the converted price.
 - The API must keep working with the desktop version already installed: only add endpoints and optional fields.
 
 ### Analytics UI
@@ -33,7 +34,7 @@ dotnet publish .\src\FinanceApp.Desktop\FinanceApp.Desktop.csproj -c Release -r 
 - Views in `Controls/Analytics/` (built in C# from `Parts`, base `AnalyticsView`), charts in `Controls/Charts/` (`TrendChart`, `BarChart` on `ChartSurface`), tabs in `Controls/OrganicTabs.cs`. Dashboard hosts Visão geral and Projeções; Investimentos hosts Performance, Comparativos and Watchlist.
 - Legends are colour marks from `Parts.Legend`/`Parts.Swatch` with neutral text; never write a colour's name. `OrganicTabs` must be a direct child of the Grid that holds its panel, or the panel's border shows under the selected tab.
 - Format figures with `AnalyticsText` (no-break spaces, hidden values). Wrap running text in `AnalyticsText.Prose`.
-- `AssetChart` is the monthly chart of every asset detail. It draws market quotes or the return of an indexed asset, never the `candlesticks` answer of an asset without a ticker (the API interpolates it). `XXX-BRL` crypto is drawn from `XXX-USD` and the dollar of the day.
+- `AssetChart` is the monthly chart of every asset detail. It draws market quotes or the return of an indexed asset, never the `candlesticks` answer of an asset without a ticker (the API interpolates it). With an API older than the conversion of `XXX-BRL` crypto, it does that conversion itself.
 - With an API that lacks `/analytics`, the views show an error card and the Watchlist falls back to the plain list. Keep that working.
 
 ### Visual validation

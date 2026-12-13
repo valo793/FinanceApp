@@ -11,6 +11,12 @@ public static partial class MarketSymbols
     /// <summary>Price of one unit of a currency in BRL.</summary>
     public static string ExchangeRate(string currencyCode) => $"{currencyCode.ToUpperInvariant()}BRL=X";
 
+    /// <summary>
+    /// The quote source has cryptocurrencies in dollars only: "BTC-USD" for "BTC-BRL", null for any other symbol.
+    /// </summary>
+    public static string? DollarPair(string symbol) =>
+        symbol.Length > 4 && symbol.EndsWith("-BRL", StringComparison.Ordinal) ? symbol[..^4] + "-USD" : null;
+
     /// <summary>Adds the B3 suffix to Brazilian tickers such as PETR4; returns an empty string without a ticker.</summary>
     public static string Normalize(string? ticker)
     {

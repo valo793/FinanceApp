@@ -2,6 +2,8 @@
 
 Este guia leva o banco e o backend das análises para o staging da VM `dataplataform`. **Só o leo executa.** Reserve 20 minutos. O app fica fora do ar por cerca de 2 minutos, no passo 5.
 
+Se as análises já estão no ar e você só quer levar imagens novas, use [ATUALIZAR-IMAGENS.md](ATUALIZAR-IMAGENS.md).
+
 O que muda no servidor: três containers (`migrate`, `api`, `worker`) passam a usar imagens novas, e o banco ganha tabelas e colunas. Volume, secrets, portas e redes ficam como estão.
 
 O ciclo completo foi ensaiado num PostgreSQL 16 local: versão atual do staging → migração → versão nova → volta à versão atual → de novo a nova → rollback do esquema → restauração do backup. As posições ficaram iguais em todas as etapas. **Os comandos Docker abaixo não foram ensaiados**, porque não há Docker no PC de desenvolvimento. Eles seguem o mesmo método de `repair-financeapp-worker.sh`, que já funcionou nessa VM.
