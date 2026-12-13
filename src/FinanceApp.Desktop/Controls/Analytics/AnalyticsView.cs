@@ -190,7 +190,7 @@ public abstract partial class AnalyticsView : UserControl
     /// <summary>Legend, an optional row and the chart. The elements are reused, so the chart keeps its state.</summary>
     protected static Grid ChartWithLegend(ChartSurface chart, IEnumerable<ChartSeries> series, string? more = null, FrameworkElement? between = null)
     {
-        var layout = chart.Parent as Grid ?? new Grid
+        var layout = chart.LegendLayout ??= new Grid
         {
             RowSpacing = 10,
             RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto }, new RowDefinition() }

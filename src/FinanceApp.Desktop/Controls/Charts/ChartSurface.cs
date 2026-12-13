@@ -18,6 +18,9 @@ namespace FinanceApp.Desktop.Controls.Charts;
 /// </summary>
 public abstract partial class ChartSurface : UserControl
 {
+    /// <summary>Grid that holds the chart and its legend. Kept here because Parent is null while the page is out of the window.</summary>
+    internal Grid? LegendLayout { get; set; }
+
     private const double LabelGap = 14, LabelHeight = 24, TooltipWidth = 236;
     private const int MorphMs = 450;
 
