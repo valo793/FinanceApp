@@ -297,7 +297,7 @@ public sealed partial class MainWindow : Window
                 break;
             case "chart":
                 // chart:<point> shows the tooltip of that point on every chart of the page; chart: hides it.
-                foreach (var chart in Charts(RootFrame)) chart.Hover(int.TryParse(arg, out var point) ? point : null);
+                foreach (var chart in Charts(RootFrame).Concat(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(Content.XamlRoot).SelectMany(x => Charts(x.Child)))) chart.Hover(int.TryParse(arg, out var point) ? point : null);
                 break;
             case "skeleton":
                 // Replays the dashboard's first-load skeleton for 1.4 s (the cache usually makes the real one too short to see).

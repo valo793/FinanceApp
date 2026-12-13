@@ -59,6 +59,7 @@ Divergência mantida de propósito: o rodapé do Login mostra "Conectado a 127.0
 | Selo "dados ilustrativos" | Selo com o mês atual no Dashboard | O app usa dados reais |
 | Abas coladas à esquerda, sem ícone | Abas com ícone e recuo, como na Carteira (Figma 07) | Um só padrão de abas no app |
 | Legendas citam a cor por escrito ("VERDE POSITIVO"); Alocação pinta o texto | Marcador na cor real e texto neutro: traço para linhas, quadrado para barras, células e anel | Pedido do leo em 12/12 |
+| Detalhe do ativo só com texto | Gráfico de preço mês a mês à esquerda e os mesmos dados à direita | Pedido do leo em 12/12 |
 | Filtros de período em Projeções | Horizonte e botão "Ajustar meta e premissas" | A projeção depende do prazo da meta, não de um período passado |
 | R$/% em Comparativos | Sem essa troca | Índices não têm valor em reais |
 | Filtro de instituição na Watchlist | Período, classe e ativo | Ativo acompanhado não tem conta |

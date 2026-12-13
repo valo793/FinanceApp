@@ -79,6 +79,14 @@ internal static class Parts
     public static StackPanel Legend(IEnumerable<ChartSeries> series, string? more = null, bool squares = false) =>
         Legend(series.Select(x => (x.Name, Brush(x.BrushKey), x.Dashed)), more, squares);
 
+    /// <summary>Lines, then the events marked on them.</summary>
+    public static StackPanel Legend(IEnumerable<ChartSeries> series, IEnumerable<(string Name, Brush Color)> markers)
+    {
+        var legend = Legend(series);
+        legend.Children.Add(Legend(markers.Select(x => (x.Name, x.Color, false)), squares: true));
+        return legend;
+    }
+
     public static StackPanel Legend(IEnumerable<(string Name, Brush Color, bool Dashed)> entries, string? more = null, bool squares = false)
     {
         var legend = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };

@@ -464,12 +464,12 @@ public sealed partial class InvestmentsPage : Page
             if (i % 3 == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var cell = new StackPanel { Spacing = 4 };
             cell.Children.Add(new TextBlock { Text = facts[i].Label, FontSize = 11, CharacterSpacing = 20, Foreground = Res("FaMutedBrush") });
-            cell.Children.Add(new TextBlock { Text = facts[i].Value, FontFamily = (FontFamily)res["FaFontDisplay"], FontSize = 23, Foreground = facts[i].Brush ?? Res("FaInkBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
+            cell.Children.Add(new TextBlock { Text = facts[i].Value, FontFamily = (FontFamily)res["FaFontDisplay"], FontSize = 20, Foreground = facts[i].Brush ?? Res("FaInkBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
             Grid.SetRow(cell, i / 3);
             Grid.SetColumn(cell, i % 3);
             grid.Children.Add(cell);
         }
-        body.Children.Add(grid);
+        body.Children.Add(Parts.Columns(32, (1.15, new AssetChart(item, 12, Values.HideValues)), (1, grid)));
 
         string? chosen = null;
         ContentDialog? dialogRef = null;
@@ -491,7 +491,7 @@ public sealed partial class InvestmentsPage : Page
         body.Children.Add(actions);
 
         var (dialog, frame) = DesignedDialog.Create(XamlRoot, item.IsWatchlist ? "INVESTIMENTOS / OBSERVAR" : "INVESTIMENTOS / CARTEIRA",
-            item.Name, "Editar ativo", body, 820);
+            item.Name, "Editar ativo", body, 1120);
         dialogRef = dialog;
         frame.ShowRequiredNote = false;
         var result = await dialog.ShowSafelyAsync(this);

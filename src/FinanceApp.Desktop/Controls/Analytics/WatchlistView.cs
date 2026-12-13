@@ -1,4 +1,5 @@
 using FinanceApp.Contracts.Analytics;
+using FinanceApp.Contracts.Investments;
 using FinanceApp.Desktop.Controls.Charts;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -174,7 +175,8 @@ public sealed partial class WatchlistView : AnalyticsView
         var manage = await Details.ShowAsync(this, "WATCHLIST / DETALHE", asset.Name,
             asset.Rank is { } rank ? $"{AnalyticsText.AssetType(asset.AssetType)} · prioridade de pesquisa {rank:00}" : $"{AnalyticsText.AssetType(asset.AssetType)} · histórico insuficiente", lines,
             asset.Rank is null ? "Sem avaliação automática. Reúna mais dados antes de comparar." : "Indicadores mostram o passado do preço. Confirme fundamentos, liquidez e renda antes de decidir.",
-            action: "Gerenciar ativo");
+            action: "Gerenciar ativo",
+            chart: new AssetChart(new InvestmentDto { Id = asset.InvestmentId, Name = asset.Name, CurrencyCode = asset.CurrencyCode, IsWatchlist = true }, _period.Value, hide: false));
         if (manage) Manage?.Invoke(asset.InvestmentId);
     }
 }

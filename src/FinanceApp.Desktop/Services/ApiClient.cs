@@ -205,6 +205,22 @@ public sealed class ApiClient
         return items;
     }
 
+    /// <summary>Every transaction of one asset. The API has no such filter, so all pages are read.</summary>
+    public async Task<IReadOnlyList<TransactionDto>> GetInvestmentTransactionsAsync(Guid investmentId, CancellationToken cancellationToken = default)
+    {
+        var found = new List<TransactionDto>();
+        for (var page = 1; ; page++)
+        {
+            var url = $"api/v1/transactions?page={page}&pageSize=100";
+            var response = await SendWithRefreshAsync(() => new HttpRequestMessage(HttpMethod.Get, url), cancellationToken);
+            response.EnsureSuccessStatusCode();
+            var result = await response.Content.ReadFromJsonAsync<PagedResult<TransactionDto>>(cancellationToken: cancellationToken);
+            if (result is null) return found;
+            found.AddRange(result.Items.Where(x => x.InvestmentId == investmentId));
+            if (result.Items.Count == 0 || page * 100 >= result.TotalCount) return found;
+        }
+    }
+
     public async Task<TransactionDto?> CreateTransactionAsync(UpsertTransactionRequest request, CancellationToken cancellationToken = default)
     {
         var response = await SendWithRefreshAsync(() =>

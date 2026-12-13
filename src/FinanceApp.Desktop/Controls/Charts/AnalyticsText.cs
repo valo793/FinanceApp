@@ -19,6 +19,8 @@ public static class AnalyticsText
         return $"{symbol}\u00A0{value.ToString(Math.Abs(value) < 1 ? "N4" : "N2", PtBr)}";
     }
 
+    public static string Quantity(decimal value) => value.ToString("#,##0.########", PtBr);
+
     public static string SignedMoney(decimal value, bool hide = false) =>
         hide ? HiddenMoney : Math.Round(value) switch
         {

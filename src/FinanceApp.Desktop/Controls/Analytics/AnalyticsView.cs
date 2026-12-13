@@ -217,7 +217,7 @@ public abstract partial class AnalyticsView : UserControl
     }
 
     /// <summary>Body of a card that has nothing to show yet.</summary>
-    protected static FrameworkElement Nothing(string text)
+    internal static FrameworkElement Nothing(string text)
     {
         var block = Parts.Text(text, size: 14);
         block.VerticalAlignment = VerticalAlignment.Center;

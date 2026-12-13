@@ -86,6 +86,20 @@ write("investments", owned)
 write("investments-watchlist", watched)
 write("investments/summary", {"totalInvested": sum(x["totalInvested"] for x in owned), "currentValue": sum(x["currentValue"] for x in owned),
                               "gainLossPercent": 0 if empty else 10.46, "activeCount": len(owned), "totalYield": 0, "totalReturn": 0})
+
+
+def trade(name, kind_, day, quantity, price):
+    return {"id": ident(f"{name}{day}{kind_}"), "transactionType": f"investment_{kind_}", "status": "confirmed", "description": f"{kind_} {name}", "competenceDate": day,
+            "amountActual": quantity * price, "currencyCode": "BRL", "lockVersion": 1, "investmentId": ident(name), "investmentQuantity": quantity, "unitPrice": price}
+
+
+# Month-end quotes of the assets with a ticker, and trades to mark on them: one month has a purchase and a sale.
+for name, closes in (("FII Aurora", [98, 97, 95, 99, 102, 104, 101, 106, 109, 111, 119, 123]), ("Ação Brisa", [71, 66, 69, 68, 72, 77, 74, 75, 73, 76, 81, 79])):
+    write(f"investments/{ident(name)}/candlesticks", [{"date": month(i)[1], "open": c, "high": c, "low": c, "close": c, "volume": 1} for i, c in enumerate(closes)])
+trades = [] if empty else [
+    trade("FII Aurora", "buy", "2026-03-10", 60, 96), trade("FII Aurora", "buy", "2026-08-12", 60, 103.5), trade("FII Aurora", "sell", "2026-08-25", 20, 106),
+    trade("Ação Brisa", "buy", "2026-02-04", 100, 67.8)]
+write("transactions", {"items": trades, "page": 1, "pageSize": 100, "totalCount": len(trades)})
 write("accounts", [{"id": ident("account"), "name": "Banco Atlas", "accountType": "checking", "currencyCode": "BRL", "openingBalance": 0,
                     "currentBalanceCached": 0 if empty else 20240, "includeInNetWorth": True, "isManual": True, "isActive": True, "lockVersion": 1}])
 for path in ("categories/expense", "categories/income", "wallets", "recurring"):

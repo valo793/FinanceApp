@@ -86,6 +86,7 @@ public abstract partial class ChartSurface : UserControl
     protected Canvas Overlay => _overlay;
     protected Rect Plot { get; private set; }
     protected IReadOnlyList<ChartSeries> Series => _data?.Series ?? [];
+    protected IReadOnlyList<ChartMarker> Markers => _data?.Markers ?? [];
     protected int Count => _data?.Labels.Count ?? 0;
 
     protected static Brush Brush(string key) => (Brush)Application.Current.Resources[key];

@@ -13,6 +13,8 @@ public sealed partial class TrendChart : ChartSurface
     private const int DrawMs = 900;
 
     private readonly List<(string Name, Path Line, Path Area)> _paths = [];
+    private readonly List<Ellipse> _markers = [];
+    private IReadOnlyList<ChartMarker> _drawnMarkers = [];
     private readonly Line _guide = new() { Stroke = Brush("FaMutedBrush"), StrokeThickness = 1 };
     private readonly Ellipse _dot = new() { Width = 13, Height = 13, StrokeThickness = 2, Stroke = Brush("FaInkBrush") };
 
@@ -37,19 +39,32 @@ public sealed partial class TrendChart : ChartSurface
                 else MotionFx.DrawStroke(line, DrawMs, i * 60);
                 MotionFx.FadeInOver(area, 600, DrawMs / 3);
             }
+            foreach (var marker in _markers) MotionFx.FadeInOver(marker, 400, DrawMs * 2 / 3);
         });
         return true;
     }
 
     protected override void DrawMarks(double?[][] values)
     {
-        if (!_paths.Select(x => x.Name).SequenceEqual(Series.Select(x => x.Name))) Rebuild();
+        if (!_paths.Select(x => x.Name).SequenceEqual(Series.Select(x => x.Name)) || !ReferenceEquals(_drawnMarkers, Markers)) Rebuild();
         for (var s = 0; s < _paths.Count; s++)
         {
             var (_, line, area) = _paths[s];
             line.Data = Plot.Width > 0 ? Lines(values[s]) : null;
             area.Data = Plot.Width <= 0 || Series[s].Fill == ChartFill.None ? null
                 : Area(values[s], Series[s].Fill == ChartFill.ToNextSeries && s + 1 < values.Length ? values[s + 1] : null);
+        }
+        for (var i = 0; i < _markers.Count; i++)
+        {
+            var (index, _, _) = Markers[i];
+            var visible = Plot.Width > 0 && values[0][index] is not null;
+            _markers[i].Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            if (!visible) continue;
+            // Two events in the same month sit side by side.
+            var together = Markers.Select((x, at) => (x.Index, At: at)).Where(x => x.Index == index).Select(x => x.At).ToList();
+            Canvas.SetLeft(_markers[i], XOf(index) + (together.IndexOf(i) - (together.Count - 1) / 2d) * 14 - _markers[i].Width / 2);
+            // At rest the position dot sits on the last point, so an event there goes above it.
+            Canvas.SetTop(_markers[i], YOf(values[0][index]!.Value) - _markers[i].Height / 2 - (index == Count - 1 ? 16 : 0));
         }
     }
 
@@ -86,6 +101,13 @@ public sealed partial class TrendChart : ChartSurface
         }
         foreach (var path in _paths) Marks.Children.Add(path.Area);
         foreach (var path in Enumerable.Reverse(_paths)) Marks.Children.Add(path.Line);
+        _drawnMarkers = Markers;
+        _markers.Clear();
+        foreach (var marker in Markers)
+        {
+            _markers.Add(new Ellipse { Width = 12, Height = 12, StrokeThickness = 2, Stroke = Brush("FaSurfaceBrush"), Fill = Brush(marker.BrushKey) });
+            Marks.Children.Add(_markers[^1]);
+        }
     }
 
     private static LinearGradientBrush Wash(Windows.UI.Color color)

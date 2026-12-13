@@ -52,5 +52,5 @@ Capturas em `validation/analytics/`, com dados sintéticos e build Debug.
 | Watchlist | ✓ / ✓ / ✓ | ✓ convite | ✓ lista simples | preços de mercado visíveis |
 | Painéis de detalhe e "Meta e premissas" | ✓ / ✓ / ✓ | — | — | não capturado |
 
-- `dotnet test tests/FinanceApp.UnitTests`: 103 aprovados.
+- `dotnet test tests/FinanceApp.UnitTests`: 114 aprovados.
 - Conferido com a API de staging nas três resoluções, com o build publicado. Essas capturas não entram no repositório. "Salvar" em "Meta e premissas" não foi acionado.

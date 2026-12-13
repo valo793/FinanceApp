@@ -11,6 +11,7 @@
     <!-- Desktop is a WinUI project; these files have no UI dependencies and are compiled in directly. -->
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\SessionRestorePolicy.cs" Link="Desktop\SessionRestorePolicy.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Controls\Charts\ChartScale.cs" Link="Desktop\ChartScale.cs" />
+    <Compile Include="..\..\src\FinanceApp.Desktop\Controls\Charts\PriceHistory.cs" Link="Desktop\PriceHistory.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Controls\Charts\AnalyticsText.cs" Link="Desktop\AnalyticsText.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\PortfolioQuery.cs" Link="Desktop\PortfolioQuery.cs" />
   </ItemGroup>
