@@ -83,9 +83,15 @@ public partial class DashboardViewModel(ApiClient apiClient, CacheService cacheS
     public string VisibilityGlyph => HideValues ? "\uE7B3" : "\uE890";
     public string VisibilityText => HideValues ? "Exibir Valores" : "Ocultar Valores";
 
+    // The opening preference counts once per session; after that the choice made on screen stays.
+    private bool _visibilityChosen;
+
+    public void ForgetValuesVisibility() => _visibilityChosen = false;
+
     [RelayCommand]
     public void ToggleValuesVisibility()
     {
+        _visibilityChosen = true;
         HideValues = !HideValues;
         NotifyBindingsChanged();
     }
@@ -109,6 +115,22 @@ public partial class DashboardViewModel(ApiClient apiClient, CacheService cacheS
         OnPropertyChanged(nameof(HasCriticalAlerts));
     }
 
+    private async Task ApplyOpeningVisibilityAsync()
+    {
+        try
+        {
+            var prefs = await apiClient.GetPreferencesAsync();
+            if (_visibilityChosen || prefs is null) return; // toggled while the answer was on its way
+            HideValues = !prefs.ShowValuesOnStart;
+            _visibilityChosen = true;
+        }
+        catch
+        {
+            // Fallback if settings endpoint fails
+            if (!_visibilityChosen) HideValues = false;
+        }
+    }
+
     [RelayCommand]
     private async Task LoadAsync()
     {
@@ -117,20 +139,7 @@ public partial class DashboardViewModel(ApiClient apiClient, CacheService cacheS
             IsBusy = true;
             ErrorMessage = null;
 
-            // Load user preferences first
-            try
-            {
-                var prefs = await apiClient.GetPreferencesAsync();
-                if (prefs != null)
-                {
-                    HideValues = !prefs.ShowValuesOnStart;
-                }
-            }
-            catch
-            {
-                // Fallback if settings endpoint fails
-                HideValues = false;
-            }
+            if (!_visibilityChosen) await ApplyOpeningVisibilityAsync();
 
             // Try loading from local cache first
             try

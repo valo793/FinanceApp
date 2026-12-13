@@ -140,6 +140,7 @@ public sealed partial class MainWindow : Window
     private void ShowSignedOut()
     {
         _signedIn = false;
+        App.Host.Services.GetRequiredService<DashboardViewModel>().ForgetValuesVisibility();
         ShellChrome.Visibility = Visibility.Collapsed;
         HidePalette();
         NavigateTo(typeof(LoginPage), clearHistory: true);
