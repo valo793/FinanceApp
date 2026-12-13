@@ -73,6 +73,17 @@ public sealed class AnalyticsPresentationTests
         AnalyticsText.Month(new DateOnly(2026, 2, 1), year: true).Should().Be("Fev 26");
     }
 
+    [Fact]
+    public void The_window_names_the_real_start_of_a_short_history()
+    {
+        DateOnly[] twoMonths = [new(2026, 11, 14), new(2026, 12, 1)];
+        AnalyticsText.Window(12, twoMonths).Should().Be("desde nov 26");
+        AnalyticsText.Window(2, twoMonths).Should().Be("em 2 meses");
+        AnalyticsText.Window(12, []).Should().Be("em 12 meses");
+        AnalyticsText.Window(1, twoMonths).Should().Be("no mês");
+        AnalyticsText.Window(0, twoMonths).Should().Be("desde o início");
+    }
+
     /// <summary>A line never breaks between the sign, the symbol and the figure.</summary>
     private static string NoBreak(string text) => text.Replace(' ', '\u00A0');
 }

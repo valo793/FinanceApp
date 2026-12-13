@@ -38,7 +38,7 @@ internal static class Details
             var result = await App.Host.Services.GetRequiredService<ApiClient>().GetPerformanceAsync(new PortfolioQuery(months, InvestmentId: id));
             var asset = result.Assets.FirstOrDefault(x => x.InvestmentId == id);
             PeriodPerformanceDto month = result.CurrentMonth, period = result.Period;
-            string monthLabel = AnalyticsText.Month(result.To), window = AnalyticsText.Capitalize(Parts.Window(months));
+            string monthLabel = AnalyticsText.Month(result.To), window = AnalyticsText.Capitalize(AnalyticsText.Window(months, result.Months.Select(x => x.From)));
             var lines = new List<DetailLine>();
             void Add(string when, PeriodPerformanceDto x)
             {

@@ -60,6 +60,14 @@ public static class AnalyticsText
 
     public static string MonthName(DateOnly date) => PtBr.DateTimeFormat.GetMonthName(date.Month);
 
+    /// <summary>"em 12 meses", "no mês" or "desde o início"; "desde nov 26" when the history is shorter than the window.</summary>
+    public static string Window(int months, IEnumerable<DateOnly> shown)
+    {
+        if (months is 0 or 1) return months == 0 ? "desde o início" : "no mês";
+        var dates = shown.ToList();
+        return dates.Count > 0 && dates.Count < months ? $"desde {Month(dates[0], year: true).ToLower(PtBr)}" : $"em {months} meses";
+    }
+
     public static string MonthYear(DateOnly date) => $"{Month(date).ToUpper(PtBr)} {date.Year}";
 
     public static string Capitalize(string text) => text.Length == 0 ? text : char.ToUpper(text[0], PtBr) + text[1..];

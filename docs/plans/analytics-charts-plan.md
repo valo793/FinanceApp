@@ -163,13 +163,16 @@ PostgreSQL com EF Core 10. Tudo é aditivo: a imagem atual da API funciona com o
 | 12/12 | Os gráficos são controles próprios (`TrendChart`, `BarChart`), sem biblioteca. A seção 11 descreve ideias da v1; as telas seguem os seis mockups |
 | 12/12 | Filtros e períodos novos consultam a API; R$/%, Mensal/Acumulado e Nominal/Real trocam localmente, porque uma resposta traz todos |
 | 12/12 | As telas são validadas com respostas sintéticas locais (`FINANCEAPP_FIXTURE`, só em DEBUG). Nada fictício vai para o staging |
+| 12/12 | A TIR só aparece com 12 meses ou mais na janela, porque a taxa anual de poucas semanas engana. Histórico menor que a janela aparece como "desde nov 26" |
+| 12/12 | `dashboards/overview` soma investimentos ao saldo e lista a queda da carteira como gasto. O app desconta os dois; o contrato não mudou |
+| 12/12 | Pendente no backend: o Yahoo não conhece `BTC-BRL`. Usar `BTC-USD` exige antes converter moeda na Carteira |
 | 11/12 | Desdobramentos têm endpoint próprio: `GET /investments/{id}/events`, `POST` e `DELETE /investments/{id}/splits` |
 
 | Fase | Estado em 12/12 |
 |---|---|
 | B1 a B4 | Prontas no branch `ui/figma-fidelity`: 83 testes unitários e 17 de integração |
 | B5 | `deploy/analytics/DEPLOY.md` pronto. Migração, volta de versão, rollback e restauração ensaiados com os executáveis reais no PostgreSQL local. Os comandos Docker não foram ensaiados |
-| D1 a D3 | Prontas no branch. Falta conferir com a API nova: em 12/12 o servidor não respondia |
+| D1 a D3 | Prontas no branch e conferidas com a API nova em 12/12 (só leitura). Estado dos containers e tabela `market_sync_states` não foram vistos |
 
 ## 11. Desktop: gráficos, interações e motion (da v1, vale para D2 e D3)
 

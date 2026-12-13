@@ -166,9 +166,12 @@ public sealed partial class DashboardPage : Page
 
     private static readonly string[] SpendColorKeys = ["FaPinkBrush", "FaPaperBrush", "FaVioletBrush", "FaAmberBrush", "FaBlueBrush", "FaGreenBrush"];
 
+    /// <summary>The API lists a fall in prices as a category; it is not money spent, and the analytics above already show it.</summary>
+    private const string InvestmentLoss = "Investimentos (Perda)";
+
     private void RenderSpend(FinanceApp.Contracts.Dashboards.DashboardOverviewDto? o)
     {
-        var cats = o?.ExpenseByCategory?.Where(x => x.Amount > 0).OrderByDescending(x => x.Amount).ToList() ?? [];
+        var cats = o?.ExpenseByCategory?.Where(x => x.Amount > 0 && x.Name != InvestmentLoss).OrderByDescending(x => x.Amount).ToList() ?? [];
         SpendBar.Children.Clear();
         SpendBar.ColumnDefinitions.Clear();
         SpendList.Children.Clear();

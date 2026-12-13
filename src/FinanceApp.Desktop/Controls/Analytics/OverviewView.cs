@@ -47,7 +47,7 @@ public sealed partial class OverviewView : AnalyticsView
     protected override void Render()
     {
         if (_data is not { } data) return;
-        var window = Parts.Window(_period.Value);
+        var window = AnalyticsText.Window(_period.Value, data.Months.Select(x => x.From));
         var total = data.Performance;
         _netWorth.Show("Patrimônio total", Money(data.NetWorth), $"Caixa {Money(data.Cash)} · investido {Money(data.Invested)}");
         _contributions.Show("Aportes líquidos", Signed(data.NetContributions), $"{AnalyticsText.Capitalize(window)} · sem transferências internas");

@@ -67,8 +67,9 @@ public partial class DashboardViewModel(ApiClient apiClient, CacheService cacheS
     public string GreetingSubtitle => "Aqui está o resumo do seu patrimônio.";
 
     // --- KPI texts ---
-    public string CurrentBalanceText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.CurrentBalance:N2}");
-    public string ProjectedBalanceText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.ProjectedBalance:N2}");
+    // The API adds the investments to both balances; the card shows what is available in the accounts.
+    public string CurrentBalanceText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.CurrentBalance - Overview.InvestedNetWorth:N2}");
+    public string ProjectedBalanceText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.ProjectedBalance - Overview.InvestedNetWorth:N2}");
     public string MonthIncomeText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.MonthIncome:N2}");
     public string MonthExpensesText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.MonthExpenses:N2}");
     public string NetResultText => HideValues ? "Resultado: R$ •••••" : (Overview is null ? "Resultado líquido: R$ 0,00" : $"Resultado líquido: R$ {Overview.NetResult:N2}");

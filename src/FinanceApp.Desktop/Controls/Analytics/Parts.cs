@@ -92,8 +92,6 @@ internal static class Parts
     public static string? Warnings(IReadOnlyList<DataWarningDto> warnings) =>
         warnings.Count == 0 ? null : string.Join("  ·  ", warnings.Select(x => x.Message).Distinct().Take(3)) + (warnings.Count > 3 ? $"  ·  mais {warnings.Count - 3}" : "");
 
-    /// <summary>"em 12 meses", "no mês" or "desde o início".</summary>
-    public static string Window(int months) => months switch { 0 => "desde o início", 1 => "no mês", _ => $"em {months} meses" };
 }
 
 /// <summary>Indicator card at the top of a screen.</summary>

@@ -87,7 +87,7 @@ public sealed partial class ComparisonView : AnalyticsView
     protected override void Render()
     {
         if (_data is not { } data) return;
-        var window = Parts.Window(_filters.Period.Value);
+        var window = AnalyticsText.Window(_filters.Period.Value, data.Months.Select(x => x.From));
         var cdi = Find(data, Cdi);
         _portfolio.Show("Carteira líquida", AnalyticsText.SignedPercent(data.Return), $"Retorno nominal {window}");
         _cdi.Show("CDI", AnalyticsText.SignedPercent(cdi?.Return), "Referência em destaque");
@@ -220,7 +220,7 @@ public sealed partial class ComparisonView : AnalyticsView
             Target => "Meta anual definida em Projeções, distribuída pelos dias do período.",
             _ => null
         };
-        await Details.ShowAsync(this, "COMPARATIVOS / REFERÊNCIA", name, $"Carteira (rosa) × {name} (azul) · acumulado {Parts.Window(_filters.Period.Value)}",
+        await Details.ShowAsync(this, "COMPARATIVOS / REFERÊNCIA", name, $"Carteira (rosa) × {name} (azul) · acumulado {AnalyticsText.Window(_filters.Period.Value, data.Months.Select(x => x.From))}",
         [
             new("Carteira líquida", AnalyticsText.SignedPercent(data.Return)), new("Referência", AnalyticsText.SignedPercent(reference.Return)),
             new("Excedente", AnalyticsText.Points(reference.Excess), Parts.SignBrush(reference.Excess))

@@ -10,6 +10,8 @@ namespace FinanceApp.Desktop.Controls.Analytics;
 /// <summary>Investimentos · Performance.</summary>
 public sealed partial class PerformanceView : AnalyticsView
 {
+    /// <summary>Text of the API for an asset without a linked account.</summary>
+    private const string WithoutInstitution = "Sem custódia vinculada";
     private const int MaxLines = 4, MaxHeatRows = 7, HeatMonths = 12;
     private static readonly string[] AssetBrushes = ["FaBlueBrush", "FaVioletBrush", "FaAmberBrush", "FaGreenBrush"];
 
@@ -69,7 +71,7 @@ public sealed partial class PerformanceView : AnalyticsView
     protected override void Render()
     {
         if (_data is not { } data) return;
-        var window = Parts.Window(_filters.Period.Value);
+        var window = AnalyticsText.Window(_filters.Period.Value, data.Months.Select(x => x.From));
         _month.Show($"Ganho de {AnalyticsText.MonthName(data.To)}", Signed(data.CurrentMonth.NetGain), $"{AnalyticsText.SignedPercent(data.CurrentMonth.Return)} líquido no mês");
         _period.Show("Ganho acumulado", Signed(data.Period.NetGain), $"{AnalyticsText.SignedPercent(data.Period.Return)} líquido {window}");
         _realized.Show("Realizados", Signed(data.Period.Realized), "Proventos e posições encerradas");
@@ -161,8 +163,11 @@ public sealed partial class PerformanceView : AnalyticsView
             var row = Parts.Row($"{AnalyticsText.AssetType(group.Key)} · {AnalyticsText.Percent(group.Share, 0)}", Signed(group.NetGain), group.NetGain < 0 ? "FaSoftBrush" : "FaInkBrush");
             body.Children.Add(Parts.Columns(10, (0, dot), (1, row)));
         }
-        if (data.YearlyMoneyWeightedReturn is { } yearly)
+        // A yearly rate taken from a few weeks says nothing: +18% in two weeks would read as +4.800% a.a.
+        if (data.YearlyMoneyWeightedReturn is { } yearly && data.Months.Count >= 12)
             body.Children.Add(Parts.Row("Retorno do seu dinheiro (TIR)", $"{AnalyticsText.SignedPercent(yearly)} a.a."));
+        else
+            body.Children.Add(Parts.Row("Retorno do seu dinheiro (TIR)", "A partir de 12 meses", "FaMutedBrush"));
         body.Children.Add(Parts.Note("BRUTO → LÍQUIDO",
             $"{Money(data.Period.GrossGain)} de ganho bruto menos {Money(data.Period.Costs)} de taxas e impostos no período = {Money(data.Period.NetGain)} líquidos."));
         _sharesCard.Body = body;
@@ -248,7 +253,7 @@ public sealed partial class PerformanceView : AnalyticsView
         var table = new DataTable(("ATIVO / CLASSE", 2.1), ("INSTITUIÇÃO", 1.2), ("GANHO ↓", 1.15), ("RETORNO", .9), ("POS. %", .6));
         foreach (var asset in data.Assets)
             table.Add($"{asset.Name}: {Signed(asset.Period.NetGain)}. Ver detalhe", () => _ = Details.ShowAssetAsync(this, asset.InvestmentId, asset.Name, _filters.Period.Value, Hide),
-                ($"{asset.Name} · {AnalyticsText.AssetType(asset.AssetType)}", "FaInkBrush"), (asset.Institution, "FaMutedBrush"),
+                ($"{asset.Name} · {AnalyticsText.AssetType(asset.AssetType)}", "FaInkBrush"), (asset.Institution == WithoutInstitution ? AnalyticsText.Missing : asset.Institution, "FaMutedBrush"),
                 (Signed(asset.Period.NetGain), Parts.SignBrush(asset.Period.NetGain)), (AnalyticsText.SignedPercent(asset.Period.Return), "FaInkBrush"),
                 (asset.ReturnRank is { } rank ? $"{rank}º" : AnalyticsText.Missing, "FaMutedBrush"));
         var institutions = Parts.Text("Por instituição: " + string.Join(" · ", data.ByInstitution.Select(x => $"{x.Key} {Signed(x.NetGain)}")) + ".", "FaMicroText");
