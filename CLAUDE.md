@@ -31,6 +31,7 @@ dotnet publish .\src\FinanceApp.Desktop\FinanceApp.Desktop.csproj -c Release -r 
 ### Analytics UI
 
 - Views in `Controls/Analytics/` (built in C# from `Parts`, base `AnalyticsView`), charts in `Controls/Charts/` (`TrendChart`, `BarChart` on `ChartSurface`), tabs in `Controls/OrganicTabs.cs`. Dashboard hosts Visão geral and Projeções; Investimentos hosts Performance, Comparativos and Watchlist.
+- Legends are colour marks from `Parts.Legend`/`Parts.Swatch` with neutral text; never write a colour's name. `OrganicTabs` must be a direct child of the Grid that holds its panel, or the panel's border shows under the selected tab.
 - Format figures with `AnalyticsText` (no-break spaces, hidden values). Wrap running text in `AnalyticsText.Prose`.
 - With an API that lacks `/analytics`, the views show an error card and the Watchlist falls back to the plain list. Keep that working.
 

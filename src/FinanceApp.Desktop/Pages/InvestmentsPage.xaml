@@ -27,11 +27,9 @@
                     Style="{StaticResource FaPrimaryButton}" fa:MotionFx.Magnetic="True" Content="+ Novo investimento" Click="AddInvestment_Click" />
         </Grid>
 
-        <Grid Grid.Row="1">
-            <fa:OrganicTabs x:Name="Tabs" />
-            <TextBlock x:Name="TabNote" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,24,0" FontSize="11" CharacterSpacing="20"
-                       Foreground="{StaticResource FaMutedBrush}" Text="POSIÇÃO CONSOLIDADA" />
-        </Grid>
+        <fa:OrganicTabs x:Name="Tabs" Grid.Row="1" />
+        <TextBlock x:Name="TabNote" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,24,0" FontSize="11" CharacterSpacing="20"
+                   Foreground="{StaticResource FaMutedBrush}" Text="POSIÇÃO CONSOLIDADA" />
 
         <!-- Continuous Track: the panels of the tabs share one horizontal rail (MotionFx.TrackSwap). -->
         <Grid x:Name="TrackHost" Grid.Row="2">

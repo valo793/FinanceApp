@@ -159,7 +159,7 @@ public sealed partial class PerformanceView : AnalyticsView
         var body = Parts.Stack(13, bar);
         foreach (var group in groups.Take(4))
         {
-            var dot = new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(3), Background = Parts.Brush(BrushOfType(group.Key)), VerticalAlignment = VerticalAlignment.Center };
+            var dot = Parts.Swatch(Parts.Brush(BrushOfType(group.Key)));
             var row = Parts.Row($"{AnalyticsText.AssetType(group.Key)} · {AnalyticsText.Percent(group.Share, 0)}", Signed(group.NetGain), group.NetGain < 0 ? "FaSoftBrush" : "FaInkBrush");
             body.Children.Add(Parts.Columns(10, (0, dot), (1, row)));
         }
@@ -222,21 +222,27 @@ public sealed partial class PerformanceView : AnalyticsView
         }
 
         var hidden = data.Assets.Count - assetRows.Count;
-        _heatCard.Body = Parts.Stack(10, grid, Parts.Text("VERDE POSITIVO  ·  ROSA NEGATIVO" + (hidden > 0 ? $"  ·  MAIS {hidden} NO RANKING" : ""), "FaMicroText"));
+        _heatCard.Body = Parts.Stack(10, grid, Parts.Legend([("Positivo", HeatBrush(1, 1), false), ("Negativo", HeatBrush(-1, 1), false)], hidden > 0 ? $"mais {hidden} no ranking" : null, squares: true));
         if (Motion.AnimationsEnabled && Motion.FirstReveal("performance.heat"))
             foreach (var cell in grid.Children.OfType<Border>())
                 MotionFx.FadeInOver(cell, MotionTokens.Short, (Grid.GetRow(cell) + Grid.GetColumn(cell)) * 28);
     }
 
-    private static Border HeatCell(string name, DateOnly month, double? value, double peak)
+    /// <summary>The sign picks the hue and the size, against the peak of the map, picks the strength.</summary>
+    private static Brush HeatBrush(double value, double peak)
     {
-        var strength = peak == 0 ? 0 : Math.Abs(value ?? 0) / peak;
+        var strength = peak == 0 ? 0 : Math.Abs(value) / peak;
         var tone = ((SolidColorBrush)Parts.Brush(value < 0 ? "FaPinkBrush" : "FaGreenBrush")).Color;
         tone.A = (byte)(255 * (.14 + .28 * strength));
+        return new SolidColorBrush(tone);
+    }
+
+    private static Border HeatCell(string name, DateOnly month, double? value, double peak)
+    {
         var label = Parts.Text(AnalyticsText.SignedPercent(value).TrimEnd('%'), "FaMicroText", 10.5, value is null ? "FaMutedBrush" : value < 0 ? "FaSoftBrush" : "FaInkBrush");
         label.HorizontalAlignment = HorizontalAlignment.Center;
         label.VerticalAlignment = VerticalAlignment.Center;
-        var cell = new Border { CornerRadius = new CornerRadius(6), Background = value is null ? Parts.Brush("FaRaisedBrush") : new SolidColorBrush(tone), Child = label };
+        var cell = new Border { CornerRadius = new CornerRadius(6), Background = value is { } known ? HeatBrush(known, peak) : Parts.Brush("FaRaisedBrush"), Child = label };
         ToolTipService.SetToolTip(cell, $"{name} · {AnalyticsText.Month(month, year: true)}: {AnalyticsText.SignedPercent(value)}");
         return cell;
     }

@@ -12,6 +12,7 @@ namespace FinanceApp.Desktop.Controls;
 /// <summary>
 /// Tab strip whose selected tab is one outline with the panel below it: the fillets melt into the panel's top edge.
 /// The panel needs a 22 px corner and a 1 px border; the strip overlaps it by 1 px.
+/// Both must be children of the same Grid: the strip's z-index only lifts it above its siblings.
 /// </summary>
 public sealed partial class OrganicTabs : Grid
 {

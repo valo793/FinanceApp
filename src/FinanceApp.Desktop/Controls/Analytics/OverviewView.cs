@@ -18,14 +18,15 @@ public sealed partial class OverviewView : AnalyticsView
         _gainCard = new("Ganhos mensais", "Em R$ líquidos · sem os aportes"),
         _cashCard = new("Fluxo de caixa", "Receitas e despesas mensais · sem transferências internas"),
         _moversCard = new("Quem moveu a carteira");
-    private readonly TextBlock _gainNote = Parts.Text("", "FaMicroText"), _cashNote = Parts.Text("", "FaMicroText");
+    private readonly TextBlock _gainNote = Parts.Text("", "FaLabelText");
+    private readonly Border _cashLegend = new();
     private readonly StackPanel _gainBody, _cashBody;
     private AnalyticsOverviewDto? _data;
 
     public OverviewView()
     {
         _gainBody = Parts.Stack(10, _gainChart, _gainNote);
-        _cashBody = Parts.Stack(10, _cashChart, _cashNote);
+        _cashBody = Parts.Stack(10, _cashChart, _cashLegend);
         _period = Periods.Pill("FILTRO / DASHBOARD", () => _ = LoadAsync());
         SetFilters([_period.Element]);
     }
@@ -103,18 +104,19 @@ public sealed partial class OverviewView : AnalyticsView
                 IncludeZero: false, $"Evolução patrimonial {window}: de {Money(months[0].NetWorth)} a {Money(current.NetWorth)}"), "overview.worth");
         }
 
-        var month = AnalyticsText.Month(data.To).ToUpperInvariant();
+        var month = AnalyticsText.Month(data.To);
         _gainCard.Body = months.Any(x => x.NetGain != 0) ? _gainBody : Nothing("Sem ganhos ou perdas no período.");
         _gainChart.Show(new ChartData(labels, [new("Ganho líquido", "FaPinkBrush", Values(x => x.NetGain))], Axis,
             i => ($"{When(i)} · {Signed(months[i].NetGain)}", "Ganho líquido dos investimentos, sem os aportes."),
             IncludeZero: true, $"Ganhos mensais {window}: total de {Signed(data.Performance.NetGain)}"), "overview.gains");
-        _gainNote.Text = $"{month}  {Signed(current.NetGain)}   ·   {window.ToUpperInvariant()}  {Signed(data.Performance.NetGain)}";
+        _gainNote.Text = $"{month}: {Signed(current.NetGain)}  ·  {window}: {Signed(data.Performance.NetGain)}";
 
         _cashCard.Body = months.Any(x => x.Income != 0 || x.Expenses != 0) ? _cashBody : Nothing("Sem receitas ou despesas no período.");
-        _cashChart.Show(new ChartData(labels, [new("Receitas", "FaGreenBrush", Values(x => x.Income)), new("Despesas", "FaVioletBrush", Values(x => x.Expenses))], Axis,
+        ChartSeries[] cash = [new("Receitas", "FaGreenBrush", Values(x => x.Income)), new("Despesas", "FaVioletBrush", Values(x => x.Expenses))];
+        _cashChart.Show(new ChartData(labels, cash, Axis,
             i => ($"{When(i)} · {Signed(months[i].CashFlow)}", $"Receitas de {Money(months[i].Income)} e despesas de {Money(months[i].Expenses)}, sem transferências entre contas próprias."),
             IncludeZero: true, $"Fluxo de caixa {window}"), "overview.cash");
-        _cashNote.Text = $"RECEITAS (VERDE)  ·  DESPESAS (LILÁS)  ·  {month}: {Signed(current.CashFlow)}";
+        _cashLegend.Child = Parts.Legend(cash, $"{month}: {Signed(current.CashFlow)}", squares: true);
     }
 
     private void RenderMovers(AnalyticsOverviewDto data)

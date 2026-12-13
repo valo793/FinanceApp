@@ -193,9 +193,10 @@ public sealed partial class DashboardPage : Page
             Grid.SetColumn(seg, i);
             SpendBar.Children.Add(seg);
 
-            var row = new Grid();
-            row.Children.Add(new TextBlock { Text = segments[i].Name, FontSize = 15, Foreground = (Brush)Application.Current.Resources["FaMutedBrush"], TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 120, 0) });
-            row.Children.Add(new TextBlock { Text = Money(segments[i].Amount), FontSize = 15, Foreground = (Brush)Application.Current.Resources["FaInkBrush"], HorizontalAlignment = HorizontalAlignment.Right });
+            var row = Parts.Columns(10,
+                (0, Parts.Swatch(brush)),
+                (1, new TextBlock { Text = segments[i].Name, FontSize = 15, Foreground = (Brush)Application.Current.Resources["FaMutedBrush"], TextTrimming = TextTrimming.CharacterEllipsis }),
+                (0, new TextBlock { Text = Money(segments[i].Amount), FontSize = 15, Foreground = (Brush)Application.Current.Resources["FaInkBrush"] }));
             AutomationPropertiesSet(row, $"{segments[i].Name}: {Money(segments[i].Amount)}");
             SpendList.Children.Add(row);
         }

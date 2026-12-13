@@ -318,8 +318,9 @@ public sealed partial class InvestmentsPage : Page
 
             var row = Legend.RowDefinitions.Count;
             Legend.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var name = new TextBlock { Text = s.Label, FontSize = 15, Foreground = s.Brush, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160 };
-            var pct = new TextBlock { Text = Values.HideValues ? "—" : s.ShareText, FontSize = 15, Foreground = s.Brush };
+            var label = new TextBlock { Text = s.Label, FontSize = 15, Foreground = Res("FaMutedBrush"), TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160 };
+            var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { Parts.Swatch(s.Brush), label } };
+            var pct = new TextBlock { Text = Values.HideValues ? "—" : s.ShareText, FontSize = 15, Foreground = Res("FaInkBrush") };
             Grid.SetRow(name, row); Grid.SetRow(pct, row); Grid.SetColumn(pct, 1);
             Legend.Children.Add(name); Legend.Children.Add(pct);
         }

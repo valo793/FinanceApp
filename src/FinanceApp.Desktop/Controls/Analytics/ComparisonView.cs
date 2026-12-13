@@ -24,7 +24,7 @@ public sealed partial class ComparisonView : AnalyticsView
     private readonly KpiCard _portfolio = new("comparison.portfolio", "FaPlumCard"), _cdi = new("comparison.cdi"), _excess = new("comparison.excess"), _real = new("comparison.real");
     private readonly TrendChart _chart = new() { MinHeight = 180 };
     private readonly BarChart _bars = new() { Height = 150 };
-    private readonly TextBlock _barsNote = Parts.Text("", "FaMicroText");
+    private readonly Border _barsLegend = new();
     private readonly StackPanel _barsBody, _chips = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
     private readonly ScrollViewer _chipsRow;
     private readonly SectionCard _chartCard = new("", height: 340), _barsCard = new(""),
@@ -34,7 +34,7 @@ public sealed partial class ComparisonView : AnalyticsView
 
     public ComparisonView()
     {
-        _barsBody = Parts.Stack(10, _bars, _barsNote);
+        _barsBody = Parts.Stack(10, _bars, _barsLegend);
         // The chips need more width than the card has in the smallest window.
         _chipsRow = new ScrollViewer
         {
@@ -174,7 +174,7 @@ public sealed partial class ComparisonView : AnalyticsView
         _barsCard.Body = _barsBody;
         _bars.Show(new ChartData(Labels(months), series, AnalyticsText.AxisPercent, i => ($"{AnalyticsText.MonthYear(months[i].To)} · {Excess(i)}", Sentence(series, i)),
             IncludeZero: true, $"Comparação mensal com o CDI {window}"), "comparison.bars");
-        _barsNote.Text = $"CARTEIRA (ROSA)  ·  CDI (AZUL)  ·  {AnalyticsText.Month(data.To).ToUpperInvariant()}: {Excess(months.Count - 1)} DE EXCEDENTE";
+        _barsLegend.Child = Parts.Legend(series, $"{AnalyticsText.Month(data.To)}: {Excess(months.Count - 1)} de excedente", squares: true);
     }
 
     private void RenderScore(PortfolioComparisonDto data)
@@ -220,10 +220,10 @@ public sealed partial class ComparisonView : AnalyticsView
             Target => "Meta anual definida em Projeções, distribuída pelos dias do período.",
             _ => null
         };
-        await Details.ShowAsync(this, "COMPARATIVOS / REFERÊNCIA", name, $"Carteira (rosa) × {name} (azul) · acumulado {AnalyticsText.Window(_filters.Period.Value, data.Months.Select(x => x.From))}",
+        await Details.ShowAsync(this, "COMPARATIVOS / REFERÊNCIA", name, $"Rentabilidade acumulada {AnalyticsText.Window(_filters.Period.Value, data.Months.Select(x => x.From))}",
         [
             new("Carteira líquida", AnalyticsText.SignedPercent(data.Return)), new("Referência", AnalyticsText.SignedPercent(reference.Return)),
             new("Excedente", AnalyticsText.Points(reference.Excess), Parts.SignBrush(reference.Excess))
-        ], note, chart);
+        ], note, Parts.Stack(8, Parts.Legend(series), chart));
     }
 }

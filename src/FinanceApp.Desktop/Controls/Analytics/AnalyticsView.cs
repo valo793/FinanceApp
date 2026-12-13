@@ -195,8 +195,7 @@ public abstract partial class AnalyticsView : UserControl
             RowSpacing = 10,
             RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto }, new RowDefinition() }
         };
-        var legend = Parts.Legend(series);
-        if (more is not null) legend.Children.Add(Parts.Text(more, "FaLabelText"));
+        var legend = Parts.Legend(series, more);
         if (layout.Children.Count > 0)
         {
             layout.Children[0] = legend;

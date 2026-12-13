@@ -72,19 +72,30 @@ internal static class Parts
         };
     }
 
-    public static StackPanel Legend(IEnumerable<ChartSeries> series)
+    /// <summary>Colour key of a bar, cell or ring segment.</summary>
+    public static Border Swatch(Brush color) => new() { Width = 9, Height = 9, CornerRadius = new CornerRadius(3), Background = color, VerticalAlignment = VerticalAlignment.Center };
+
+    /// <summary>Colour marks with what they mean: dashes for lines, squares for bars and cells. <paramref name="more"/> follows as plain text.</summary>
+    public static StackPanel Legend(IEnumerable<ChartSeries> series, string? more = null, bool squares = false) =>
+        Legend(series.Select(x => (x.Name, Brush(x.BrushKey), x.Dashed)), more, squares);
+
+    public static StackPanel Legend(IEnumerable<(string Name, Brush Color, bool Dashed)> entries, string? more = null, bool squares = false)
     {
         var legend = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
-        foreach (var item in series)
+        foreach (var (name, color, dashed) in entries)
         {
             var mark = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-            foreach (var width in item.Dashed ? new[] { 5d, 5d } : [12d])
-                mark.Children.Add(new Border { Width = width, Height = 4, CornerRadius = new CornerRadius(2), Background = Brush(item.BrushKey) });
+            if (squares)
+                mark.Children.Add(Swatch(color));
+            else
+                foreach (var width in dashed ? new[] { 5d, 5d } : [12d])
+                    mark.Children.Add(new Border { Width = width, Height = 4, CornerRadius = new CornerRadius(2), Background = color });
             var entry = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             entry.Children.Add(mark);
-            entry.Children.Add(Text(item.Name, "FaLabelText"));
+            entry.Children.Add(Text(name, "FaLabelText"));
             legend.Children.Add(entry);
         }
+        if (more is not null) legend.Children.Add(Text(more, "FaLabelText"));
         return legend;
     }
 
