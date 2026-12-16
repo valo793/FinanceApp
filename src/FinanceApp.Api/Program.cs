@@ -29,7 +29,7 @@ builder.Host.UseSerilog((context, configuration) =>
 
 builder.Services.AddInfrastructure(builder.Configuration);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options => options.Filters.Add<RequestValidationFilter>());
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -41,9 +41,7 @@ builder.Services.AddApiVersioning(options =>
     options.ReportApiVersions = true;
 });
 
-builder.Services.AddScoped<IValidator<FinanceApp.Contracts.Auth.LoginRequest>, LoginRequestValidator>();
-builder.Services.AddScoped<IValidator<FinanceApp.Contracts.Accounts.CreateAccountRequest>, CreateAccountRequestValidator>();
-builder.Services.AddScoped<IValidator<FinanceApp.Contracts.Transactions.UpsertTransactionRequest>, UpsertTransactionRequestValidator>();
+builder.Services.AddRequestValidators();
 
 var key = RequireSetting(builder.Configuration, "Jwt:SigningKey");
 var issuer = RequireSetting(builder.Configuration, "Jwt:Issuer");

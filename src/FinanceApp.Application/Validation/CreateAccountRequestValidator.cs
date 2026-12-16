@@ -3,6 +3,7 @@ using FluentValidation;
 
 namespace FinanceApp.Application.Validation;
 
+/// <summary>Also checks <see cref="UpdateAccountRequest"/>. A negative opening balance is allowed: card or overdraft debt.</summary>
 public sealed class CreateAccountRequestValidator : AbstractValidator<CreateAccountRequest>
 {
     public CreateAccountRequestValidator()
@@ -10,6 +11,5 @@ public sealed class CreateAccountRequestValidator : AbstractValidator<CreateAcco
         RuleFor(x => x.Name).NotEmpty().MaximumLength(120);
         RuleFor(x => x.AccountType).NotEmpty().MaximumLength(30);
         RuleFor(x => x.CurrencyCode).NotEmpty().Length(3);
-        RuleFor(x => x.OpeningBalance).GreaterThanOrEqualTo(0);
     }
 }
