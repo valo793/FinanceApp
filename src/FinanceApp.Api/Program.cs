@@ -16,9 +16,23 @@ using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Serilog;
 
-var builder = WebApplication.CreateBuilder(args);
+// --migrate-schema-only applies the pending EF Core migrations and exits: no HTTP, no hosted services, no JWT key
+// and no analytics backfill. Exit code 0 on success, 1 on failure. The connection comes from configuration
+// (appsettings, environment, command line) or from ConnectionStrings:DefaultConnectionFile.
+const string MigrateSchemaOnly = "--migrate-schema-only";
+var migrateSchemaOnly = args.Contains(MigrateSchemaOnly, StringComparer.Ordinal);
+var builder = WebApplication.CreateBuilder(args.Where(x => x != MigrateSchemaOnly).ToArray());
 
-builder.Configuration.LoadFileSecret("ConnectionStrings:DefaultConnection");
+try
+{
+    builder.Configuration.LoadFileSecret("ConnectionStrings:DefaultConnection");
+}
+catch (Exception ex) when (migrateSchemaOnly)
+{
+    Console.Error.WriteLine($"Schema migration failed: {ex.Message}");
+    Environment.ExitCode = 1;
+    return;
+}
 builder.Configuration.LoadFileSecret("Jwt:SigningKey");
 
 builder.Host.UseSerilog((context, configuration) =>
@@ -28,6 +42,27 @@ builder.Host.UseSerilog((context, configuration) =>
 });
 
 builder.Services.AddInfrastructure(builder.Configuration);
+
+if (migrateSchemaOnly)
+{
+    await using var migrationApp = builder.Build();
+    var log = migrationApp.Logger;
+    try
+    {
+        await using var scope = migrationApp.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<FinanceDbContext>().Database;
+        var pending = (await database.GetPendingMigrationsAsync()).ToList();
+        log.LogInformation("Schema migration: {Count} pending {Migrations}", pending.Count, pending);
+        await database.MigrateAsync();
+        log.LogInformation("Schema migration: applied {Applied}", (await database.GetAppliedMigrationsAsync()).ToList());
+    }
+    catch (Exception ex)
+    {
+        log.LogCritical(ex, "Schema migration failed.");
+        Environment.ExitCode = 1;
+    }
+    return;
+}
 
 builder.Services.AddControllers(options => options.Filters.Add<RequestValidationFilter>());
 builder.Services.AddOpenApi();

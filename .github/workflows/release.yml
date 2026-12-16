@@ -5,6 +5,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  # Images of the release running in production: the schema rehearsal starts from them.
+  # Update after each deploy (b1da752, run 48901773779).
+  ACTIVE_API_IMAGE: ghcr.io/valo793/financeapp-api@sha256:9e33719661d55ea9823acc432f2a092ffb5b80f6dea3cea7eafe40d5a13c7599
 jobs:
   linux:
     runs-on: ubuntu-latest
@@ -35,6 +39,9 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+        with:
+          # Docker Hub refuses anonymous pulls under load (429); the same BuildKit image comes from Google's mirror.
+          driver-opts: image=mirror.gcr.io/moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c # buildx-stable-1
       - uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
         with:
           registry: ghcr.io
@@ -108,6 +115,47 @@ jobs:
         with:
           name: release-metadata
           path: release.json
+          retention-days: 30
+
+  rehearse:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811 # 16
+        env:
+          POSTGRES_PASSWORD: rehearsal
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Rehearse the migration from the active release
+        env:
+          MODE: docker
+          OLD_APP: ${{ env.ACTIVE_API_IMAGE }}
+          NEW_APP: ghcr.io/${{ github.repository_owner }}/financeapp-api@${{ needs.publish.outputs.api }}
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGPASSWORD: rehearsal
+          OUT_DIR: rehearsal
+        run: |
+          bash deploy/release/rehearse-migrations.sh
+          cat rehearsal/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: release-rehearsal
+          path: rehearsal/
           retention-days: 30
 
   scan:
