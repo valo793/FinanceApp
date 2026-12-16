@@ -7,11 +7,13 @@ using Xunit;
 namespace FinanceApp.UnitTests;
 
 /// <summary>What the desktop keeps on disk and in memory between people (FI00 findings SEC-16, SEC-17).</summary>
+/// <remarks>The desktop encrypts with Windows DPAPI, so the tests that write to disk run only on Windows.</remarks>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class DesktopSessionTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "financeapp-session-tests-" + Guid.NewGuid().ToString("N"));
 
-    [Fact]
+    [WindowsFact]
     public async Task The_kept_session_is_not_readable_on_disk()
     {
         var storage = new SessionStorage(_folder);
@@ -24,7 +26,7 @@ public sealed class DesktopSessionTests : IDisposable
         (await storage.LoadAsync()).Should().Be(new SessionStorage.SessionData(access, "refresh-secret-123", 900));
     }
 
-    [Fact]
+    [WindowsFact]
     public async Task A_plain_session_from_an_older_version_is_encrypted_on_first_read()
     {
         Directory.CreateDirectory(_folder);
@@ -37,7 +39,7 @@ public sealed class DesktopSessionTests : IDisposable
         (await new SessionStorage(_folder).LoadAsync())!.RefreshToken.Should().Be("old-refresh");
     }
 
-    [Fact]
+    [WindowsFact]
     public async Task Clearing_the_session_removes_it()
     {
         var storage = new SessionStorage(_folder);
@@ -48,7 +50,7 @@ public sealed class DesktopSessionTests : IDisposable
         (await storage.LoadAsync()).Should().BeNull();
     }
 
-    [Fact]
+    [WindowsFact]
     public async Task One_person_never_reads_what_was_cached_for_another()
     {
         string? token = Token("ana");
@@ -74,7 +76,7 @@ public sealed class DesktopSessionTests : IDisposable
             .Should().BeFalse();
     }
 
-    [Fact]
+    [WindowsFact]
     public async Task Cached_figures_are_not_readable_on_disk_and_signing_out_deletes_them()
     {
         var cache = new CacheService(_folder, () => Token("ana"));
