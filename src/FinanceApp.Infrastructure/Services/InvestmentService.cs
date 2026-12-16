@@ -47,7 +47,8 @@ public sealed class InvestmentService(FinanceDbContext dbContext, IAssetPriceSer
 
     public async Task<InvestmentDto> CreateAsync(Guid userId, CreateInvestmentRequest request, CancellationToken cancellationToken)
     {
-        if (await dbContext.Wallets.AnyAsync(x => x.Id == request.WalletId && x.UserId != userId, cancellationToken))
+        // The desktop sends no wallet (empty id); any id it does send must be one of the user's wallets.
+        if (request.WalletId != Guid.Empty && !await dbContext.Wallets.AnyAsync(x => x.Id == request.WalletId && x.UserId == userId, cancellationToken))
             throw new KeyNotFoundException("Carteira não encontrada.");
         await ValidateAccountOwnershipAsync(userId, request.AccountId, cancellationToken);
         var entity = new Investment(userId, request.WalletId, request.Name, request.Ticker, request.AssetType,
@@ -89,8 +90,8 @@ public sealed class InvestmentService(FinanceDbContext dbContext, IAssetPriceSer
     /// <summary>Keeps the price the user typed for assets that have no market quote.</summary>
     private async Task ValidateAccountOwnershipAsync(Guid userId, Guid? accountId, CancellationToken cancellationToken)
     {
-        if (accountId is Guid id && await dbContext.Accounts.AnyAsync(
-                x => x.Id == id && x.UserId != userId, cancellationToken))
+        if (accountId is Guid id && !await dbContext.Accounts.AnyAsync(
+                x => x.Id == id && x.UserId == userId && !x.IsDeleted, cancellationToken))
             throw new KeyNotFoundException("Conta não encontrada.");
     }
 

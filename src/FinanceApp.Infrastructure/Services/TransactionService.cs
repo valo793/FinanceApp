@@ -199,22 +199,30 @@ public sealed class TransactionService(FinanceDbContext dbContext, ICustodyServi
         TaxesAmount = x.TaxesAmount
     };
 
+    /// <summary>Every id the entry points to must exist and belong to the same user; a transfer stays in one currency.</summary>
     private async Task ValidateRelatedOwnershipAsync(Guid userId, UpsertTransactionRequest request, CancellationToken cancellationToken)
     {
         var accountIds = new[] { request.AccountId, request.DestinationAccountId }
-            .Where(id => id.HasValue).Select(id => id!.Value).ToArray();
-        if (accountIds.Length > 0 && await dbContext.Accounts.AnyAsync(
-                x => accountIds.Contains(x.Id) && x.UserId != userId, cancellationToken))
+            .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToArray();
+        var accounts = await dbContext.Accounts.AsNoTracking()
+            .Where(x => accountIds.Contains(x.Id) && x.UserId == userId && !x.IsDeleted)
+            .ToListAsync(cancellationToken);
+        if (accounts.Count != accountIds.Length)
             throw new KeyNotFoundException("Conta não encontrada.");
-        if (request.IncomeCategoryId is Guid incomeId && await dbContext.IncomeCategories.AnyAsync(
-                x => x.Id == incomeId && x.UserId != userId, cancellationToken))
+        if (request.IncomeCategoryId is Guid incomeId && !await dbContext.IncomeCategories.AnyAsync(
+                x => x.Id == incomeId && x.UserId == userId, cancellationToken))
             throw new KeyNotFoundException("Categoria não encontrada.");
-        if (request.ExpenseCategoryId is Guid expenseId && await dbContext.ExpenseCategories.AnyAsync(
-                x => x.Id == expenseId && x.UserId != userId, cancellationToken))
+        if (request.ExpenseCategoryId is Guid expenseId && !await dbContext.ExpenseCategories.AnyAsync(
+                x => x.Id == expenseId && x.UserId == userId, cancellationToken))
             throw new KeyNotFoundException("Categoria não encontrada.");
-        if (request.InvestmentId is Guid investmentId && await dbContext.Investments.AnyAsync(
-                x => x.Id == investmentId && x.UserId != userId, cancellationToken))
+        if (request.InvestmentId is Guid investmentId && !await dbContext.Investments.AnyAsync(
+                x => x.Id == investmentId && x.UserId == userId, cancellationToken))
             throw new KeyNotFoundException("Investimento não encontrado.");
+
+        // Nothing converts the amount between currencies, so such a transfer would create or destroy money.
+        if (request.TransactionType == TransactionTypes.Transfer && accounts.Select(x => x.CurrencyCode).Distinct().Count() > 1)
+            throw new ValidationException([new ValidationFailure(nameof(request.DestinationAccountId),
+                "Transferência entre contas de moedas diferentes ainda não é suportada.")]);
     }
 
     private static void ValidateCosts(UpsertTransactionRequest request)
