@@ -15,6 +15,9 @@
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\SessionStorage.cs" Link="Desktop\SessionStorage.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\CacheService.cs" Link="Desktop\CacheService.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\SessionScope.cs" Link="Desktop\SessionScope.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- ApiClient and a view model, driven against a fake API (DesktopFeedbackTests). -->
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\ApiClient.cs" Link="Desktop\ApiClient.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Exceptions\*.cs" LinkBase="Desktop\Exceptions" />
     <Compile Include="..\..\src\FinanceApp.Desktop\ViewModels\TransactionsViewModel.cs" Link="Desktop\TransactionsViewModel.cs" />
