@@ -1,16 +1,12 @@
-using System;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using FinanceApp.Application.Abstractions;
-using FinanceApp.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
+using FinanceApp.Infrastructure.Services;
 
 namespace FinanceApp.Worker;
 
+/// <summary>
+/// Keeps each asset's current price equal to its latest stored close in reais (see <see cref="QuotedPrices"/>).
+/// It fetches nothing itself: quotes and exchange rates come from the market data worker, so every screen
+/// reads one price.
+/// </summary>
 public sealed class AssetPriceSyncWorker(
     IServiceScopeFactory serviceScopeFactory,
     ILogger<AssetPriceSyncWorker> logger) : BackgroundService
@@ -23,46 +19,17 @@ public sealed class AssetPriceSyncWorker(
         {
             try
             {
-                logger.LogInformation("Starting stock price synchronization...");
                 using var scope = serviceScopeFactory.CreateScope();
-                var dbContext = scope.ServiceProvider.GetRequiredService<FinanceDbContext>();
-                var priceService = scope.ServiceProvider.GetRequiredService<IAssetPriceService>();
-
-                var investments = await dbContext.Investments
-                    .Where(x => x.IsActive && x.Ticker != null && x.Ticker != "")
-                    .ToListAsync(stoppingToken);
-
-                var tickers = investments.Select(x => x.Ticker!).Distinct().ToList();
-
-                if (tickers.Count > 0)
-                {
-                    logger.LogInformation("Syncing prices for tickers: {Tickers}", string.Join(", ", tickers));
-                    var prices = await priceService.GetPricesAsync(tickers, stoppingToken);
-
-                    foreach (var investment in investments)
-                    {
-                        if (prices.TryGetValue(investment.Ticker!, out var price))
-                        {
-                            investment.UpdateCurrentPrice(price);
-                            logger.LogInformation("Updated price of {Ticker} ({Name}) to R$ {Price:N2}", investment.Ticker, investment.Name, price);
-                        }
-                    }
-
-                    await dbContext.SaveChangesAsync(stoppingToken);
-                    logger.LogInformation("Finished stock price synchronization successfully.");
-                }
-                else
-                {
-                    logger.LogInformation("No active investments with ticker found to sync.");
-                }
+                var changed = await scope.ServiceProvider.GetRequiredService<QuotedPrices>().StoreAsync(null, stoppingToken);
+                if (changed > 0)
+                    logger.LogInformation("Updated the current price of {Count} assets from the stored quotes.", changed);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogError(ex, "Asset Price Sync worker loop failed.");
             }
 
-            // Sync every 4 hours
-            await Task.Delay(TimeSpan.FromHours(4), stoppingToken);
+            await Task.Delay(TimeSpan.FromMinutes(30), stoppingToken);
         }
     }
 }

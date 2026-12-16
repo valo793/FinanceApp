@@ -126,7 +126,8 @@ public sealed class BalanceConsistencyTests
         }
 
         await using var edit = database.CreateContext();
-        var service = new InvestmentService(edit, new NoPrices(), new CustodyService(edit, AnalyticsServiceTests.Clock), AnalyticsServiceTests.Clock);
+        var service = new InvestmentService(edit, new NoPrices(), new CustodyService(edit, AnalyticsServiceTests.Clock), AnalyticsServiceTests.Clock,
+            new QuotedPrices(edit, new PortfolioHistoryLoader(edit, AnalyticsServiceTests.Clock), AnalyticsServiceTests.Clock), null!);
         var stale = () => service.UpdateAsync(Bia, id, new UpdateInvestmentRequest { Name = "Ação renomeada", LockVersion = seen }, default);
 
         await stale.Should().ThrowAsync<DbUpdateConcurrencyException>();
