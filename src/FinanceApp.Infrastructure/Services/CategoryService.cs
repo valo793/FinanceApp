@@ -34,6 +34,7 @@ public sealed class CategoryService(FinanceDbContext dbContext) : ICategoryServi
     {
         var entity = await dbContext.IncomeCategories.FirstOrDefaultAsync(x => x.UserId == userId && x.Id == id, cancellationToken)
             ?? throw new KeyNotFoundException("Categoria não encontrada.");
+        dbContext.ExpectVersion(entity, request.LockVersion);
         entity.Update(request.Name, request.Color, request.Icon, request.DisplayOrder, request.IsActive);
         await dbContext.SaveChangesAsync(cancellationToken);
         return MapIncome(entity);
@@ -66,6 +67,7 @@ public sealed class CategoryService(FinanceDbContext dbContext) : ICategoryServi
     {
         var entity = await dbContext.ExpenseCategories.FirstOrDefaultAsync(x => x.UserId == userId && x.Id == id, cancellationToken)
             ?? throw new KeyNotFoundException("Categoria não encontrada.");
+        dbContext.ExpectVersion(entity, request.LockVersion);
         entity.Update(request.Name, request.Color, request.Icon, request.DisplayOrder, request.IsActive, request.MonthlyBudgetLimit);
         await dbContext.SaveChangesAsync(cancellationToken);
         return MapExpense(entity);
