@@ -11,6 +11,9 @@ namespace FinanceApp.Desktop.Services;
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class SessionStorage(string folder)
 {
+    /// <summary>The app's folder on this device (other per-user files live under it).</summary>
+    public string Folder => folder;
+
     private const string Purpose = "session";
 
     private string FilePath => Path.Combine(folder, "session.dat");
