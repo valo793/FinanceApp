@@ -35,6 +35,9 @@ public partial class TransactionsViewModel
     [ObservableProperty] private string searchText = string.Empty;
     [ObservableProperty] private string statusFilter = "all"; // all | confirmed | planned
 
+    /// <summary>Follows "ocultar valores" (the page copies it from the Dashboard's choice); figures show "R$ —".</summary>
+    [ObservableProperty] private bool hideValues = true;
+
     public ObservableCollection<TransactionRow> Rows { get; } = [];
     public ObservableCollection<MonthOption> MonthOptions { get; } = [];
 
@@ -58,6 +61,9 @@ public partial class TransactionsViewModel
     partial void OnSelectedMonthChanged(DateOnly? value) => RebuildRows();
     partial void OnSearchTextChanged(string value) => RebuildRows();
     partial void OnStatusFilterChanged(string value) => RebuildRows();
+    partial void OnHideValuesChanged(bool value) => RebuildRows();
+
+    private const string Masked = "R$ —";
     partial void OnFilteredTransactionsChanged(ObservableCollection<TransactionDto> value) => RebuildRows();
 
     private static string Capitalize(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0], PtBr) + s[1..];
@@ -102,9 +108,9 @@ public partial class TransactionsViewModel
         var income = scoped.Where(t => IsType(t, "income")).Sum(Amount);
         var expense = scoped.Where(t => IsType(t, "expense")).Sum(Amount);
         var result = income - expense;
-        IncomeTotalText = income.ToString("C2", PtBr);
-        ExpenseTotalText = expense.ToString("C2", PtBr);
-        ResultTotalText = (result < 0 ? "– " : "") + Math.Abs(result).ToString("C2", PtBr);
+        IncomeTotalText = HideValues ? Masked : income.ToString("C2", PtBr);
+        ExpenseTotalText = HideValues ? Masked : expense.ToString("C2", PtBr);
+        ResultTotalText = HideValues ? Masked : (result < 0 ? "– " : "") + Math.Abs(result).ToString("C2", PtBr);
 
         OnPropertyChanged(nameof(IncomeTotalText));
         OnPropertyChanged(nameof(ExpenseTotalText));
@@ -119,7 +125,7 @@ public partial class TransactionsViewModel
 
     private static Brush Res(string key) => (Brush)Application.Current.Resources[key];
 
-    private static TransactionRow ToRow(TransactionDto t)
+    private TransactionRow ToRow(TransactionDto t)
     {
         // TransactionDto carries no category id, so the column shows the movement kind.
         // See docs/design/divergence-matrix.md (Transações / Categoria).
@@ -132,7 +138,12 @@ public partial class TransactionsViewModel
         var amount = t.AmountActual ?? t.AmountExpected;
         string value;
         Brush valueBrush;
-        if (amount is null || amount == 0)
+        if (HideValues && amount is not null && amount != 0)
+        {
+            value = Masked;
+            valueBrush = Res("FaMutedBrush");
+        }
+        else if (amount is null || amount == 0)
         {
             value = "—";
             valueBrush = Res("FaMutedBrush");

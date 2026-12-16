@@ -190,43 +190,49 @@ public partial class RecurringViewModel(ApiClient apiClient) : ObservableObject
         await LoadAsync();
     }
 
+    /// <returns>Whether the server accepted the change.</returns>
     [RelayCommand]
-    public async Task PauseAsync(Guid id)
+    public async Task<bool> PauseAsync(Guid id)
     {
         try
         {
             IsBusy = true;
             ErrorMessage = null;
             await apiClient.PauseRecurringTransactionAsync(id);
-            await LoadAsync();
         }
         catch (Exception ex)
         {
             ErrorMessage = ex.Message;
+            return false;
         }
         finally
         {
             IsBusy = false;
         }
+        await LoadAsync();
+        return true;
     }
 
+    /// <returns>Whether the server accepted the change.</returns>
     [RelayCommand]
-    public async Task ResumeAsync(Guid id)
+    public async Task<bool> ResumeAsync(Guid id)
     {
         try
         {
             IsBusy = true;
             ErrorMessage = null;
             await apiClient.ResumeRecurringTransactionAsync(id);
-            await LoadAsync();
         }
         catch (Exception ex)
         {
             ErrorMessage = ex.Message;
+            return false;
         }
         finally
         {
             IsBusy = false;
         }
+        await LoadAsync();
+        return true;
     }
 }

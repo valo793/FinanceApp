@@ -155,9 +155,8 @@ public sealed partial class SettingsPage : Page
         ViewModel.DefaultDashboardPeriod = (PeriodInput.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "current_month";
 
         SetSync(SyncState.Saving);
-        await ViewModel.SaveCommand.ExecuteAsync(null);
-        // "Salvo" only after the server accepted the change; a failure keeps "Não salvo".
-        if (ViewModel.ErrorMessage is null) _savedState = CurrentState();
+        // "Salvo" only after the server accepted the change; a failure or a conflict keeps "Não salvo".
+        if (await ViewModel.SaveAsync()) _savedState = CurrentState();
         UpdateSync(force: true);
 
         if (this.XamlRoot?.Content is FrameworkElement root)

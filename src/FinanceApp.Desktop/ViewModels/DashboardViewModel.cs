@@ -127,8 +127,8 @@ public partial class DashboardViewModel(ApiClient apiClient, CacheService cacheS
             }
             catch
             {
-                // Fallback if settings endpoint fails
-                HideValues = false;
+                // Without the preference, values stay hidden: showing them could expose what the person chose to hide.
+                HideValues = true;
             }
 
             // Try loading from local cache first
