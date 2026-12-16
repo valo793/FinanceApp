@@ -35,6 +35,18 @@ public static class UserWrites
     public static void ExpectVersion(this FinanceDbContext db, BaseEntity entity, long version) =>
         db.Entry(entity).Property(x => x.LockVersion).OriginalValue = version;
 
+    /// <summary>Recomputes every account's cached balance from the user's confirmed entries.</summary>
+    public static async Task RecalculateBalancesAsync(this FinanceDbContext db, Guid userId, CancellationToken ct)
+    {
+        var accounts = await db.Accounts.Where(x => x.UserId == userId && !x.IsDeleted).ToListAsync(ct);
+        var transactions = await db.Transactions.Where(x => x.UserId == userId && !x.IsDeleted).ToListAsync(ct);
+
+        foreach (var account in accounts)
+            account.RecalculateBalance(Domain.Services.BalanceCalculator.CalculateConfirmedDelta(transactions, account.Id));
+
+        await db.SaveChangesAsync(ct);
+    }
+
     private static long LockKey(Guid userId)
     {
         var bytes = userId.ToByteArray();

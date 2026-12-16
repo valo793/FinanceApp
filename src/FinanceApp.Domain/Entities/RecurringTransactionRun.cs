@@ -22,18 +22,20 @@ public sealed class RecurringTransactionRun
         IdempotencyKey = idempotencyKey;
     }
 
-    public void MarkSuccess(Guid transactionId)
+    public bool IsCompleted => Status == "completed";
+
+    public void MarkSuccess(Guid transactionId, DateTimeOffset? at = null)
     {
         Status = "completed";
         GeneratedTransactionId = transactionId;
-        ExecutedAt = DateTimeOffset.UtcNow;
+        ExecutedAt = at ?? DateTimeOffset.UtcNow;
     }
 
-    public void MarkFailure(string reason)
+    public void MarkFailure(string reason, DateTimeOffset? at = null)
     {
         Status = "failed";
         FailureReason = reason;
         AttemptCount++;
-        ExecutedAt = DateTimeOffset.UtcNow;
+        ExecutedAt = at ?? DateTimeOffset.UtcNow;
     }
 }
