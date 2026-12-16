@@ -34,9 +34,10 @@ public static class DependencyInjection
         services.AddScoped<IAnalyticsService, AnalyticsService>();
         services.AddScoped<IInvestmentService, InvestmentService>();
         services.AddScoped<IUserPreferenceService, UserPreferenceService>();
-        services.AddHttpClient<IAssetPriceService, YahooFinancePriceService>();
-        services.AddHttpClient<IMarketQuoteSource, YahooFinancePriceService>();
-        services.AddHttpClient<IIndexRateSource, CentralBankRateSource>();
+        services.AddTransient<RetryAfterHandler>();
+        services.AddHttpClient<IAssetPriceService, YahooFinancePriceService>().AddHttpMessageHandler<RetryAfterHandler>();
+        services.AddHttpClient<IMarketQuoteSource, YahooFinancePriceService>().AddHttpMessageHandler<RetryAfterHandler>();
+        services.AddHttpClient<IIndexRateSource, CentralBankRateSource>().AddHttpMessageHandler<RetryAfterHandler>();
         services.AddScoped<MarketDataSync>();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();

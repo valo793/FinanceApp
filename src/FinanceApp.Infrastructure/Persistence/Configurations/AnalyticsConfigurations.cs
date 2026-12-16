@@ -47,6 +47,17 @@ public sealed class MarketPriceConfiguration : IEntityTypeConfiguration<MarketPr
     }
 }
 
+public sealed class MarketSplitConfiguration : IEntityTypeConfiguration<MarketSplit>
+{
+    public void Configure(EntityTypeBuilder<MarketSplit> builder)
+    {
+        builder.ToTable("market_splits");
+        builder.HasKey(x => new { x.Symbol, x.ExDate });
+        builder.Property(x => x.Symbol).HasMaxLength(40);
+        builder.Property(x => x.Factor).HasPrecision(18, 8);
+    }
+}
+
 public sealed class IndexRateConfiguration : IEntityTypeConfiguration<IndexRate>
 {
     public void Configure(EntityTypeBuilder<IndexRate> builder)

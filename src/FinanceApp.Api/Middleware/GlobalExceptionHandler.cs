@@ -14,6 +14,7 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             KeyNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
             ValidationException ve => (StatusCodes.Status400BadRequest, string.Join("; ", ve.Errors.Select(e => e.ErrorMessage))),
             UnauthorizedAccessException => (StatusCodes.Status403Forbidden, "Acesso negado."),
+            FinanceApp.Infrastructure.Services.MarketSourceUnavailableException => (StatusCodes.Status503ServiceUnavailable, "A fonte de cotações não respondeu. Tente de novo em instantes."),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "Os dados foram alterados por outra operação. Recarregue e tente de novo."),
             // Entities guard their own rules with these; elsewhere they still mean a server fault.
             InvalidOperationException or ArgumentException when IsDomainRule(exception) => (StatusCodes.Status400BadRequest, exception.Message),

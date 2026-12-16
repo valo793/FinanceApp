@@ -1,3 +1,4 @@
+using System.Globalization;
 using FinanceApp.Application.Abstractions;
 using FinanceApp.Contracts.Analytics;
 using FinanceApp.Domain.Analytics;
@@ -31,6 +32,7 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
 {
     private const string WithoutInstitution = "Sem custódia vinculada";
     private const int StaleQuoteDays = 7; // Longer than any holiday break of the exchanges.
+    private const int SplitMatchDays = 7; // A split registered by hand may be dated a few days off the ex-date.
 
     public async Task<PortfolioHistory> LoadAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -63,6 +65,10 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
         var start = ledgers.Select(x => x.Ledger[0].Date).Append(today).Min();
         var quotes = await LoadQuotesAsync(ledgers.Select(x => x.Investment.Ticker), start, cancellationToken);
         var indices = await LoadIndicesAsync(start, cancellationToken);
+        var symbols = ledgers.Select(x => MarketSymbols.Normalize(x.Investment.Ticker)).Where(x => x.Length > 0).Distinct().ToList();
+        var splits = (await dbContext.MarketSplits.AsNoTracking()
+            .Where(x => symbols.Contains(x.Symbol) && x.ExDate >= start && x.ExDate <= today)
+            .ToListAsync(cancellationToken)).ToLookup(x => x.Symbol);
         var institutions = accounts.ToDictionary(x => x.Id, x => string.IsNullOrWhiteSpace(x.InstitutionName) ? x.Name : x.InstitutionName.Trim());
         var warnings = new List<DataWarningDto>();
 
@@ -72,6 +78,8 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
             var timeline = AssetTimeline.Build(x.Ledger, pricing, today);
             if (timeline.IsOversold)
                 warnings.Add(new("oversold", $"{x.Investment.Name}: há venda maior que a posição registrada; o ganho pode estar errado.", x.Investment.Id));
+            foreach (var split in UnconfirmedSplits(x.Ledger, splits[MarketSymbols.Normalize(x.Investment.Ticker)]))
+                warnings.Add(new("split_unconfirmed", SplitWarning(x.Investment.Name, split), x.Investment.Id));
             var institution = x.Investment.AccountId is { } id && institutions.TryGetValue(id, out var name) ? name : WithoutInstitution;
             return new AssetHistory(x.Investment, institution, source, timeline);
         });
@@ -81,6 +89,24 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
 
         var cash = new CashHistory(accounts, transactions, x => DateOnly.FromDateTime(x.CreatedAt.UtcDateTime));
         return new PortfolioHistory(today, assets, transactions, cash, indices, warnings);
+    }
+
+    /// <summary>
+    /// Splits published by the quote source while the asset was held and that the person has not registered. They are
+    /// only reported: applying one by itself would be wrong whenever the source is.
+    /// </summary>
+    private static IEnumerable<MarketSplit> UnconfirmedSplits(IReadOnlyList<LedgerEntry> ledger, IEnumerable<MarketSplit> published) =>
+        published.Where(split =>
+            PositionLedger.Replay(ledger.Where(e => e.Date < split.ExDate)).Quantity > 0 &&
+            !ledger.Any(e => e.Kind == LedgerEntryKind.Split && Math.Abs(e.Date.DayNumber - split.ExDate.DayNumber) <= SplitMatchDays))
+        .OrderBy(x => x.ExDate);
+
+    private static string SplitWarning(string asset, MarketSplit split)
+    {
+        var (kind, ratio) = split.Factor >= 1m
+            ? ("desdobramento", $"1 para {split.Factor.ToString("0.########", CultureInfo.InvariantCulture)}")
+            : ("grupamento", $"{(1m / split.Factor).ToString("0.########", CultureInfo.InvariantCulture)} para 1");
+        return $"{asset}: a fonte de cotações indica um {kind} de {ratio} em {split.ExDate:dd/MM/yyyy} que não está registrado. Confira e registre o evento para a quantidade ficar certa.";
     }
 
     /// <summary>Stored quotes by normalised symbol, in the currency of the exchange.</summary>

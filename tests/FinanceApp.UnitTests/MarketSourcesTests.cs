@@ -70,7 +70,7 @@ public sealed class MarketSourcesTests
     private static Task<IReadOnlyList<Domain.Entities.IndexRate>> Cdi(StubHandler handler) =>
         new CentralBankRateSource(new HttpClient(handler)).GetRatesAsync(IndexCodes.Cdi, new(2026, 12, 1), new(2026, 12, 11), default);
 
-    private static YahooFinancePriceService Yahoo(StubHandler handler) => new(new HttpClient(handler));
+    private static YahooFinancePriceService Yahoo(StubHandler handler) => new(new HttpClient(handler), Microsoft.Extensions.Logging.Abstractions.NullLogger<YahooFinancePriceService>.Instance);
 
     private sealed class StubHandler(HttpStatusCode status, string body) : HttpMessageHandler
     {

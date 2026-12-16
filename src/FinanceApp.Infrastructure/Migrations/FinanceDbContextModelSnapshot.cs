@@ -571,6 +571,24 @@ namespace FinanceApp.Infrastructure.Migrations
                     b.ToTable("market_prices", (string)null);
                 });
 
+            modelBuilder.Entity("FinanceApp.Domain.Entities.MarketSplit", b =>
+                {
+                    b.Property<string>("Symbol")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateOnly>("ExDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Factor")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)");
+
+                    b.HasKey("Symbol", "ExDate");
+
+                    b.ToTable("market_splits", (string)null);
+                });
+
             modelBuilder.Entity("FinanceApp.Domain.Entities.MarketSyncState", b =>
                 {
                     b.Property<string>("SeriesKey")
