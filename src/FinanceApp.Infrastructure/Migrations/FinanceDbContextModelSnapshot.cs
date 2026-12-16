@@ -1048,8 +1048,18 @@ namespace FinanceApp.Infrastructure.Migrations
                     b.Property<string>("MfaBackupCodesHash")
                         .HasColumnType("text");
 
+                    b.Property<int>("MfaChallengeFailures")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("MfaChallengeId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("MfaEnabled")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("MfaPendingSecret")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("MfaSecret")
                         .HasMaxLength(100)

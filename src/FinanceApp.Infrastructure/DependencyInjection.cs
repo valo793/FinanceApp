@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<ITokenService, JwtTokenService>();
+        services.AddSingleton<Security.MfaSecretProtector>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IWalletService, WalletService>();
         services.AddScoped<IRecurringService, RecurringService>();

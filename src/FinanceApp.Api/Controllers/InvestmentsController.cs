@@ -5,7 +5,9 @@ using FinanceApp.Application.Abstractions;
 using FinanceApp.Contracts.Analytics;
 using FinanceApp.Contracts.Investments;
 using Microsoft.AspNetCore.Authorization;
+using FinanceApp.Api.Middleware;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace FinanceApp.Api.Controllers;
 
@@ -19,6 +21,7 @@ public sealed class InvestmentsController(IInvestmentService investmentService, 
         Ok(await investmentService.ListAsync(currentUser.UserId, walletId, isWatchlist, cancellationToken));
 
     [HttpGet("validate")]
+    [EnableRateLimiting(RateLimits.External)]
     public async Task<IActionResult> Validate([FromQuery] string ticker, CancellationToken cancellationToken)
     {
         var result = await priceService.ValidateTickerAsync(ticker, cancellationToken);
@@ -99,6 +102,7 @@ public sealed class InvestmentsController(IInvestmentService investmentService, 
     }
 
     [HttpPost("sync")]
+    [EnableRateLimiting(RateLimits.External)]
     public async Task<IActionResult> Sync(CancellationToken cancellationToken)
     {
         await investmentService.SyncPricesAsync(currentUser.UserId, cancellationToken);

@@ -360,19 +360,20 @@ public sealed partial class LoginPage : Page
 
     private async System.Threading.Tasks.Task AskMfaAsync(string challengeToken)
     {
+        // 6 digits from the authenticator app, or a recovery code (XXXXX-XXXXX; 8 digits from older versions).
         var codeBox = new TextBox
         {
-            MaxLength = 6,
+            MaxLength = 11,
             PlaceholderText = "000000",
             FontSize = 24,
             TextAlignment = TextAlignment.Center,
-            InputScope = new InputScope { Names = { new InputScopeName(InputScopeNameValue.NumericPin) } }
+            CharacterCasing = CharacterCasing.Upper
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(codeBox, "Código de verificação");
         var body = new StackPanel { Spacing = 16 };
         body.Children.Add(new TextBlock
         {
-            Text = "Digite o código de 6 dígitos gerado no seu aplicativo autenticador.",
+            Text = "Digite o código de 6 dígitos gerado no seu aplicativo autenticador, ou um dos seus códigos de recuperação.",
             TextWrapping = TextWrapping.Wrap,
             Style = (Style)Application.Current.Resources["FaMutedText"],
             FontSize = 16
@@ -382,7 +383,8 @@ public sealed partial class LoginPage : Page
         var (dialog, frame) = DesignedDialog.Create(XamlRoot, "AUTENTICAÇÃO EM DOIS FATORES", "Confirme que é você.", "Verificar", body, 520);
         frame.PrimaryRequested += (_, args) =>
         {
-            if (codeBox.Text.Trim().Length != 6) { args.Cancel = true; args.Error = "O código tem 6 dígitos."; }
+            var length = codeBox.Text.Trim().Length;
+            if (length is not (6 or 8 or 10 or 11)) { args.Cancel = true; args.Error = "Digite os 6 dígitos do aplicativo ou um código de recuperação."; }
         };
         dialog.Opened += (_, _) => codeBox.Focus(FocusState.Programmatic);
 

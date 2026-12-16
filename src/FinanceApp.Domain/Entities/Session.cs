@@ -16,9 +16,11 @@ public sealed class Session
 
     private Session() { }
 
-    public Session(Guid userId, string refreshTokenHash, DateTimeOffset expiresAt, string? deviceName = null, string? ipHash = null)
+    /// <param name="familyId">The family of the session this one replaces; a new login starts a new family.</param>
+    public Session(Guid userId, string refreshTokenHash, DateTimeOffset expiresAt, string? deviceName = null, string? ipHash = null, Guid? familyId = null)
     {
         UserId = userId;
+        RefreshTokenFamilyId = familyId ?? Guid.NewGuid();
         RefreshTokenHash = refreshTokenHash;
         ExpiresAt = expiresAt;
         DeviceName = deviceName;

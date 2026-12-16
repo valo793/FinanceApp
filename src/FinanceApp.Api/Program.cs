@@ -42,6 +42,7 @@ builder.Services.AddApiVersioning(options =>
 });
 
 builder.Services.AddRequestValidators();
+builder.Services.AddFinanceRateLimits(builder.Configuration);
 
 var key = RequireSetting(builder.Configuration, "Jwt:SigningKey");
 var issuer = RequireSetting(builder.Configuration, "Jwt:Issuer");
@@ -144,6 +145,8 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseAuthentication();
 app.UseAuthorization();
+// After authentication, so the external-data limit can count per person.
+app.UseRateLimiter();
 app.MapControllers();
 app.MapHealthChecks("/health");
 

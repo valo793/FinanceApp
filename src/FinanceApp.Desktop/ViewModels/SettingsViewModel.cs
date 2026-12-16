@@ -131,23 +131,24 @@ public partial class SettingsViewModel(
         }
     }
 
+    /// <returns>The recovery codes to show, or null when MFA was not enabled.</returns>
     [RelayCommand]
-    public async Task<bool> EnableMfaAsync(MfaEnableRequest request)
+    public async Task<IReadOnlyList<string>?> EnableMfaAsync(MfaEnableRequest request)
     {
         try
         {
             IsBusy = true;
             ErrorMessage = null;
-            await apiClient.EnableMfaAsync(request);
+            var codes = await apiClient.EnableMfaAsync(request);
             MfaEnabled = true;
             infoBarService.Success("Autenticação de Dois Fatores (MFA) ativada com sucesso!");
-            return true;
+            return codes;
         }
         catch (Exception ex)
         {
             ErrorMessage = ex.Message;
             infoBarService.Error($"Erro ao ativar MFA: {ex.Message}");
-            return false;
+            return null;
         }
         finally
         {

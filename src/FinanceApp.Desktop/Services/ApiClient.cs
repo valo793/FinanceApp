@@ -489,7 +489,8 @@ public sealed class ApiClient
         return await response.Content.ReadFromJsonAsync<MfaSetupResponse>(cancellationToken: cancellationToken);
     }
 
-    public async Task EnableMfaAsync(MfaEnableRequest request, CancellationToken cancellationToken = default)
+    /// <returns>The recovery codes, which the server shows only this once.</returns>
+    public async Task<IReadOnlyList<string>> EnableMfaAsync(MfaEnableRequest request, CancellationToken cancellationToken = default)
     {
         var response = await SendWithRefreshAsync(() =>
         {
@@ -499,6 +500,8 @@ public sealed class ApiClient
         }, cancellationToken);
         response.EnsureSuccessStatusCode();
         MfaEnabled = true;
+        var answer = await response.Content.ReadFromJsonAsync<MfaEnableResponse>(cancellationToken: cancellationToken);
+        return answer?.BackupCodes ?? [];
     }
 
     public async Task DisableMfaAsync(MfaEnableRequest request, CancellationToken cancellationToken = default)
