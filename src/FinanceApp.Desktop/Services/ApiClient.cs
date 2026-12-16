@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FinanceApp.Contracts.Accounts;
+using FinanceApp.Contracts.Analytics;
 using FinanceApp.Contracts.Auth;
 using FinanceApp.Contracts.Categories;
 using FinanceApp.Contracts.Common;
@@ -467,6 +468,19 @@ public sealed class ApiClient
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Post, "api/v1/investments/sync"), cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Time-weighted net return of the whole portfolio (a fraction: 0.0062 = 0.62%) over the last calendar months,
+    /// the current one included; 0 months means the whole history. Null when nothing was invested in the period.
+    /// </summary>
+    public async Task<double?> GetPortfolioReturnAsync(int months, CancellationToken cancellationToken = default)
+    {
+        var response = await SendWithRefreshAsync(() =>
+            new HttpRequestMessage(HttpMethod.Get, $"api/v1/analytics/performance?months={months}"), cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var performance = await response.Content.ReadFromJsonAsync<PortfolioPerformanceDto>(cancellationToken: cancellationToken);
+        return performance?.Period.Return;
     }
 
     // ── User Preferences ──────────────────────────────────────────

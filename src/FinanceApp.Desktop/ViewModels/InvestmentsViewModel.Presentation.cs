@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using FinanceApp.Contracts.Investments;
 using FinanceApp.Desktop.Controls;
+using FinanceApp.Desktop.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 
@@ -38,8 +39,8 @@ public partial class InvestmentsViewModel
     /// <summary>Share of the bar that represents contributed capital (pink); the rest is appreciation (green).</summary>
     public double CapitalShare => CurrentValue <= 0 ? 1 : (double)Math.Clamp(TotalInvested / Math.Max(CurrentValue, TotalInvested), 0m, 1m);
 
-    public bool HasHistory => HistoryPoints.Count > 1;
-    public string HistoryCaption => HasHistory ? "Histórico" : "Histórico em formação ·";
+    /// <summary>The portfolio's return in the chosen period, as the Carteira card shows it.</summary>
+    public string HistoryCaption => HistoryFigure.Caption(HistoryReturn, HistoryUnavailable);
     public bool HasAssets => AssetRows.Count > 0;
     public bool HasNoAssets => AssetRows.Count == 0;
     public string AssetCountText => AssetRows.Count == 1 ? "1 ativo" : $"{AssetRows.Count} ativos";
@@ -52,11 +53,8 @@ public partial class InvestmentsViewModel
     partial void OnCurrentValueChanged(decimal value) => RaiseSummary();
     partial void OnTotalInvestedChanged(decimal value) => RaiseSummary();
     partial void OnGainLossPercentChanged(decimal value) => RaiseSummary();
-    partial void OnHistoryPointsChanged(ObservableCollection<ChartDataPoint> value)
-    {
-        OnPropertyChanged(nameof(HasHistory));
-        OnPropertyChanged(nameof(HistoryCaption));
-    }
+    partial void OnHistoryReturnChanged(double? value) => OnPropertyChanged(nameof(HistoryCaption));
+    partial void OnHistoryUnavailableChanged(bool value) => OnPropertyChanged(nameof(HistoryCaption));
 
     private void RaiseSummary()
     {
