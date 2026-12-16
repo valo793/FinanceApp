@@ -124,7 +124,8 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
         var symbol = MarketSymbols.Normalize(investment.Ticker);
         if (symbol.Length > 0)
         {
-            if (quotes.TryGetValue(symbol, out var quote) && InReais(quote, quotes) is { Count: > 0 } series)
+            quotes.TryGetValue(symbol, out var quote);
+            if (quote is not null && InReais(quote, quotes) is { Count: > 0 } series)
             {
                 var last = series.Dates[^1];
                 if (investment.Quantity > 0 && last < today.AddDays(-StaleQuoteDays))
@@ -134,10 +135,22 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
                 return ("market", new AssetPricing(series));
             }
 
+            // A price in another currency is never read as reais: without the exchange rate the asset stays at cost.
+            var currency = quote?.CurrencyCode ?? investment.CurrencyCode;
+            var rate = currency == "BRL" ? 1m
+                : quotes.TryGetValue(MarketSymbols.ExchangeRate(currency), out var exchange) ? exchange.Series.ValueOn(today)
+                : null;
+            if (rate is null)
+            {
+                if (investment.Quantity > 0)
+                    warnings.Add(new("fx_unavailable", $"{investment.Name}: sem câmbio de {currency} para real; o valor fica pelo custo.", investment.Id));
+                return ("unavailable", new AssetPricing());
+            }
+
             if (investment.Quantity > 0)
-                warnings.Add(new("quote_unavailable", $"{investment.Name}: sem histórico de cotações; usamos o último preço conhecido.", investment.Id));
+                warnings.Add(new("quote_unavailable", $"{investment.Name}: sem histórico de cotações; o valor fica igual ao último preço conhecido em todo o período (histórico plano).", investment.Id));
             return ("unavailable", investment.CurrentPrice > 0
-                ? new AssetPricing(new PriceSeries([(start, investment.CurrentPrice)]))
+                ? new AssetPricing(new PriceSeries([(start, investment.CurrentPrice * rate.Value)]))
                 : new AssetPricing());
         }
 
