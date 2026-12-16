@@ -8,6 +8,7 @@ namespace FinanceApp.Desktop.Services;
 /// so they stay signed in across restarts. Without that choice nothing is written and the next start asks to sign in.
 /// No WinUI dependencies: the unit tests compile this file directly.
 /// </summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class SessionStorage(string folder)
 {
     private const string Purpose = "session";

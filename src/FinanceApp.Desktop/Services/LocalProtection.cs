@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -8,6 +9,7 @@ namespace FinanceApp.Desktop.Services;
 /// another Windows account, another machine or a copy of the folder cannot read it.
 /// No WinUI dependencies: the unit tests compile this file directly.
 /// </summary>
+[SupportedOSPlatform("windows")]
 public static class LocalProtection
 {
     public static byte[] Protect(byte[] data, string purpose) =>

@@ -12,6 +12,7 @@ namespace FinanceApp.Desktop.Services;
 /// signing out deletes them all. Without a signed-in person nothing is read or written.
 /// No WinUI dependencies: the unit tests compile this file directly.
 /// </summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class CacheService
 {
     private const string Purpose = "cache";
