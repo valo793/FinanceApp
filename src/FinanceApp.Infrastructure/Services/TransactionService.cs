@@ -177,19 +177,8 @@ public sealed class TransactionService(FinanceDbContext dbContext, ICustodyServi
         }
     }
 
-    private async Task RecalculateBalancesAsync(Guid userId, CancellationToken cancellationToken)
-    {
-        var accounts = await dbContext.Accounts.Where(x => x.UserId == userId && !x.IsDeleted).ToListAsync(cancellationToken);
-        var transactions = await dbContext.Transactions.Where(x => x.UserId == userId && !x.IsDeleted).ToListAsync(cancellationToken);
-
-        foreach (var account in accounts)
-        {
-            var delta = BalanceCalculator.CalculateConfirmedDelta(transactions, account.Id);
-            account.RecalculateBalance(delta);
-        }
-
-        await dbContext.SaveChangesAsync(cancellationToken);
-    }
+    private Task RecalculateBalancesAsync(Guid userId, CancellationToken cancellationToken) =>
+        dbContext.RecalculateBalancesAsync(userId, cancellationToken);
 
     private static readonly System.Linq.Expressions.Expression<Func<Transaction, TransactionDto>> Map = x => new TransactionDto
     {

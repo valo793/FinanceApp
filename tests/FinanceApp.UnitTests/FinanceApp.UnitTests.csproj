@@ -15,6 +15,7 @@
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\SessionStorage.cs" Link="Desktop\SessionStorage.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\CacheService.cs" Link="Desktop\CacheService.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\SessionScope.cs" Link="Desktop\SessionScope.cs" />
+    <Compile Include="..\..\src\FinanceApp.Desktop\Services\RecurrenceDates.cs" Link="Desktop\RecurrenceDates.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="FluentAssertions" Version="8.8.0" />
