@@ -19,4 +19,7 @@ public sealed class BalanceSnapshot : BaseEntity
         Balance = balance;
         SnapshotDate = snapshotDate;
     }
+
+    /// <summary>The day's balance seen again later the same day.</summary>
+    public void Record(decimal balance) => Balance = balance;
 }

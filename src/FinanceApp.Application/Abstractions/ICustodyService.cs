@@ -37,10 +37,4 @@ public interface ICustodyService
     /// Returns total accumulated yield (dividends/interest) for an investment.
     /// </summary>
     Task<decimal> GetAccumulatedYieldAsync(Guid userId, Guid investmentId, CancellationToken ct);
-
-    /// <summary>
-    /// Calculates the annualized historical return of an investment based on snapshots.
-    /// Returns null if insufficient history (&lt;30 days).
-    /// </summary>
-    Task<decimal?> GetHistoricalAnnualReturnAsync(Guid userId, Guid investmentId, CancellationToken ct);
 }

@@ -173,6 +173,5 @@ public sealed class BalanceConsistencyTests
         public Task<InvestmentEventDto> AddSplitAsync(Guid userId, Guid investmentId, CreateSplitRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Task DeleteSplitAsync(Guid userId, Guid investmentId, Guid eventId, CancellationToken ct) => throw new NotSupportedException();
         public Task<decimal> GetAccumulatedYieldAsync(Guid userId, Guid investmentId, CancellationToken ct) => throw new NotSupportedException();
-        public Task<decimal?> GetHistoricalAnnualReturnAsync(Guid userId, Guid investmentId, CancellationToken ct) => throw new NotSupportedException();
     }
 }
