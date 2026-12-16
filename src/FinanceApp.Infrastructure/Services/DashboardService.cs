@@ -1,206 +1,121 @@
 using FinanceApp.Application.Abstractions;
 using FinanceApp.Contracts.Dashboards;
+using FinanceApp.Domain.Analytics;
 using FinanceApp.Domain.Enums;
 using FinanceApp.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceApp.Infrastructure.Services;
 
-public sealed class DashboardService(FinanceDbContext dbContext) : IDashboardService
+/// <summary>
+/// The Dashboard summary, computed by the same engine as the analytics overview: net worth from the accounts
+/// that count in it plus the positions rebuilt from the ledger, valued at market prices.
+/// </summary>
+public sealed class DashboardService(FinanceDbContext dbContext, PortfolioHistoryLoader histories) : IDashboardService
 {
     public async Task<DashboardOverviewDto> GetOverviewAsync(Guid userId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
-        var accounts = await dbContext.Accounts
-            .Where(x => x.UserId == userId && !x.IsDeleted && x.IsActive)
-            .ToListAsync(cancellationToken);
+        var history = await histories.LoadAsync(userId, cancellationToken);
+        var portfolio = AssetTimeline.Combine(history.Assets.Select(x => x.Timeline), history.Today);
 
-        var transactions = await dbContext.Transactions
+        // A past period is shown as it ended; the current one as it is today.
+        var asOf = to < history.Today ? to : history.Today;
+        var before = from.AddDays(-1) < asOf ? from.AddDays(-1) : asOf;
+        decimal Invested(DateOnly date) => portfolio.On(date).Value;
+        decimal NetWorth(DateOnly date) => history.Cash.BalanceOn(date) + Invested(date);
+
+        var countedAccounts = await dbContext.Accounts.AsNoTracking()
+            .Where(x => x.UserId == userId && !x.IsDeleted && x.IsActive && x.IncludeInNetWorth)
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
+        var transactions = await dbContext.Transactions.AsNoTracking()
             .Where(x => x.UserId == userId && !x.IsDeleted && x.CompetenceDate >= from && x.CompetenceDate <= to)
             .ToListAsync(cancellationToken);
-
-        var expenseCategories = await dbContext.ExpenseCategories
+        var expenseCategories = await dbContext.ExpenseCategories.AsNoTracking()
             .Where(x => x.UserId == userId)
-            .ToDictionaryAsync(x => x.Id, x => x, cancellationToken);
+            .ToDictionaryAsync(x => x.Id, cancellationToken);
 
-        var investments = await dbContext.Investments
-            .Where(x => x.UserId == userId && x.IsActive && !x.IsWatchlist)
-            .ToListAsync(cancellationToken);
-
-        var currentBalance = accounts.Sum(x => x.CurrentBalanceCached);
-        var monthIncome = transactions.Where(x => x.TransactionType == TransactionTypes.Income && x.Status == TransactionStatuses.Confirmed).Sum(x => x.EffectiveAmount);
-        var monthExpenses = transactions.Where(x => x.TransactionType == TransactionTypes.Expense && x.Status == TransactionStatuses.Confirmed).Sum(x => x.EffectiveAmount);
-
-        var plannedIncome = transactions.Where(x => x.TransactionType == TransactionTypes.Income && x.Status == TransactionStatuses.Planned).Sum(x => x.EffectiveAmount);
-        var plannedExpenses = transactions.Where(x => x.TransactionType == TransactionTypes.Expense && x.Status == TransactionStatuses.Planned).Sum(x => x.EffectiveAmount);
-        var projectedBalance = currentBalance + plannedIncome - plannedExpenses;
-        var investedNetWorth = investments.Sum(x => x.Quantity * x.CurrentPrice);
-
-
-        var series = transactions
-            .GroupBy(x => x.CompetenceDate)
-            .OrderBy(x => x.Key)
-            .Select(g => new TimeSeriesPointDto
-            {
-                Date = g.Key,
-                Income = g.Where(x => x.TransactionType == TransactionTypes.Income).Sum(x => x.EffectiveAmount),
-                Expense = g.Where(x => x.TransactionType == TransactionTypes.Expense).Sum(x => x.EffectiveAmount),
-                Balance = g.Where(x => x.TransactionType == TransactionTypes.Income).Sum(x => x.EffectiveAmount)
-                        - g.Where(x => x.TransactionType == TransactionTypes.Expense).Sum(x => x.EffectiveAmount)
-            })
+        var confirmed = transactions.Where(x => x.Status == TransactionStatuses.Confirmed).ToList();
+        var planned = transactions
+            .Where(x => x.Status == TransactionStatuses.Planned && x.AccountId is { } account && countedAccounts.Contains(account))
             .ToList();
+        var income = Sum(confirmed, TransactionTypes.Income);
+        var expenses = Sum(confirmed, TransactionTypes.Expense);
 
-        // Load historical balance snapshots for net worth series
-        var snapshots = await dbContext.BalanceSnapshots
-            .Where(x => x.UserId == userId && x.SnapshotDate >= from && x.SnapshotDate <= to)
-            .ToListAsync(cancellationToken);
+        var invested = Money(Invested(asOf));
+        var netWorth = Money(NetWorth(asOf));
+        var initial = Money(NetWorth(before));
+        var investmentResult = Money(from <= asOf ? Performance.Summarize(portfolio, from, asOf).Gain : 0m);
+        // What neither the month's flows nor the investments explain: an account opened in the period, transfers
+        // to accounts kept out of the net worth. Shown as it is, never as a market result.
+        var other = netWorth - initial - (income - expenses) - investmentResult;
 
-        var netWorthSeries = snapshots
-            .GroupBy(x => x.SnapshotDate)
-            .Select(g => new NetWorthPointDto
-            {
-                Date = g.Key,
-                Balance = g.Sum(x => x.Balance)
-            })
-            .OrderBy(x => x.Date)
-            .ToList();
-
-        // Fallback for new users or empty snapshots
-        if (netWorthSeries.Count == 0)
-        {
-            netWorthSeries.Add(new NetWorthPointDto
-            {
-                Date = DateOnly.FromDateTime(DateTime.Today),
-                Balance = currentBalance
-            });
-        }
-
-        // 1. Initial balance snapshot on/before 'from'
-        var closestBalanceDate = await dbContext.BalanceSnapshots
-            .Where(x => x.UserId == userId && x.SnapshotDate <= from)
-            .Select(x => (DateOnly?)x.SnapshotDate)
-            .OrderByDescending(x => x)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        var initialBalance = closestBalanceDate.HasValue
-            ? await dbContext.BalanceSnapshots
-                .Where(x => x.UserId == userId && x.SnapshotDate == closestBalanceDate.Value)
-                .SumAsync(x => x.Balance, cancellationToken)
-            : currentBalance;
-
-        // 2. Initial investment value snapshot on/before 'from'
-        var closestInvestmentDate = await dbContext.InvestmentSnapshots
-            .Where(x => x.UserId == userId && x.SnapshotDate <= from)
-            .Select(x => (DateOnly?)x.SnapshotDate)
-            .OrderByDescending(x => x)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        var initialInvestmentValue = closestInvestmentDate.HasValue
-            ? await dbContext.InvestmentSnapshots
-                .Where(x => x.UserId == userId && x.SnapshotDate == closestInvestmentDate.Value && dbContext.Investments.Any(i => i.Id == x.InvestmentId && !i.IsWatchlist))
-                .SumAsync(x => x.Value, cancellationToken)
-            : investedNetWorth;
-
-        var initialNetWorth = initialBalance + initialInvestmentValue;
-        var finalNetWorth = currentBalance + investedNetWorth;
-
-        // 3. Investment yields confirmed during the period
-        var monthYields = transactions
-            .Where(x => x.TransactionType == TransactionTypes.InvestmentYield && x.Status == TransactionStatuses.Confirmed)
-            .Sum(x => x.EffectiveAmount);
-
-        // 4. Calculate market price variation:
-        // Final Net Worth = Initial Net Worth + Income - Expenses + Yields + Market Variation
-        // So Market Variation = Final Net Worth - Initial Net Worth - Income + Expenses - Yields
-        var marketVariation = finalNetWorth - initialNetWorth - monthIncome + monthExpenses - monthYields;
-
-        // Calculate net investment return (market variation + yields)
-        var netInvestmentReturn = (double)(marketVariation + monthYields);
-        var displayIncome = monthIncome;
-        var displayExpenses = monthExpenses;
-
-        if (netInvestmentReturn < 0)
-        {
-            displayExpenses += (decimal)Math.Abs(netInvestmentReturn);
-        }
-        else if (netInvestmentReturn > 0)
-        {
-            displayIncome += (decimal)netInvestmentReturn;
-        }
-
-        var displayNetResult = displayIncome - displayExpenses;
-
-        // Calculate expense by category including investment losses/gains
-        var totalExpenseAmount = (double)transactions.Where(x => x.TransactionType == TransactionTypes.Expense).Sum(x => x.EffectiveAmount);
-        if (netInvestmentReturn < 0)
-        {
-            totalExpenseAmount += Math.Abs(netInvestmentReturn);
-        }
-
-        var expenseByCategory = transactions
-            .Where(x => x.TransactionType == TransactionTypes.Expense)
+        var spending = confirmed.Where(x => x.TransactionType == TransactionTypes.Expense).ToList();
+        var expenseByCategory = spending
             .GroupBy(x => x.ExpenseCategoryId)
             .Select(g =>
             {
-                var category = g.Key.HasValue && expenseCategories.TryGetValue(g.Key.Value, out var cat) ? cat : null;
-                var categoryName = category?.Name ?? "Sem categoria";
-                var budgetLimit = category?.MonthlyBudgetLimit;
+                var category = g.Key is { } id && expenseCategories.TryGetValue(id, out var found) ? found : null;
                 var amount = g.Sum(x => x.EffectiveAmount);
                 return new CategoryAmountDto
                 {
-                    Name = categoryName,
+                    Name = category?.Name ?? "Sem categoria",
                     Amount = amount,
-                    Percentage = totalExpenseAmount == 0 ? 0 : (decimal)Math.Round((double)amount / totalExpenseAmount * 100, 1),
-                    BudgetLimit = budgetLimit
+                    Percentage = expenses == 0 ? 0 : Math.Round(amount / expenses * 100, 1, MidpointRounding.AwayFromZero),
+                    BudgetLimit = category?.MonthlyBudgetLimit
                 };
+            })
+            .OrderByDescending(x => x.Amount)
+            .ToList();
+
+        var cashflow = confirmed
+            .GroupBy(x => x.CompetenceDate)
+            .OrderBy(x => x.Key)
+            .Select(g =>
+            {
+                var dayIncome = Sum(g, TransactionTypes.Income);
+                var dayExpense = Sum(g, TransactionTypes.Expense);
+                return new TimeSeriesPointDto { Date = g.Key, Income = dayIncome, Expense = dayExpense, Balance = dayIncome - dayExpense };
             })
             .ToList();
 
-        if (netInvestmentReturn != 0)
-        {
-            expenseByCategory.Add(new CategoryAmountDto
-            {
-                Name = netInvestmentReturn < 0 ? "Investimentos (Perda)" : "Investimentos (Ganho)",
-                Amount = (decimal)(-netInvestmentReturn),
-                Percentage = totalExpenseAmount == 0 ? 0 : (decimal)Math.Round((-netInvestmentReturn) / totalExpenseAmount * 100, 1),
-                BudgetLimit = null
-            });
-        }
+        var netWorthSeries = new List<NetWorthPointDto>();
+        for (var day = from <= asOf ? from : asOf; day <= asOf; day = day.AddDays(1))
+            netWorthSeries.Add(new NetWorthPointDto { Date = day, Balance = Money(NetWorth(day)) });
 
-        expenseByCategory = expenseByCategory.OrderByDescending(x => x.Amount).ToList();
-
-        var waterfallPoints = new List<WaterfallPointDto>
+        var waterfall = new List<WaterfallPointDto>
         {
-            new() { Label = "Inicial", Value = initialNetWorth, Type = "start" },
-            new() { Label = "Receitas", Value = monthIncome, Type = "increase" },
-            new() { Label = "Despesas", Value = monthExpenses, Type = "decrease" },
-            new() { Label = "Rendimentos", Value = monthYields, Type = "increase" }
+            new() { Label = "Inicial", Value = initial, Type = "start" },
+            new() { Label = "Receitas", Value = income, Type = "increase" },
+            new() { Label = "Despesas", Value = expenses, Type = "decrease" },
+            Step("Investimentos", investmentResult)
         };
-
-        if (marketVariation >= 0)
-        {
-            waterfallPoints.Add(new() { Label = "Var. Mercado", Value = marketVariation, Type = "increase" });
-        }
-        else
-        {
-            waterfallPoints.Add(new() { Label = "Var. Mercado", Value = Math.Abs(marketVariation), Type = "decrease" });
-        }
-
-        waterfallPoints.Add(new() { Label = "Final", Value = finalNetWorth, Type = "end" });
+        if (other != 0)
+            waterfall.Add(Step("Outros movimentos", other));
+        waterfall.Add(new() { Label = "Final", Value = netWorth, Type = "end" });
 
         return new DashboardOverviewDto
         {
-            CurrentBalance = currentBalance + investedNetWorth,
-            ProjectedBalance = projectedBalance + investedNetWorth,
-            MonthIncome = displayIncome,
-            MonthExpenses = displayExpenses,
-            NetResult = displayNetResult,
-            InvestedNetWorth = investedNetWorth,
+            CurrentBalance = netWorth,
+            ProjectedBalance = netWorth + Sum(planned, TransactionTypes.Income) - Sum(planned, TransactionTypes.Expense),
+            MonthIncome = income,
+            MonthExpenses = expenses,
+            NetResult = income - expenses,
+            InvestedNetWorth = invested,
             PendingRecurrences = transactions.Count(x => x.Status == TransactionStatuses.Planned),
-            CriticalAlerts = 0,
+            CriticalAlerts = 0, // Not computed; kept for clients that read the field.
             ExpenseByCategory = expenseByCategory,
-            CashflowSeries = series,
+            CashflowSeries = cashflow,
             NetWorthSeries = netWorthSeries,
-            WaterfallSeries = waterfallPoints
+            WaterfallSeries = waterfall
         };
     }
+
+    private static decimal Sum(IEnumerable<Domain.Entities.Transaction> transactions, string type) =>
+        transactions.Where(x => x.TransactionType == type).Sum(x => x.EffectiveAmount);
+
+    private static WaterfallPointDto Step(string label, decimal value) =>
+        new() { Label = label, Value = Math.Abs(value), Type = value < 0 ? "decrease" : "increase" };
+
+    private static decimal Money(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }

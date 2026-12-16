@@ -16,9 +16,9 @@ namespace FinanceApp.IntegrationTests;
 /// </summary>
 public sealed class AnalyticsServiceTests
 {
-    private static readonly Guid Ana = Guid.NewGuid();
+    internal static readonly Guid Ana = Guid.NewGuid();
     private static readonly Guid Bia = Guid.NewGuid();
-    private static readonly FixedClock Clock = new(new DateTimeOffset(2026, 12, 11, 15, 0, 0, TimeSpan.Zero));
+    internal static readonly FixedClock Clock = new(new DateTimeOffset(2026, 12, 11, 15, 0, 0, TimeSpan.Zero));
 
     private const double November = 1100.0 / 1005 - 1;
     private const double December = 1120.0 / 1100 * 1200 / 1100 - 1;
@@ -202,7 +202,7 @@ public sealed class AnalyticsServiceTests
         return await query(new AnalyticsService(db, new PortfolioHistoryLoader(db, Clock), Clock));
     }
 
-    private static async Task<TestDatabase> SeededAsync()
+    internal static async Task<TestDatabase> SeededAsync()
     {
         var database = await TestDatabase.CreateAsync();
         await using var db = database.CreateContext();
