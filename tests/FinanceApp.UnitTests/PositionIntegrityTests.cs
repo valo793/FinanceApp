@@ -140,8 +140,10 @@ public sealed class PositionIntegrityTests
 
     internal static (InvestmentService Investments, TransactionService Transactions) CreateServices(FinanceDbContext db)
     {
-        var custody = new CustodyService(db, new SystemClock());
-        return (new InvestmentService(db, null!, custody, new SystemClock()), new TransactionService(db, custody));
+        var clock = new SystemClock();
+        var custody = new CustodyService(db, clock);
+        var prices = new QuotedPrices(db, new PortfolioHistoryLoader(db, clock), clock);
+        return (new InvestmentService(db, null!, custody, clock, prices, null!), new TransactionService(db, custody));
     }
 
     internal static FinanceDbContext CreateDbContext() =>

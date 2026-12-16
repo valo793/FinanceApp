@@ -29,7 +29,7 @@ public sealed class NoSyntheticHistoryTests
         }
 
         await using var check = database.CreateContext();
-        var service = new InvestmentService(check, null!, new CustodyService(check, Clock), Clock);
+        var service = new InvestmentService(check, null!, new CustodyService(check, Clock), Clock, new QuotedPrices(check, new PortfolioHistoryLoader(check, Clock), Clock), null!);
         (await service.GetInvestmentCandlesticksAsync(Bia, cdb, new DateOnly(2026, 6, 1), Clock.Today(), default)).Should().BeEmpty();
         (await service.GetHistoryAsync(Bia, null, null, default)).Should().BeEmpty();
     }
