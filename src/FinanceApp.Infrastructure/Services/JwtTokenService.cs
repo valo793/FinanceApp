@@ -10,6 +10,25 @@ namespace FinanceApp.Infrastructure.Services;
 
 public sealed class JwtTokenService(IConfiguration configuration) : ITokenService
 {
+    public const string MfaPendingClaim = "mfa_pending";
+
+    // The challenge has its own audience, so no route that expects an access token accepts it.
+    public static string ChallengeAudience(string audience) => audience + ":mfa-challenge";
+
+    // Same parameters the API's bearer scheme uses for every protected route.
+    public static TokenValidationParameters AccessTokenValidation(string issuer, string audience, string signingKey) => new()
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateIssuerSigningKey = true,
+        ValidateLifetime = true,
+        ValidIssuer = issuer,
+        ValidAudience = audience,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
+        NameClaimType = "sub",
+        ClockSkew = TimeSpan.FromSeconds(30)
+    };
+
     public LoginResponse IssueTokens(Guid userId, string email, string fullName, string theme, bool mfaEnabled = false)
     {
         var key = GetRequiredSetting("Jwt:SigningKey");
@@ -58,7 +77,7 @@ public sealed class JwtTokenService(IConfiguration configuration) : ITokenServic
     {
         var key = GetRequiredSetting("Jwt:SigningKey");
         var issuer = GetRequiredSetting("Jwt:Issuer");
-        var audience = GetRequiredSetting("Jwt:Audience");
+        var audience = ChallengeAudience(GetRequiredSetting("Jwt:Audience"));
 
         var tokenHandler = new JwtSecurityTokenHandler();
         var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key));
@@ -73,7 +92,7 @@ public sealed class JwtTokenService(IConfiguration configuration) : ITokenServic
             [
                 new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
                 new Claim(JwtRegisteredClaimNames.Email, email),
-                new Claim("mfa_pending", "true")
+                new Claim(MfaPendingClaim, "true")
             ]),
             SigningCredentials = credentials
         };
@@ -86,7 +105,7 @@ public sealed class JwtTokenService(IConfiguration configuration) : ITokenServic
     {
         var key = GetRequiredSetting("Jwt:SigningKey");
         var issuer = GetRequiredSetting("Jwt:Issuer");
-        var audience = GetRequiredSetting("Jwt:Audience");
+        var audience = ChallengeAudience(GetRequiredSetting("Jwt:Audience"));
 
         var tokenHandler = new JwtSecurityTokenHandler();
         try
@@ -102,7 +121,7 @@ public sealed class JwtTokenService(IConfiguration configuration) : ITokenServic
                 ClockSkew = TimeSpan.Zero
             }, out var validatedToken);
 
-            var mfaPending = principal.FindFirst("mfa_pending")?.Value;
+            var mfaPending = principal.FindFirst(MfaPendingClaim)?.Value;
             if (mfaPending == "true") return principal;
         }
         catch

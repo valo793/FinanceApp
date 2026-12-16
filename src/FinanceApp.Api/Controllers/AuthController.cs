@@ -125,6 +125,7 @@ public sealed class AuthController(
             return Ok(new LoginResponse
             {
                 AccessToken = challengeToken,
+                ChallengeToken = challengeToken,
                 RefreshToken = string.Empty,
                 ExpiresIn = 300,
                 RequiresMfa = true,
@@ -228,7 +229,12 @@ public sealed class AuthController(
     public async Task<IActionResult> EnableMfa([FromBody] MfaEnableRequest request, CancellationToken cancellationToken)
     {
         var user = await dbContext.Users.FirstAsync(x => x.Id == currentUser.UserId, cancellationToken);
-        
+
+        if (user.MfaEnabled)
+        {
+            return Conflict(new ProblemDetails { Title = "MFA já está ativo. Desative antes de configurar de novo.", Status = 409 });
+        }
+
         if (!TotpHelper.VerifyCode(request.SecretKey, request.Code, DateTimeOffset.UtcNow))
         {
             return BadRequest(new ProblemDetails { Title = "Código de verificação inválido.", Status = 400 });
