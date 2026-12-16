@@ -48,6 +48,14 @@ public sealed partial class MainWindow : Window
         MotionFx.Layer = FxLayer;
         ShowSignedOut();
 
+        // The server refused the session (expired or revoked): back to the login, saying why.
+        App.Host.Services.GetRequiredService<ApiClient>().SessionExpired += () => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_signedIn) return;
+            ShowSignedOut();
+            App.Host.Services.GetRequiredService<InfoBarService>().Warning("Sua sessão expirou. Entre de novo.");
+        });
+
         var loginVm = App.Host.Services.GetRequiredService<LoginViewModel>();
         // Success Morph on the login button, then the Split Curtain swaps the login screen for the app.
         loginVm.LoginSucceeded += () => DispatcherQueue.TryEnqueue(() =>
@@ -139,10 +147,27 @@ public sealed partial class MainWindow : Window
 
     private void ShowSignedOut()
     {
+        var wasSignedIn = _signedIn;
         _signedIn = false;
+        if (wasSignedIn) ForgetSignedOutPerson();
         ShellChrome.Visibility = Visibility.Collapsed;
         HidePalette();
         NavigateTo(typeof(LoginPage), clearHistory: true);
+    }
+
+    /// <summary>
+    /// Nothing of the person who left stays for the next one: their cached answers, their view models and the
+    /// pages the frame keeps alive (NavigationCacheMode) go, and a new frame takes the old one's place.
+    /// </summary>
+    private void ForgetSignedOutPerson()
+    {
+        _ = App.Host.Services.GetRequiredService<CacheService>().InvalidateAllAsync();
+        App.Host.Services.GetRequiredService<SessionScope>().Reset();
+        if (RootFrame.Parent is not Panel parent) return;
+        var fresh = new Frame { Background = RootFrame.Background };
+        fresh.Navigated += RootFrame_Navigated;
+        parent.Children[parent.Children.IndexOf(RootFrame)] = fresh;
+        RootFrame = fresh;
     }
 
     private void ShowSignedIn()

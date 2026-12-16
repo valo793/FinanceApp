@@ -27,6 +27,15 @@ public sealed class ApiClient
     private readonly SessionStorage _sessionStorage;
     private string? _refreshToken;
 
+    /// <summary>"Confiar neste dispositivo": only then is the session kept on disk for the next start.</summary>
+    private bool _keepSession;
+
+    /// <summary>One refresh at a time: the server rotates refresh tokens, so a second refresh with the old one would fail.</summary>
+    private readonly SemaphoreSlim _refreshGate = new(1, 1);
+
+    /// <summary>Raised when the server no longer accepts the session; the window goes back to the login.</summary>
+    public event Action? SessionExpired;
+
     public string? AccessToken { get; private set; }
     public bool IsAuthenticated => !string.IsNullOrWhiteSpace(AccessToken);
     public bool MfaEnabled { get; private set; }
@@ -84,8 +93,9 @@ public sealed class ApiClient
                 return false;
             }
 
-            ApplyTokens(content);
-            await _sessionStorage.SaveAsync(content.AccessToken, content.RefreshToken, content.ExpiresIn);
+            // Only a session the person chose to keep is on disk.
+            _keepSession = true;
+            await ApplyAndKeepAsync(content);
             return true;
         }
         catch
@@ -102,10 +112,11 @@ public sealed class ApiClient
         await EnsureSuccessAsync(response, cancellationToken);
         var content = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken);
 
-        if (content is not null)
+        _keepSession = request.TrustDevice;
+        // With MFA the answer is only a challenge for login/mfa: nothing to use or keep yet.
+        if (content is not null && !content.RequiresMfa)
         {
-            ApplyTokens(content);
-            await _sessionStorage.SaveAsync(content.AccessToken, content.RefreshToken, content.ExpiresIn);
+            await ApplyAndKeepAsync(content);
         }
 
         return content;
@@ -117,10 +128,10 @@ public sealed class ApiClient
         await EnsureSuccessAsync(response, cancellationToken);
         var content = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken);
 
+        _keepSession = request.TrustDevice;
         if (content is not null)
         {
-            ApplyTokens(content);
-            await _sessionStorage.SaveAsync(content.AccessToken, content.RefreshToken, content.ExpiresIn);
+            await ApplyAndKeepAsync(content);
         }
 
         return content;
@@ -135,11 +146,17 @@ public sealed class ApiClient
         catch { /* best-effort */ }
         finally
         {
-            AccessToken = null;
-            _refreshToken = null;
-            _httpClient.DefaultRequestHeaders.Authorization = null;
-            _sessionStorage.Clear();
+            ForgetSession();
         }
+    }
+
+    private void ForgetSession()
+    {
+        AccessToken = null;
+        _refreshToken = null;
+        _keepSession = false;
+        _httpClient.DefaultRequestHeaders.Authorization = null;
+        _sessionStorage.Clear();
     }
 
     // ── Dashboard ────────────────────────────────────────────────
@@ -504,8 +521,7 @@ public sealed class ApiClient
 
         if (content is not null)
         {
-            ApplyTokens(content);
-            await _sessionStorage.SaveAsync(content.AccessToken, content.RefreshToken, content.ExpiresIn);
+            await ApplyAndKeepAsync(content);
         }
 
         return content;
@@ -559,6 +575,15 @@ public sealed class ApiClient
         public string? Detail { get; init; }
     }
 
+    private async Task ApplyAndKeepAsync(LoginResponse response)
+    {
+        ApplyTokens(response);
+        if (_keepSession && !string.IsNullOrWhiteSpace(response.RefreshToken))
+            await _sessionStorage.SaveAsync(response.AccessToken, response.RefreshToken, response.ExpiresIn);
+        else
+            _sessionStorage.Clear();
+    }
+
     private void ApplyTokens(LoginResponse response)
     {
         AccessToken = response.AccessToken;
@@ -574,6 +599,7 @@ public sealed class ApiClient
     /// </summary>
     private async Task<HttpResponseMessage> SendWithRefreshAsync(Func<HttpRequestMessage> requestFactory, CancellationToken cancellationToken)
     {
+        var sentWith = AccessToken;
         var response = await _httpClient.SendAsync(requestFactory(), cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.Conflict)
@@ -584,24 +610,8 @@ public sealed class ApiClient
         if (response.StatusCode != HttpStatusCode.Unauthorized || string.IsNullOrWhiteSpace(_refreshToken))
             return response;
 
-        // Attempt to refresh
-        var refreshResponse = await _httpClient.PostAsJsonAsync("api/v1/auth/refresh",
-            new { RefreshToken = _refreshToken }, cancellationToken);
-
-        if (!refreshResponse.IsSuccessStatusCode)
-        {
-            _sessionStorage.Clear();
-            AccessToken = null;
-            _refreshToken = null;
-            return response; // return the original 401
-        }
-
-        var tokens = await refreshResponse.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken);
-        if (tokens is null)
-            return response;
-
-        ApplyTokens(tokens);
-        await _sessionStorage.SaveAsync(tokens.AccessToken, tokens.RefreshToken, tokens.ExpiresIn);
+        if (!await RefreshAsync(sentWith, cancellationToken))
+            return response; // the original 401
 
         // Retry original request with new token
         var retryResponse = await _httpClient.SendAsync(requestFactory(), cancellationToken);
@@ -610,5 +620,52 @@ public sealed class ApiClient
             throw new ConcurrencyConflictException();
         }
         return retryResponse;
+    }
+
+    /// <summary>
+    /// Gets a new access token after a 401. Calls that failed at the same time wait for the first refresh and reuse
+    /// its token. When the server refuses the session, it is forgotten and <see cref="SessionExpired"/> is raised.
+    /// </summary>
+    private async Task<bool> RefreshAsync(string? rejectedToken, CancellationToken cancellationToken)
+    {
+        await _refreshGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (AccessToken is not null && AccessToken != rejectedToken)
+                return true; // another call already refreshed
+            if (string.IsNullOrWhiteSpace(_refreshToken))
+                return false;
+
+            HttpResponseMessage refreshResponse;
+            try
+            {
+                refreshResponse = await _httpClient.PostAsJsonAsync("api/v1/auth/refresh",
+                    new { RefreshToken = _refreshToken }, cancellationToken);
+            }
+            catch (HttpRequestException)
+            {
+                return false; // the API is unreachable: keep the session for when it is back
+            }
+
+            var tokens = refreshResponse.IsSuccessStatusCode
+                ? await refreshResponse.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken)
+                : null;
+            if (tokens is null)
+            {
+                if (SessionRestorePolicy.ShouldForgetSession(refreshResponse.StatusCode))
+                {
+                    ForgetSession();
+                    SessionExpired?.Invoke();
+                }
+                return false;
+            }
+
+            await ApplyAndKeepAsync(tokens);
+            return true;
+        }
+        finally
+        {
+            _refreshGate.Release();
+        }
     }
 }
