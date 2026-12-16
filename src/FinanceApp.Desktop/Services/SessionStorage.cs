@@ -4,55 +4,76 @@ using System.Text.Json;
 namespace FinanceApp.Desktop.Services;
 
 /// <summary>
-/// Persists the user session (tokens) to a local JSON file in AppData so the user
-/// stays logged in across app restarts.
+/// Keeps the session (tokens) of a person who chose "Confiar neste dispositivo", encrypted for the Windows user,
+/// so they stay signed in across restarts. Without that choice nothing is written and the next start asks to sign in.
+/// No WinUI dependencies: the unit tests compile this file directly.
 /// </summary>
-public sealed class SessionStorage
+public sealed class SessionStorage(string folder)
 {
-    private static readonly string StorageDir =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FinanceApp");
+    private const string Purpose = "session";
 
-    private static readonly string FilePath = Path.Combine(StorageDir, "session.json");
+    private string FilePath => Path.Combine(folder, "session.dat");
+
+    /// <summary>Plain JSON written by versions before the encryption.</summary>
+    private string LegacyPath => Path.Combine(folder, "session.json");
 
     public record SessionData(string AccessToken, string RefreshToken, int ExpiresIn);
 
     public async Task SaveAsync(string accessToken, string refreshToken, int expiresIn)
     {
-        Directory.CreateDirectory(StorageDir);
-        var data = new SessionData(accessToken, refreshToken, expiresIn);
-        var json = JsonSerializer.Serialize(data);
-        await File.WriteAllTextAsync(FilePath, json);
+        Directory.CreateDirectory(folder);
+        var json = JsonSerializer.SerializeToUtf8Bytes(new SessionData(accessToken, refreshToken, expiresIn));
+        await File.WriteAllBytesAsync(FilePath, LocalProtection.Protect(json, Purpose));
+        DeleteQuietly(LegacyPath);
     }
 
     public async Task<SessionData?> LoadAsync()
     {
-        if (!File.Exists(FilePath))
-            return null;
-
         try
         {
-            var json = await File.ReadAllTextAsync(FilePath);
-            return JsonSerializer.Deserialize<SessionData>(json);
+            if (File.Exists(FilePath))
+            {
+                var json = LocalProtection.Unprotect(await File.ReadAllBytesAsync(FilePath), Purpose);
+                return json is null ? null : JsonSerializer.Deserialize<SessionData>(json);
+            }
+
+            // A session kept in plain text by an older version is encrypted once and the plain file removed.
+            if (File.Exists(LegacyPath)
+                && JsonSerializer.Deserialize<SessionData>(await File.ReadAllTextAsync(LegacyPath)) is { RefreshToken.Length: > 0 } legacy)
+            {
+                await SaveAsync(legacy.AccessToken, legacy.RefreshToken, legacy.ExpiresIn);
+                return legacy;
+            }
         }
-        catch
+        catch (Exception)
         {
-            return null;
         }
+        return null;
     }
 
     public void Clear()
     {
-        if (File.Exists(FilePath))
-            File.Delete(FilePath);
+        DeleteQuietly(FilePath);
+        DeleteQuietly(LegacyPath);
     }
 
-    private static readonly string WindowStatePath = Path.Combine(StorageDir, "windowstate.txt");
+    private static void DeleteQuietly(string path)
+    {
+        try
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    private string WindowStatePath => Path.Combine(folder, "windowstate.txt");
 
     public async Task SaveWindowStateAsync(string mode)
     {
         try
         {
-            Directory.CreateDirectory(StorageDir);
+            Directory.CreateDirectory(folder);
             await File.WriteAllTextAsync(WindowStatePath, mode);
         }
         catch { }

@@ -10,9 +10,15 @@
   <ItemGroup>
     <!-- Desktop is a WinUI project; this policy file has no UI dependencies and is compiled in directly. -->
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\SessionRestorePolicy.cs" Link="Desktop\SessionRestorePolicy.cs" />
+    <Compile Include="..\..\src\FinanceApp.Desktop\Services\LocalProtection.cs" Link="Desktop\LocalProtection.cs" />
+    <Compile Include="..\..\src\FinanceApp.Desktop\Services\TokenSubject.cs" Link="Desktop\TokenSubject.cs" />
+    <Compile Include="..\..\src\FinanceApp.Desktop\Services\SessionStorage.cs" Link="Desktop\SessionStorage.cs" />
+    <Compile Include="..\..\src\FinanceApp.Desktop\Services\CacheService.cs" Link="Desktop\CacheService.cs" />
+    <Compile Include="..\..\src\FinanceApp.Desktop\Services\SessionScope.cs" Link="Desktop\SessionScope.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="FluentAssertions" Version="8.8.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.15" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.2" />
     <PackageReference Include="xunit" Version="2.9.3" />

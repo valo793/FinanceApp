@@ -6,45 +6,42 @@ using System.Threading.Tasks;
 
 namespace FinanceApp.Desktop.Services;
 
+/// <summary>
+/// Short-lived copies of API answers, so a page can show something while it loads. Each signed-in person has
+/// a folder of their own (a hash of the token's user), the files are encrypted for the Windows user, and
+/// signing out deletes them all. Without a signed-in person nothing is read or written.
+/// No WinUI dependencies: the unit tests compile this file directly.
+/// </summary>
 public sealed class CacheService
 {
-    private readonly string _cacheDirectory;
+    private const string Purpose = "cache";
+    private readonly string _root;
+    private readonly Func<string?> _accessToken;
 
-    public CacheService()
+    public CacheService(string root, Func<string?> accessToken)
     {
-        _cacheDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "FinanceApp",
-            "Cache"
-        );
-
-        if (!Directory.Exists(_cacheDirectory))
-        {
-            Directory.CreateDirectory(_cacheDirectory);
-        }
+        _root = root;
+        _accessToken = accessToken;
+        DeleteLegacyFiles();
     }
 
     public async Task<T?> GetAsync<T>(string key, TimeSpan maxAge, CancellationToken cancellationToken = default)
     {
-        var filePath = GetFilePath(key);
-        if (!File.Exists(filePath))
+        if (GetFilePath(key) is not { } filePath || !File.Exists(filePath))
         {
             return default;
         }
 
         try
         {
-            // Check file age
-            var fileInfo = new FileInfo(filePath);
-            if (DateTime.UtcNow - fileInfo.LastWriteTimeUtc > maxAge)
+            if (DateTime.UtcNow - File.GetLastWriteTimeUtc(filePath) > maxAge)
             {
-                // Expired
                 File.Delete(filePath);
                 return default;
             }
 
-            using var stream = File.OpenRead(filePath);
-            return await JsonSerializer.DeserializeAsync<T>(stream, cancellationToken: cancellationToken);
+            var json = LocalProtection.Unprotect(await File.ReadAllBytesAsync(filePath, cancellationToken), Purpose);
+            return json is null ? default : JsonSerializer.Deserialize<T>(json);
         }
         catch
         {
@@ -55,13 +52,12 @@ public sealed class CacheService
 
     public async Task SetAsync<T>(string key, T data, CancellationToken cancellationToken = default)
     {
-        if (data is null) return;
-        var filePath = GetFilePath(key);
+        if (data is null || GetFilePath(key) is not { } filePath) return;
 
         try
         {
-            using var stream = File.Create(filePath);
-            await JsonSerializer.SerializeAsync(stream, data, cancellationToken: cancellationToken);
+            Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+            await File.WriteAllBytesAsync(filePath, LocalProtection.Protect(JsonSerializer.SerializeToUtf8Bytes(data), Purpose), cancellationToken);
         }
         catch
         {
@@ -71,10 +67,9 @@ public sealed class CacheService
 
     public Task InvalidateAsync(string key, CancellationToken cancellationToken = default)
     {
-        var filePath = GetFilePath(key);
         try
         {
-            if (File.Exists(filePath))
+            if (GetFilePath(key) is { } filePath && File.Exists(filePath))
             {
                 File.Delete(filePath);
             }
@@ -86,16 +81,14 @@ public sealed class CacheService
         return Task.CompletedTask;
     }
 
+    /// <summary>Deletes the copies of every person who used this device.</summary>
     public Task InvalidateAllAsync(CancellationToken cancellationToken = default)
     {
         try
         {
-            if (Directory.Exists(_cacheDirectory))
+            if (Directory.Exists(_root))
             {
-                foreach (var file in Directory.GetFiles(_cacheDirectory))
-                {
-                    File.Delete(file);
-                }
+                Directory.Delete(_root, recursive: true);
             }
         }
         catch
@@ -105,10 +98,27 @@ public sealed class CacheService
         return Task.CompletedTask;
     }
 
-    private string GetFilePath(string key)
+    private string? GetFilePath(string key)
     {
-        // Safe filename replacement
+        if (TokenSubject.FolderKey(_accessToken(), Purpose) is not { } person) return null;
         var safeKey = string.Join("_", key.Split(Path.GetInvalidFileNameChars()));
-        return Path.Combine(_cacheDirectory, $"{safeKey}.json");
+        return Path.Combine(_root, person, $"{safeKey}.bin");
+    }
+
+    /// <summary>Older versions kept plain JSON shared by everyone, straight in the cache folder.</summary>
+    private void DeleteLegacyFiles()
+    {
+        try
+        {
+            if (!Directory.Exists(_root)) return;
+            foreach (var file in Directory.GetFiles(_root, "*.json"))
+            {
+                File.Delete(file);
+            }
+        }
+        catch
+        {
+            // Fail silently
+        }
     }
 }
