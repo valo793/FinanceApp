@@ -58,17 +58,19 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     {
         options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
         options.MapInboundClaims = false;
-        options.TokenValidationParameters = new TokenValidationParameters
+        options.TokenValidationParameters = JwtTokenService.AccessTokenValidation(issuer, audience, key);
+        options.Events = new JwtBearerEvents
         {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateIssuerSigningKey = true,
-            ValidateLifetime = true,
-            ValidIssuer = issuer,
-            ValidAudience = audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)),
-            NameClaimType = "sub",
-            ClockSkew = TimeSpan.FromSeconds(30)
+            // Challenge tokens already fail on their audience; this also refuses any older one
+            // issued before the audiences were split.
+            OnTokenValidated = context =>
+            {
+                if (context.Principal?.HasClaim(JwtTokenService.MfaPendingClaim, "true") == true)
+                {
+                    context.Fail("MFA challenge tokens cannot be used as access tokens.");
+                }
+                return Task.CompletedTask;
+            }
         };
     });
 

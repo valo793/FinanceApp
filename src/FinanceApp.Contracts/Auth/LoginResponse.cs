@@ -6,6 +6,9 @@ public sealed class LoginResponse
     public required int ExpiresIn { get; init; }
     public required string RefreshToken { get; init; }
     public bool RequiresMfa { get; init; }
+    // Set when RequiresMfa; only POST auth/login/mfa accepts it. AccessToken carries the same
+    // value for desktop builds that predate this field.
+    public string? ChallengeToken { get; init; }
     public required CurrentUserDto User { get; init; }
 }
 

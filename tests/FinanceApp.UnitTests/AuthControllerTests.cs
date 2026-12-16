@@ -62,6 +62,33 @@ public sealed class AuthControllerTests
         (await dbContext.Accounts.SingleAsync()).CurrentBalanceCached.Should().Be(0m);
     }
 
+    [Fact]
+    public async Task Enabling_mfa_again_cannot_replace_the_active_second_factor()
+    {
+        await using var dbContext = CreateDbContext();
+        var user = new User("mfa@example.test", "stored-hash");
+        user.EnableMfa("JBSWY3DPEHPK3PXP", "existing-backup-hashes");
+        dbContext.Users.Add(user);
+        await dbContext.SaveChangesAsync();
+
+        var controller = new AuthController(
+            dbContext,
+            new StubPasswordHasher(),
+            new StubTokenService(),
+            new StubAuditService(),
+            new StubCurrentUserContext(user.Id),
+            new LoginRequestValidator());
+
+        var attackerSecret = "KRSXG5CTMVRXEZLU";
+        var code = FinanceApp.Infrastructure.Security.TotpHelper.GenerateCode(attackerSecret, DateTimeOffset.UtcNow);
+        var result = await controller.EnableMfa(new MfaEnableRequest { SecretKey = attackerSecret, Code = code }, CancellationToken.None);
+
+        result.Should().BeOfType<ConflictObjectResult>().Which.StatusCode.Should().Be(409);
+        var stored = await dbContext.Users.SingleAsync();
+        stored.MfaSecret.Should().Be("JBSWY3DPEHPK3PXP");
+        stored.MfaBackupCodesHash.Should().Be("existing-backup-hashes");
+    }
+
     private static FinanceDbContext CreateDbContext()
     {
         var options = new DbContextOptionsBuilder<FinanceDbContext>()
@@ -111,9 +138,9 @@ public sealed class AuthControllerTests
             CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    private sealed class StubCurrentUserContext : ICurrentUserContext
+    private sealed class StubCurrentUserContext(Guid userId = default) : ICurrentUserContext
     {
-        public Guid UserId => Guid.Empty;
+        public Guid UserId => userId;
         public string? Email => null;
         public bool IsAuthenticated => false;
     }
