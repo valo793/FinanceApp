@@ -12,7 +12,6 @@ using FinanceApp.Contracts.Wallets;
 using FinanceApp.Contracts.Recurring;
 using FinanceApp.Contracts.Investments;
 using FinanceApp.Contracts.UserPreferences;
-using FinanceApp.Contracts.Projections;
 using FinanceApp.Desktop.Exceptions;
 using Microsoft.Extensions.Configuration;
 using System.Text.Json.Serialization;
@@ -554,14 +553,6 @@ public sealed class ApiClient
         return content;
     }
 
-    // ── Projections ────────────────────────────────────────────────
-    public async Task<IReadOnlyCollection<ProjectionPointDto>> GetProjectionsAsync(int months, CancellationToken cancellationToken = default)
-    {
-        var response = await SendWithRefreshAsync(() =>
-            new HttpRequestMessage(HttpMethod.Get, $"api/v1/projections?months={months}"), cancellationToken);
-        await EnsureSuccessAsync(response, cancellationToken);
-        return await response.Content.ReadFromJsonAsync<IReadOnlyCollection<ProjectionPointDto>>(cancellationToken: cancellationToken) ?? [];
-    }
 
     // ── Private helpers ──────────────────────────────────────────
 

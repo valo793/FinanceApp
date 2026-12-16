@@ -134,28 +134,4 @@ public sealed class CustodyService(FinanceDbContext dbContext, IClock clock) : I
                 && x.TransactionType == TransactionTypes.InvestmentYield)
             .SumAsync(x => x.AmountActual ?? x.AmountExpected ?? 0m, ct);
     }
-
-    public async Task<decimal?> GetHistoricalAnnualReturnAsync(Guid userId, Guid investmentId, CancellationToken ct)
-    {
-        var snapshots = await dbContext.InvestmentSnapshots
-            .Where(x => x.UserId == userId && x.InvestmentId == investmentId)
-            .OrderBy(x => x.SnapshotDate)
-            .ToListAsync(ct);
-
-        if (snapshots.Count < 2)
-            return null;
-
-        var first = snapshots.First();
-        var last = snapshots.Last();
-        var days = last.SnapshotDate.DayNumber - first.SnapshotDate.DayNumber;
-
-        if (days < 30 || first.Value <= 0)
-            return null;
-
-        // Annualized return: (Vf / Vi)^(365/days) - 1
-        var ratio = (double)(last.Value / first.Value);
-        var annualReturn = Math.Pow(ratio, 365.0 / days) - 1.0;
-
-        return (decimal)Math.Round(annualReturn, 6);
-    }
 }
