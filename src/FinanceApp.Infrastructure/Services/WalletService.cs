@@ -33,6 +33,7 @@ public sealed class WalletService(FinanceDbContext dbContext) : IWalletService
     {
         var entity = await dbContext.Wallets.FirstOrDefaultAsync(x => x.UserId == userId && x.Id == id, cancellationToken)
             ?? throw new KeyNotFoundException("Carteira não encontrada.");
+        dbContext.ExpectVersion(entity, request.LockVersion);
         entity.Update(request.Name, request.WalletType, request.CurrencyCode, request.RiskProfile, request.IsActive);
         await dbContext.SaveChangesAsync(cancellationToken);
         return Map(entity);

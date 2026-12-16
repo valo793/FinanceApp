@@ -67,11 +67,16 @@ public sealed class InvestmentService(FinanceDbContext dbContext, IAssetPriceSer
         return Map(entity, yield);
     }
 
-    public async Task<InvestmentDto> UpdateAsync(Guid userId, Guid id, UpdateInvestmentRequest request, CancellationToken cancellationToken)
+    // Runs after any entry of the same user that is still recalculating this position.
+    public Task<InvestmentDto> UpdateAsync(Guid userId, Guid id, UpdateInvestmentRequest request, CancellationToken cancellationToken) =>
+        dbContext.InUserTransactionAsync(userId, () => UpdateCoreAsync(userId, id, request, cancellationToken), cancellationToken);
+
+    private async Task<InvestmentDto> UpdateCoreAsync(Guid userId, Guid id, UpdateInvestmentRequest request, CancellationToken cancellationToken)
     {
         await ValidateAccountOwnershipAsync(userId, request.AccountId, cancellationToken);
         var entity = await dbContext.Investments.FirstOrDefaultAsync(x => x.UserId == userId && x.Id == id, cancellationToken)
             ?? throw new KeyNotFoundException("Investimento não encontrado.");
+        dbContext.ExpectVersion(entity, request.LockVersion);
         var previousPrice = entity.CurrentPrice;
         entity.Update(request.Name, request.Ticker, request.AssetType, request.Quantity, request.AveragePrice, request.CurrentPrice, request.RiskLevel, request.IsActive,
             request.IndexerType, request.IndexerRate, request.IndexerAdditionalRate, request.IsWatchlist,
