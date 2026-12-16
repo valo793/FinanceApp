@@ -27,6 +27,18 @@ public sealed partial class TransactionsPage : Page
         ViewModel = App.Host.Services.GetRequiredService<TransactionsViewModel>();
         InitializeComponent();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        // "Ocultar valores" is chosen on the Dashboard (or Ctrl+H) and applies here too.
+        var values = App.Host.Services.GetRequiredService<DashboardViewModel>();
+        ViewModel.HideValues = values.HideValues;
+        values.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(DashboardViewModel.HideValues)) return;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                ViewModel.HideValues = values.HideValues;
+                Motion.PrivacyReveal(Kpis, RowsList);
+            });
+        };
         Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
         Loaded += async (_, _) =>
         {
@@ -139,9 +151,8 @@ public sealed partial class TransactionsPage : Page
         var ok = await DesignedDialog.ConfirmAsync(XamlRoot, expense ? "CATEGORIA DE DESPESA" : "FONTE DE RECEITA",
             $"Excluir “{name}”?", "Lançamentos existentes não são apagados. Esta ação não pode ser desfeita.", "Excluir");
         if (!ok) return;
-        if (expense) await ViewModel.DeleteExpenseCategoryCommand.ExecuteAsync(id);
-        else await ViewModel.DeleteIncomeCategoryCommand.ExecuteAsync(id);
-        App.Host.Services.GetRequiredService<InfoBarService>().Success(expense ? "Categoria excluída." : "Fonte excluída.");
+        var done = expense ? await ViewModel.DeleteExpenseCategoryAsync(id) : await ViewModel.DeleteIncomeCategoryAsync(id);
+        if (done) App.Host.Services.GetRequiredService<InfoBarService>().Success(expense ? "Categoria excluída." : "Fonte excluída.");
     }
 
     // ───────────── Filters ─────────────
@@ -235,8 +246,8 @@ public sealed partial class TransactionsPage : Page
         var ok = await DesignedDialog.ConfirmAsync(XamlRoot, "EXTRATO", "Excluir lançamento?",
             "O lançamento será removido do extrato e dos totais. Esta ação não pode ser desfeita.", "Excluir");
         if (!ok) return;
-        await ViewModel.DeleteTransactionCommand.ExecuteAsync(id);
-        App.Host.Services.GetRequiredService<InfoBarService>().Success("Lançamento excluído.");
+        if (await ViewModel.DeleteTransactionAsync(id))
+            App.Host.Services.GetRequiredService<InfoBarService>().Success("Lançamento excluído.");
     }
 
     // ───────────── Create ─────────────
@@ -283,7 +294,8 @@ public sealed partial class TransactionsPage : Page
                 IsFixed = dialog.IsFixed
             };
 
-            await ViewModel.CreateTransactionCommand.ExecuteAsync(request);
+            // Nothing more happens when the entry was refused: no success message and no recurrence.
+            if (!await ViewModel.CreateTransactionAsync(request)) return;
             App.Host.Services.GetRequiredService<InfoBarService>().Success(type == "income" ? "Receita registrada." : "Gasto registrado.");
 
             if (dialog.IsFixed && dialog.AccountId.HasValue)
@@ -297,20 +309,28 @@ public sealed partial class TransactionsPage : Page
                     _ => dialog.CompetenceDate.AddMonths(dialog.IntervalValue)
                 };
 
-                await apiClient.CreateRecurringTransactionAsync(new CreateRecurringRequest
+                try
                 {
-                    TransactionKind = type,
-                    AccountId = dialog.AccountId.Value,
-                    ExpenseCategoryId = type == "expense" ? dialog.CategoryId : null,
-                    IncomeCategoryId = type == "income" ? dialog.CategoryId : null,
-                    Description = dialog.Description,
-                    Frequency = dialog.Frequency,
-                    IntervalValue = dialog.IntervalValue,
-                    StartDate = nextDate,
-                    DefaultAmount = dialog.Amount,
-                    AutoConfirm = dialog.AutoConfirm,
-                    CurrencyCode = "BRL"
-                });
+                    await apiClient.CreateRecurringTransactionAsync(new CreateRecurringRequest
+                    {
+                        TransactionKind = type,
+                        AccountId = dialog.AccountId.Value,
+                        ExpenseCategoryId = type == "expense" ? dialog.CategoryId : null,
+                        IncomeCategoryId = type == "income" ? dialog.CategoryId : null,
+                        Description = dialog.Description,
+                        Frequency = dialog.Frequency,
+                        IntervalValue = dialog.IntervalValue,
+                        StartDate = nextDate,
+                        DefaultAmount = dialog.Amount,
+                        AutoConfirm = dialog.AutoConfirm,
+                        CurrencyCode = "BRL"
+                    });
+                }
+                catch (Exception ex)
+                {
+                    App.Host.Services.GetRequiredService<InfoBarService>().Error(
+                        $"O lançamento foi registrado, mas a recorrência não foi criada: {ex.Message}");
+                }
             }
         }
         catch (Exception ex)
@@ -336,9 +356,8 @@ public sealed partial class TransactionsPage : Page
             Icon = dialog.CategoryIcon,
             MonthlyBudgetLimit = expense ? dialog.CategoryBudgetLimit : null
         };
-        if (expense) await ViewModel.CreateExpenseCategoryCommand.ExecuteAsync(request);
-        else await ViewModel.CreateIncomeCategoryCommand.ExecuteAsync(request);
-        App.Host.Services.GetRequiredService<InfoBarService>().Success(expense ? "Categoria criada." : "Fonte criada.");
+        var done = expense ? await ViewModel.CreateExpenseCategoryAsync(request) : await ViewModel.CreateIncomeCategoryAsync(request);
+        if (done) App.Host.Services.GetRequiredService<InfoBarService>().Success(expense ? "Categoria criada." : "Fonte criada.");
     }
 
     // Rows rise in staggered the first time each container is realised (first screenful only).

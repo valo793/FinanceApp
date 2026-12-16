@@ -97,7 +97,12 @@ public sealed partial class AddInvestmentDialog : ContentDialog
                 AccountInput.SelectedIndex = 0;
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            // Said out loud: an empty list would look like "you have no accounts".
+            AccountInput.PlaceholderText = "Contas indisponíveis agora";
+            ShowStatus($"Não foi possível carregar suas contas: {ex.Message}", "FaSoftBrush");
+        }
 
         if (_existingPurchaseDate.HasValue)
         {

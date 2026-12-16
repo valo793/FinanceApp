@@ -562,24 +562,28 @@ public partial class InvestmentsViewModel(ApiClient apiClient, InfoBarService in
         }
     }
 
+    /// <summary>Pins or unpins the asset. A failure is shown as an error toast; before, it vanished silently.</summary>
     [RelayCommand]
-    public async Task TogglePinAsync(Guid id)
+    public async Task<bool> TogglePinAsync(Guid id)
     {
         try
         {
             IsBusy = true;
             ErrorMessage = null;
             await apiClient.TogglePinInvestmentAsync(id);
-            await LoadAsync();
         }
         catch (Exception ex)
         {
             ErrorMessage = "Erro ao alternar o destaque do ativo: " + ex.Message;
+            infoBarService.Error(ErrorMessage);
+            return false;
         }
         finally
         {
             IsBusy = false;
         }
+        await LoadAsync();
+        return true;
     }
 
     partial void OnSelectedBenchmarkChanged(string value)
