@@ -43,6 +43,8 @@ public sealed class DashboardServiceTests
         overview.CurrentBalance.Should().Be(6_000m, "the card is kept out of the net worth");
         overview.InvestedNetWorth.Should().Be(0m);
         overview.ProjectedBalance.Should().Be(3_000m);
+        overview.AvailableBalance.Should().Be(6_000m, "the available balance is the cash, without investments (FI16)");
+        overview.ProjectedAvailableBalance.Should().Be(3_000m);
         overview.PendingRecurrences.Should().Be(1);
         overview.ExpenseByCategory.Should().ContainSingle()
             .Which.Should().BeEquivalentTo(new { Name = "Casa", Amount = 2_000m, Percentage = 100m });
@@ -63,7 +65,7 @@ public sealed class DashboardServiceTests
 
         overview.CurrentBalance.Should().Be(analytics.NetWorth);
         overview.InvestedNetWorth.Should().Be(analytics.Invested);
-        (overview.CurrentBalance - overview.InvestedNetWorth).Should().Be(analytics.Cash);
+        overview.AvailableBalance.Should().Be(analytics.Cash);
         overview.MonthIncome.Should().Be(analytics.Months[^1].Income);
         overview.MonthExpenses.Should().Be(analytics.Months[^1].Expenses);
         overview.ExpenseByCategory.Should().NotContain(x => x.Name.StartsWith("Investimentos"));

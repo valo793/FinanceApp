@@ -183,6 +183,15 @@ public sealed class ApiClient
         return await response.Content.ReadFromJsonAsync<DashboardOverviewDto>(cancellationToken: cancellationToken);
     }
 
+    /// <summary>The figures of a period, by the server's rules: income and expenses confirmed in it (FI16).</summary>
+    public async Task<DashboardOverviewDto?> GetDashboardOverviewAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    {
+        var url = $"api/v1/dashboards/overview?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}";
+        var response = await SendWithRefreshAsync(() => new HttpRequestMessage(HttpMethod.Get, url), cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<DashboardOverviewDto>(cancellationToken: cancellationToken);
+    }
+
     // ── Accounts ─────────────────────────────────────────────────
     public async Task<IReadOnlyCollection<AccountDto>> GetAccountsAsync(CancellationToken cancellationToken = default)
     {
@@ -216,32 +225,44 @@ public sealed class ApiClient
         return await response.Content.ReadFromJsonAsync<AccountDto>(cancellationToken: cancellationToken);
     }
 
+    /// <summary>Refused by the server while the account has entries, recurrences or assets: it can be deactivated instead.</summary>
+    public async Task DeleteAccountAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var response = await SendWithRefreshAsync(() => new HttpRequestMessage(HttpMethod.Delete, $"api/v1/accounts/{id}"), cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
     // ── Transactions ─────────────────────────────────────────────
+    /// <summary>Every transaction of the user: the API answers 100 at a time, so all pages are read (FI16, finding F8).</summary>
     public async Task<IReadOnlyCollection<TransactionDto>> GetTransactionsAsync(string? typeFilter = null, CancellationToken cancellationToken = default)
     {
-        var response = await SendWithRefreshAsync(() =>
-            new HttpRequestMessage(HttpMethod.Get, "api/v1/transactions?page=1&pageSize=100"), cancellationToken);
-        await EnsureSuccessAsync(response, cancellationToken);
-        var paged = await response.Content.ReadFromJsonAsync<PagedResult<TransactionDto>>(cancellationToken: cancellationToken);
-        var items = paged?.Items ?? [];
+        var items = await GetAllTransactionsAsync(cancellationToken);
         if (!string.IsNullOrEmpty(typeFilter))
             return items.Where(x => x.TransactionType == typeFilter).ToArray();
         return items;
     }
 
     /// <summary>Every transaction of one asset. The API has no such filter, so all pages are read.</summary>
-    public async Task<IReadOnlyList<TransactionDto>> GetInvestmentTransactionsAsync(Guid investmentId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<TransactionDto>> GetInvestmentTransactionsAsync(Guid investmentId, CancellationToken cancellationToken = default) =>
+        (await GetAllTransactionsAsync(cancellationToken)).Where(x => x.InvestmentId == investmentId).ToList();
+
+    /// <summary>The API's largest page.</summary>
+    public const int TransactionPageSize = 100;
+
+    private async Task<List<TransactionDto>> GetAllTransactionsAsync(CancellationToken cancellationToken)
     {
         var found = new List<TransactionDto>();
+        var seen = new HashSet<Guid>();
         for (var page = 1; ; page++)
         {
-            var url = $"api/v1/transactions?page={page}&pageSize=100";
+            var url = $"api/v1/transactions?page={page}&pageSize={TransactionPageSize}";
             var response = await SendWithRefreshAsync(() => new HttpRequestMessage(HttpMethod.Get, url), cancellationToken);
             await EnsureSuccessAsync(response, cancellationToken);
             var result = await response.Content.ReadFromJsonAsync<PagedResult<TransactionDto>>(cancellationToken: cancellationToken);
             if (result is null) return found;
-            found.AddRange(result.Items.Where(x => x.InvestmentId == investmentId));
-            if (result.Items.Count == 0 || page * 100 >= result.TotalCount) return found;
+            // A row added while the pages are read moves the others down one place: keep each once.
+            found.AddRange(result.Items.Where(x => seen.Add(x.Id)));
+            if (result.Items.Count == 0 || page * TransactionPageSize >= result.TotalCount) return found;
         }
     }
 
@@ -253,6 +274,14 @@ public sealed class ApiClient
             msg.Content = JsonContent.Create(request);
             return msg;
         }, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<TransactionDto>(cancellationToken: cancellationToken);
+    }
+
+    public async Task<TransactionDto?> UpdateTransactionAsync(Guid id, UpsertTransactionRequest request, CancellationToken cancellationToken = default)
+    {
+        var response = await SendWithRefreshAsync(() =>
+            new HttpRequestMessage(HttpMethod.Put, $"api/v1/transactions/{id}") { Content = JsonContent.Create(request) }, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<TransactionDto>(cancellationToken: cancellationToken);
     }
@@ -305,6 +334,19 @@ public sealed class ApiClient
         return await response.Content.ReadFromJsonAsync<CategoryDto>(cancellationToken: cancellationToken);
     }
 
+    public Task<CategoryDto?> UpdateExpenseCategoryAsync(Guid id, UpdateCategoryRequest request, CancellationToken cancellationToken = default) =>
+        UpdateCategoryAsync($"api/v1/categories/expense/{id}", request, cancellationToken);
+
+    public Task<CategoryDto?> UpdateIncomeCategoryAsync(Guid id, UpdateCategoryRequest request, CancellationToken cancellationToken = default) =>
+        UpdateCategoryAsync($"api/v1/categories/income/{id}", request, cancellationToken);
+
+    private async Task<CategoryDto?> UpdateCategoryAsync(string url, UpdateCategoryRequest request, CancellationToken cancellationToken)
+    {
+        var response = await SendWithRefreshAsync(() => new HttpRequestMessage(HttpMethod.Put, url) { Content = JsonContent.Create(request) }, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<CategoryDto>(cancellationToken: cancellationToken);
+    }
+
     public async Task DeleteExpenseCategoryAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var response = await SendWithRefreshAsync(() =>
@@ -347,6 +389,27 @@ public sealed class ApiClient
         }, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<RecurringDto>(cancellationToken: cancellationToken);
+    }
+
+    public async Task<RecurringDto?> UpdateRecurringTransactionAsync(Guid id, UpdateRecurringRequest request, CancellationToken cancellationToken = default)
+    {
+        var response = await SendWithRefreshAsync(() =>
+            new HttpRequestMessage(HttpMethod.Put, $"api/v1/recurring/{id}") { Content = JsonContent.Create(request) }, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<RecurringDto>(cancellationToken: cancellationToken);
+    }
+
+    /// <summary>
+    /// The dates the running recurrences will create entries on, by the server's schedule (FI16, finding F11).
+    /// Null when the API is older and lacks the route: the caller works them out itself.
+    /// </summary>
+    public async Task<IReadOnlyList<RecurringOccurrenceDto>?> GetRecurringOccurrencesAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    {
+        var url = $"api/v1/recurring/occurrences?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}";
+        var response = await SendWithRefreshAsync(() => new HttpRequestMessage(HttpMethod.Get, url), cancellationToken);
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) return null;
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<IReadOnlyList<RecurringOccurrenceDto>>(cancellationToken: cancellationToken) ?? [];
     }
 
     public async Task PauseRecurringTransactionAsync(Guid id, CancellationToken cancellationToken = default)

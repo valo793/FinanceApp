@@ -26,7 +26,7 @@ internal sealed class FixtureHandler(string folder) : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.NoContent) { RequestMessage = request };
 
         var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
-        var names = new[] { query["investmentId"], query["isWatchlist"] == "true" ? "watchlist" : null, query["months"] }
+        var names = new[] { query["investmentId"], query["isWatchlist"] == "true" ? "watchlist" : null, query["months"], query["page"] is "1" or null ? null : query["page"] }
             .OfType<string>().Select(x => $"{path}-{x}.json").Append($"{path}.json");
         var file = names.Select(x => Path.Combine(folder, x)).FirstOrDefault(File.Exists);
         return file is null

@@ -22,6 +22,7 @@ public sealed partial class AddTransactionDialog : ContentDialog
     private readonly string _type;
     private decimal _amount;
     private bool _ready;
+    private bool _editing;
 
     public AddTransactionDialog(
         IReadOnlyCollection<AccountDto> accounts,
@@ -54,6 +55,26 @@ public sealed partial class AddTransactionDialog : ContentDialog
         _ready = true;
         ConfigureForType(investment);
         Opened += (_, _) => (IsBuySell ? (Control)QuantityInput : DescriptionInput).Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>
+    /// Opens the dialog on an existing income or expense (FI16). The category shows only when the API sent it;
+    /// otherwise the field stays empty and saving keeps what the person picks there.
+    /// </summary>
+    public void LoadForEdit(FinanceApp.Contracts.Transactions.TransactionDto entry)
+    {
+        _editing = true;
+        Frame.Heading = _type == "income" ? "Editar receita" : "Editar gasto";
+        Frame.PrimaryText = "Salvar alterações";
+        DescriptionInput.Text = entry.Description;
+        _amount = entry.AmountActual ?? entry.AmountExpected ?? 0m;
+        AmountInput.Text = _amount.ToString("C2", PtBr);
+        DateInput.Date = new DateTimeOffset(entry.CompetenceDate.ToDateTime(TimeOnly.MinValue));
+        if (entry.AccountId is { } account) AccountInput.SelectedValue = account;
+        CategoryInput.SelectedValue = _type == "income" ? entry.IncomeCategoryId : entry.ExpenseCategoryId;
+        if (CategoryInput.SelectedValue is null) CategoryInput.SelectedIndex = -1;
+        // Making an entry recurring is a creation choice; an existing one keeps its own link.
+        IsFixedInput.Visibility = Visibility.Collapsed;
     }
 
     private bool IsInvestment => _type is "investment_buy" or "investment_sell" or "investment_yield";
@@ -235,6 +256,11 @@ public sealed partial class AddTransactionDialog : ContentDialog
         else if (DateInput.Date is null)
         {
             e.Cancel = true; e.Error = "Escolha a data de competência."; DateInput.Focus(FocusState.Programmatic);
+        }
+        else if (_editing && CategoryId is null && CategoryInput.Items.Count > 0)
+        {
+            // Saving replaces the whole entry: an empty field would drop the category it had.
+            e.Cancel = true; e.Error = "Escolha a categoria."; CategoryInput.Focus(FocusState.Programmatic);
         }
         else if (IsInvestment && InvestmentId is null)
         {

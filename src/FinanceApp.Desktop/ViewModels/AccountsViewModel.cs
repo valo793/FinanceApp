@@ -73,6 +73,32 @@ public partial class AccountsViewModel(ApiClient apiClient, CacheService cacheSe
         }
     }
 
+    /// <summary>Whether the server deleted the account; its refusal goes to <see cref="ErrorMessage"/>.</summary>
+    public async Task<bool> DeleteAccountAsync(Guid id)
+    {
+        try
+        {
+            IsBusy = true;
+            ErrorMessage = null;
+            // The server refuses this since FI16; an older API would delete the account and change past balances.
+            var entries = await apiClient.GetTransactionsAsync();
+            var rules = await apiClient.GetRecurringTransactionsAsync();
+            var assets = await apiClient.GetInvestmentsAsync();
+            if (entries.Any(x => x.AccountId == id || x.DestinationAccountId == id) || rules.Any(x => x.IsActive && x.AccountId == id)
+                || assets.Any(x => x.AccountId == id))
+                throw new InvalidOperationException("Esta conta tem lançamentos, recorrências ou ativos. Para tirá-la dos saldos sem mudar o histórico, desative-a.");
+            await apiClient.DeleteAccountAsync(id);
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+            IsBusy = false;
+            return false;
+        }
+        await LoadAsync();
+        return true;
+    }
+
     [RelayCommand]
     public async Task UpdateAccountAsync((Guid Id, UpdateAccountRequest Request) tuple)
     {

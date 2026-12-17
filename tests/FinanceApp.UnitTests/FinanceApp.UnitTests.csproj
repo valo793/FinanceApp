@@ -16,6 +16,8 @@
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\CacheService.cs" Link="Desktop\CacheService.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\SessionScope.cs" Link="Desktop\SessionScope.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\RecurrenceDates.cs" Link="Desktop\RecurrenceDates.cs" />
+    <Compile Include="..\..\src\FinanceApp.Desktop\Services\AccountTotals.cs" Link="Desktop\AccountTotals.cs" />
+    <Compile Include="..\..\src\FinanceApp.Desktop\Services\DefaultPeriod.cs" Link="Desktop\DefaultPeriod.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\ApiClient.cs" Link="Desktop\ApiClient.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Exceptions\*.cs" LinkBase="Desktop\Exceptions" />
     <Compile Include="..\..\src\FinanceApp.Desktop\ViewModels\TransactionsViewModel.cs" Link="Desktop\TransactionsViewModel.cs" />

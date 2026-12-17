@@ -1,5 +1,6 @@
 using FinanceApp.Contracts.Analytics;
 using FinanceApp.Desktop.Controls.Charts;
+using FinanceApp.Desktop.Services;
 using FinanceApp.Desktop.Studio;
 using FinanceApp.Desktop.Studio.Model;
 using Microsoft.UI.Xaml;
@@ -29,7 +30,7 @@ public sealed partial class OverviewView : AnalyticsView
     {
         _gainBody = Parts.Stack(10, _gainChart, _gainNote);
         _cashBody = Parts.Stack(10, _cashChart, _cashLegend);
-        _period = Periods.Pill("FILTRO / DASHBOARD", () => _ = LoadAsync());
+        _period = Periods.Pill("FILTRO / DASHBOARD", () => { _periodChosen = true; _ = LoadAsync(); });
         SetFilters([_period.Element]);
     }
 
@@ -37,7 +38,14 @@ public sealed partial class OverviewView : AnalyticsView
 
     internal override IReadOnlyDictionary<string, string> FilterState => new Dictionary<string, string> { ["data.period"] = _period.Saved ?? "12" };
 
-    internal override void LoadFilters(IReadOnlyDictionary<string, string> state) => _period.Load(state.GetValueOrDefault("data.period") ?? "12");
+    internal override void LoadFilters(IReadOnlyDictionary<string, string> state)
+    {
+        _periodChosen = true; // a widget's own filters win over the default period
+        _period.Load(state.GetValueOrDefault("data.period") ?? "12");
+    }
+
+    /// <summary>The period was picked here (or given by a widget's filters): Configurações no longer decides it.</summary>
+    private bool _periodChosen;
 
     private protected override IReadOnlyList<StudioWidget[]> Build() =>
         [
@@ -46,8 +54,23 @@ public sealed partial class OverviewView : AnalyticsView
             [Widget("chart.gains", _gainCard, 472, _gainChart), Widget("chart.cash", _cashCard, 472, _cashChart), Widget("table.movers", _moversCard, 368)]
         ];
 
-    protected override async Task FetchAsync(CancellationToken cancellationToken) =>
+    protected override async Task FetchAsync(CancellationToken cancellationToken)
+    {
+        // "Período padrão" of Configurações (FI16, finding F7), read on every load so a change there shows here.
+        if (!_periodChosen)
+        {
+            try
+            {
+                if (DefaultPeriod.Months((await Api.GetPreferencesAsync(cancellationToken))?.DefaultDashboardPeriod) is { } months)
+                    _period.Load(months.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Without the preference the screen keeps the period it shows.
+            }
+        }
         _data = await Api.GetAnalyticsOverviewAsync(_period.Value, cancellationToken);
+    }
 
     private static string Money(decimal value) => AnalyticsText.Money(value, Hide);
 

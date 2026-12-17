@@ -1,3 +1,5 @@
+using FluentValidation;
+using FluentValidation.Results;
 using FinanceApp.Application.Abstractions;
 using FinanceApp.Contracts.Accounts;
 using FinanceApp.Domain.Entities;
@@ -57,6 +59,15 @@ public sealed class AccountService(FinanceDbContext dbContext) : IAccountService
     {
         var entity = await dbContext.Accounts.FirstOrDefaultAsync(x => x.UserId == userId && x.Id == id && !x.IsDeleted, cancellationToken)
             ?? throw new KeyNotFoundException("Conta não encontrada.");
+
+        // A deleted account leaves the balances and their history. One with entries or running recurrences would
+        // change past figures, or get new entries after it is gone: it can be deactivated instead.
+        var used = await dbContext.Transactions.AnyAsync(x => x.UserId == userId && !x.IsDeleted && (x.AccountId == id || x.DestinationAccountId == id), cancellationToken)
+            || await dbContext.RecurringTransactions.AnyAsync(x => x.UserId == userId && x.IsActive && x.AccountId == id, cancellationToken)
+            || await dbContext.Investments.AnyAsync(x => x.UserId == userId && x.IsActive && x.AccountId == id, cancellationToken);
+        if (used)
+            throw new ValidationException([new ValidationFailure("id",
+                "Esta conta tem lançamentos, recorrências ou ativos. Para tirá-la dos saldos sem mudar o histórico, desative-a.")]);
 
         entity.MarkDeleted(userId);
         await dbContext.SaveChangesAsync(cancellationToken);

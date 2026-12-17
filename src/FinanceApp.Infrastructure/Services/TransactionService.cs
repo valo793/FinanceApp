@@ -21,6 +21,7 @@ public sealed class TransactionService(FinanceDbContext dbContext, ICustodyServi
         var items = await query
             .OrderByDescending(x => x.CompetenceDate)
             .ThenByDescending(x => x.CreatedAt)
+            .ThenBy(x => x.Id) // rows saved together would otherwise repeat or go missing between pages
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(Map)
@@ -187,6 +188,8 @@ public sealed class TransactionService(FinanceDbContext dbContext, ICustodyServi
         Status = x.Status,
         AccountId = x.AccountId,
         DestinationAccountId = x.DestinationAccountId,
+        IncomeCategoryId = x.IncomeCategoryId,
+        ExpenseCategoryId = x.ExpenseCategoryId,
         Description = x.Description,
         CompetenceDate = x.CompetenceDate,
         DueDate = x.DueDate,

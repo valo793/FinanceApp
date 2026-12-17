@@ -114,6 +114,10 @@ public sealed partial class TransactionsPage : Page
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, $"Categoria {c.Name}");
 
             var menu = new MenuFlyout();
+            var category = c;
+            var edit = new MenuFlyoutItem { Text = "Editar categoria", Icon = new FontIcon { Glyph = "\uE70F" } };
+            edit.Click += async (_, _) => await EditCategoryAsync(category, expense: true);
+            menu.Items.Add(edit);
             var delete = new MenuFlyoutItem { Text = "Excluir categoria", Icon = new FontIcon { Glyph = "" } };
             var id = c.Id; var name = c.Name;
             delete.Click += async (_, _) => await DeleteCategoryAsync(id, name, expense: true);
@@ -138,12 +142,37 @@ public sealed partial class TransactionsPage : Page
         var sourceMenu = new MenuFlyout();
         foreach (var s in sources)
         {
+            var source = s;
+            var edit = new MenuFlyoutItem { Text = $"Editar “{s.Name}”", Icon = new FontIcon { Glyph = "\uE70F" } };
+            edit.Click += async (_, _) => await EditCategoryAsync(source, expense: false);
+            sourceMenu.Items.Add(edit);
             var item = new MenuFlyoutItem { Text = $"Excluir “{s.Name}”", Icon = new FontIcon { Glyph = "" } };
             var id = s.Id; var name = s.Name;
             item.Click += async (_, _) => await DeleteCategoryAsync(id, name, expense: false);
             sourceMenu.Items.Add(item);
         }
         IncomeSourceText.ContextFlyout = sources.Count > 0 ? sourceMenu : null;
+    }
+
+    private async Task EditCategoryAsync(CategoryDto category, bool expense)
+    {
+        var dialog = new AddCategoryDialog { IsExpense = expense, XamlRoot = this.XamlRoot };
+        dialog.LoadForEdit(category);
+        if (await dialog.ShowSafelyAsync(this) != ContentDialogResult.Primary) return;
+        if (string.IsNullOrWhiteSpace(dialog.CategoryName)) return;
+
+        var request = new UpdateCategoryRequest
+        {
+            Name = dialog.CategoryName,
+            Color = dialog.CategoryColor,
+            Icon = dialog.CategoryIcon,
+            DisplayOrder = category.DisplayOrder,
+            IsActive = category.IsActive,
+            MonthlyBudgetLimit = expense ? dialog.CategoryBudgetLimit : category.MonthlyBudgetLimit,
+            LockVersion = category.LockVersion
+        };
+        if (await ViewModel.UpdateCategoryAsync(category.Id, request, expense))
+            App.Host.Services.GetRequiredService<InfoBarService>().Success(expense ? "Categoria atualizada." : "Fonte atualizada.");
     }
 
     private async Task DeleteCategoryAsync(Guid id, string name, bool expense)
@@ -223,6 +252,12 @@ public sealed partial class TransactionsPage : Page
     {
         if (sender is not FrameworkElement { Tag: Guid id } element) return;
         var menu = new MenuFlyout();
+        if (ViewModel.AllTransactions.FirstOrDefault(x => x.Id == id) is { } entry && IsEditable(entry))
+        {
+            var edit = new MenuFlyoutItem { Text = "Editar lançamento", Icon = new FontIcon { Glyph = "\uE70F" } };
+            edit.Click += async (_, _) => await EditTransactionAsync(entry);
+            menu.Items.Add(edit);
+        }
         var delete = new MenuFlyoutItem { Text = "Excluir lançamento", Icon = new FontIcon { Glyph = "" } };
         delete.Click += async (_, _) => await DeleteTransactionAsync(id);
         menu.Items.Add(delete);
@@ -233,11 +268,61 @@ public sealed partial class TransactionsPage : Page
 
     private async void RowsList_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key != Windows.System.VirtualKey.Delete) return;
-        if (FocusManager.GetFocusedElement(XamlRoot) is ListViewItem { Content: TransactionRow row })
+        if (FocusManager.GetFocusedElement(XamlRoot) is not ListViewItem { Content: TransactionRow row }) return;
+        if (e.Key == Windows.System.VirtualKey.Delete)
         {
             e.Handled = true;
             await DeleteTransactionAsync(row.Source.Id);
+        }
+        else if (e.Key is Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.F2 && IsEditable(row.Source))
+        {
+            e.Handled = true;
+            await EditTransactionAsync(row.Source);
+        }
+    }
+
+    /// <summary>Income and expenses are edited here; transfers and investment entries keep their own screens.</summary>
+    private static bool IsEditable(TransactionDto entry) =>
+        entry.InvestmentId is null && entry.TransactionType is "income" or "expense";
+
+    /// <summary>Opens an income or expense to change it (FI16). The rest of the entry (status, due date, link to a recurrence) is kept.</summary>
+    public async Task EditTransactionAsync(TransactionDto entry)
+    {
+        try
+        {
+            var apiClient = App.Host.Services.GetRequiredService<ApiClient>();
+            var type = entry.TransactionType;
+            var accounts = await apiClient.GetAccountsAsync();
+            var categories = type == "income" ? await apiClient.GetIncomeCategoriesAsync() : await apiClient.GetExpenseCategoriesAsync();
+            var dialog = new AddTransactionDialog(accounts, categories, [], type) { XamlRoot = this.XamlRoot };
+            dialog.LoadForEdit(entry);
+            if (await dialog.ShowSafelyAsync(this) != ContentDialogResult.Primary) return;
+            if (string.IsNullOrWhiteSpace(dialog.Description) || dialog.Amount <= 0) return;
+
+            var request = new UpsertTransactionRequest
+            {
+                TransactionType = type,
+                Description = dialog.Description,
+                Status = entry.Status,
+                AccountId = dialog.AccountId,
+                ExpenseCategoryId = type == "expense" ? dialog.CategoryId : null,
+                IncomeCategoryId = type == "income" ? dialog.CategoryId : null,
+                CompetenceDate = dialog.CompetenceDate,
+                DueDate = entry.DueDate,
+                PaidAt = entry.PaidAt,
+                // A planned entry has only the expected amount until it is confirmed.
+                AmountExpected = dialog.Amount,
+                AmountActual = entry.AmountActual is null ? null : dialog.Amount,
+                CurrencyCode = entry.CurrencyCode,
+                IsFixed = entry.IsFixed,
+                LockVersion = entry.LockVersion
+            };
+            if (await ViewModel.UpdateTransactionAsync((entry.Id, request)))
+                App.Host.Services.GetRequiredService<InfoBarService>().Success("Lançamento atualizado.");
+        }
+        catch (Exception ex)
+        {
+            ViewModel.ErrorMessage = ex.Message;
         }
     }
 

@@ -66,6 +66,18 @@ public sealed partial class AddCategoryDialog : ContentDialog
         }
     }
 
+    /// <summary>Opens the dialog on an existing category or source (FI16). Call after <see cref="IsExpense"/>.</summary>
+    public void LoadForEdit(FinanceApp.Contracts.Categories.CategoryDto category)
+    {
+        NameInput.Text = category.Name;
+        if (!string.IsNullOrWhiteSpace(category.Color)) SelectColor(category.Color);
+        if (category.Icon is { } icon && LineIcon.Kinds.Contains(icon)) SelectIcon(icon);
+        if (category.MonthlyBudgetLimit is { } limit) BudgetLimitInput.Value = (double)limit;
+        Frame.Heading = _expense ? "Editar categoria" : "Editar fonte";
+        Frame.PrimaryText = "Salvar alterações";
+        UpdatePreview();
+    }
+
     public decimal? CategoryBudgetLimit =>
         !_expense || double.IsNaN(BudgetLimitInput.Value) || BudgetLimitInput.Value <= 0 ? null : (decimal)BudgetLimitInput.Value;
 

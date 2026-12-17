@@ -7,6 +7,10 @@ public sealed class TransactionDto
     public string Status { get; init; } = string.Empty;
     public Guid? AccountId { get; init; }
     public Guid? DestinationAccountId { get; init; }
+    /// <summary>Absent from APIs older than FI16.</summary>
+    public Guid? IncomeCategoryId { get; init; }
+    /// <summary>Absent from APIs older than FI16.</summary>
+    public Guid? ExpenseCategoryId { get; init; }
     public string Description { get; init; } = string.Empty;
     public DateOnly CompetenceDate { get; init; }
     public DateOnly? DueDate { get; init; }

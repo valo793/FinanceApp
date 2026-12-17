@@ -20,6 +20,21 @@ public static class RecurrenceDates
         }
     }
 
+    /// <summary>
+    /// What the server's occurrences route answers, for an API older than FI16: running templates only, from their
+    /// next run, between <paramref name="from"/> and <paramref name="to"/>.
+    /// </summary>
+    public static IReadOnlyList<RecurringOccurrenceDto> Occurrences(IEnumerable<RecurringDto> templates, DateOnly from, DateOnly to) =>
+        templates
+            .Where(x => x.IsActive && !x.IsPaused)
+            .SelectMany(x => Upcoming(x, to).Where(date => date >= from).Select(date => new RecurringOccurrenceDto
+            {
+                RecurringId = x.Id, Date = date, Description = x.Description, TransactionKind = x.TransactionKind,
+                AccountId = x.AccountId, Amount = x.DefaultAmount, CurrencyCode = x.CurrencyCode
+            }))
+            .OrderBy(x => x.Date).ThenBy(x => x.Description, StringComparer.CurrentCulture)
+            .ToList();
+
     public static DateOnly FirstOnOrAfter(RecurringDto template, DateOnly date)
     {
         var start = template.StartDate;

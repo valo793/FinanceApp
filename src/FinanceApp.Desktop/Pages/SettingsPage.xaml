@@ -128,6 +128,7 @@
                                     <ComboBoxItem Tag="current_month" Content="Mês atual" />
                                     <ComboBoxItem Tag="last_3_months" Content="Últimos 3 meses" />
                                     <ComboBoxItem Tag="last_6_months" Content="Últimos 6 meses" />
+                                    <ComboBoxItem Tag="last_12_months" Content="Últimos 12 meses" />
                                 </ComboBox>
                             </StackPanel>
                         </Grid>

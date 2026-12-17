@@ -28,6 +28,7 @@ dotnet publish .\src\FinanceApp.Desktop\FinanceApp.Desktop.csproj -c Release -r 
 - Calculations are pure code in `FinanceApp.Domain/Analytics`; `AnalyticsService` only loads, combines and rounds. Returns are fractions (0.0062 = 0.62%).
 - Yahoo has no cryptocurrency in reais: `YahooFinancePriceService` answers `XXX-BRL` with `XXX-USD` times the dollar of the day. Every caller gets the converted price.
 - The API must keep working with the desktop version already installed: only add endpoints and optional fields.
+- The desktop reads every page of `transactions` (the API gives at most 100). Lançamentos KPIs come from `dashboards/overview?from&to`, the Recorrências calendar from `recurring/occurrences` (with an older API, `RecurrenceDates` works them out). An account with entries, recurrences or assets cannot be deleted, only deactivated.
 
 ### Analytics UI
 

@@ -68,8 +68,9 @@ public partial class DashboardViewModel(ApiClient apiClient, CacheService cacheS
 
     // --- KPI texts ---
     // The API adds the investments to both balances; the card shows what is available in the accounts.
-    public string CurrentBalanceText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.CurrentBalance - Overview.InvestedNetWorth:N2}");
-    public string ProjectedBalanceText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.ProjectedBalance - Overview.InvestedNetWorth:N2}");
+    // The server's available balance (FI16, finding F9); an older API lacks it, and the same subtraction is made here.
+    public string CurrentBalanceText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.AvailableBalance ?? Overview.CurrentBalance - Overview.InvestedNetWorth:N2}");
+    public string ProjectedBalanceText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.ProjectedAvailableBalance ?? Overview.ProjectedBalance - Overview.InvestedNetWorth:N2}");
     public string MonthIncomeText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.MonthIncome:N2}");
     public string MonthExpensesText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.MonthExpenses:N2}");
     public string NetResultText => HideValues ? "Resultado: R$ •••••" : (Overview is null ? "Resultado líquido: R$ 0,00" : $"Resultado líquido: R$ {Overview.NetResult:N2}");

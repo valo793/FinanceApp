@@ -31,6 +31,9 @@
                 <TextBlock Text="SALDO DISPONÍVEL" FontSize="13" CharacterSpacing="10" Foreground="{StaticResource FaMutedBrush}" />
                 <TextBlock x:Name="TotalText" Style="{StaticResource FaDisplayText}" FontSize="60" Margin="0,8,0,0" Text="R$ 0,00"
                            AutomationProperties.Name="Saldo disponível consolidado" />
+                <!-- Balances in other currencies, kept apart from the reais (FI16). -->
+                <TextBlock x:Name="ForeignTotalText" Style="{StaticResource FaMutedText}" FontSize="15" Visibility="Collapsed"
+                           AutomationProperties.Name="Saldos em outras moedas" />
             </StackPanel>
             <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="10" Margin="0,18,0,0">
                 <TextBlock x:Name="ActiveCountText" HorizontalAlignment="Right" FontFamily="{StaticResource FaFontDisplay}" FontSize="27"
