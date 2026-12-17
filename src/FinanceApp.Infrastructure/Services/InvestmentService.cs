@@ -127,6 +127,8 @@ public sealed class InvestmentService(
     {
         var entity = await dbContext.Investments.FirstOrDefaultAsync(x => x.UserId == userId && x.Id == id, cancellationToken)
             ?? throw new KeyNotFoundException("Investimento não encontrado.");
+        if (entity.IsActive)
+            await custodyService.ClosePositionAsync(entity, cancellationToken);
         entity.Deactivate();
         await dbContext.SaveChangesAsync(cancellationToken);
     }
