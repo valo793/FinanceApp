@@ -45,7 +45,20 @@ public sealed class TransactionService(FinanceDbContext dbContext, ICustodyServi
         return transaction ?? throw new KeyNotFoundException("Lançamento não encontrado.");
     }
 
-    public async Task<TransactionDto> CreateAsync(Guid userId, UpsertTransactionRequest request, CancellationToken cancellationToken)
+    // Each write saves the entry, then the balances, then the position: one database transaction holds all three.
+    public Task<TransactionDto> CreateAsync(Guid userId, UpsertTransactionRequest request, CancellationToken cancellationToken) =>
+        dbContext.InUserTransactionAsync(userId, () => CreateCoreAsync(userId, request, cancellationToken), cancellationToken);
+
+    public Task<TransactionDto> UpdateAsync(Guid userId, Guid id, UpsertTransactionRequest request, CancellationToken cancellationToken) =>
+        dbContext.InUserTransactionAsync(userId, () => UpdateCoreAsync(userId, id, request, cancellationToken), cancellationToken);
+
+    public Task DeleteAsync(Guid userId, Guid id, CancellationToken cancellationToken) =>
+        dbContext.InUserTransactionAsync(userId, () => DeleteCoreAsync(userId, id, cancellationToken), cancellationToken);
+
+    public Task ConfirmExpenseAsync(Guid userId, Guid id, CancellationToken cancellationToken) =>
+        dbContext.InUserTransactionAsync(userId, () => ConfirmCoreAsync(userId, id, cancellationToken), cancellationToken);
+
+    private async Task<TransactionDto> CreateCoreAsync(Guid userId, UpsertTransactionRequest request, CancellationToken cancellationToken)
     {
         await ValidateRelatedOwnershipAsync(userId, request, cancellationToken);
         var entity = new Transaction(
@@ -84,11 +97,13 @@ public sealed class TransactionService(FinanceDbContext dbContext, ICustodyServi
         return Map.Compile().Invoke(entity);
     }
 
-    public async Task<TransactionDto> UpdateAsync(Guid userId, Guid id, UpsertTransactionRequest request, CancellationToken cancellationToken)
+    private async Task<TransactionDto> UpdateCoreAsync(Guid userId, Guid id, UpsertTransactionRequest request, CancellationToken cancellationToken)
     {
         await ValidateRelatedOwnershipAsync(userId, request, cancellationToken);
         var entity = await dbContext.Transactions.FirstOrDefaultAsync(x => x.UserId == userId && x.Id == id && !x.IsDeleted, cancellationToken)
             ?? throw new KeyNotFoundException("Lançamento não encontrado.");
+        if (request.LockVersion is long version)
+            dbContext.ExpectVersion(entity, version);
 
         var oldInvestmentId = entity.InvestmentId;
         var oldTransactionType = entity.TransactionType;
@@ -129,7 +144,7 @@ public sealed class TransactionService(FinanceDbContext dbContext, ICustodyServi
         return Map.Compile().Invoke(entity);
     }
 
-    public async Task DeleteAsync(Guid userId, Guid id, CancellationToken cancellationToken)
+    private async Task DeleteCoreAsync(Guid userId, Guid id, CancellationToken cancellationToken)
     {
         var entity = await dbContext.Transactions.FirstOrDefaultAsync(x => x.UserId == userId && x.Id == id && !x.IsDeleted, cancellationToken)
             ?? throw new KeyNotFoundException("Lançamento não encontrado.");
@@ -147,7 +162,7 @@ public sealed class TransactionService(FinanceDbContext dbContext, ICustodyServi
         }
     }
 
-    public async Task ConfirmExpenseAsync(Guid userId, Guid id, CancellationToken cancellationToken)
+    private async Task ConfirmCoreAsync(Guid userId, Guid id, CancellationToken cancellationToken)
     {
         var entity = await dbContext.Transactions.FirstOrDefaultAsync(x => x.UserId == userId && x.Id == id && !x.IsDeleted, cancellationToken)
             ?? throw new KeyNotFoundException("Lançamento não encontrado.");
@@ -162,19 +177,8 @@ public sealed class TransactionService(FinanceDbContext dbContext, ICustodyServi
         }
     }
 
-    private async Task RecalculateBalancesAsync(Guid userId, CancellationToken cancellationToken)
-    {
-        var accounts = await dbContext.Accounts.Where(x => x.UserId == userId && !x.IsDeleted).ToListAsync(cancellationToken);
-        var transactions = await dbContext.Transactions.Where(x => x.UserId == userId && !x.IsDeleted).ToListAsync(cancellationToken);
-
-        foreach (var account in accounts)
-        {
-            var delta = BalanceCalculator.CalculateConfirmedDelta(transactions, account.Id);
-            account.RecalculateBalance(delta);
-        }
-
-        await dbContext.SaveChangesAsync(cancellationToken);
-    }
+    private Task RecalculateBalancesAsync(Guid userId, CancellationToken cancellationToken) =>
+        dbContext.RecalculateBalancesAsync(userId, cancellationToken);
 
     private static readonly System.Linq.Expressions.Expression<Func<Transaction, TransactionDto>> Map = x => new TransactionDto
     {
@@ -199,22 +203,30 @@ public sealed class TransactionService(FinanceDbContext dbContext, ICustodyServi
         TaxesAmount = x.TaxesAmount
     };
 
+    /// <summary>Every id the entry points to must exist and belong to the same user; a transfer stays in one currency.</summary>
     private async Task ValidateRelatedOwnershipAsync(Guid userId, UpsertTransactionRequest request, CancellationToken cancellationToken)
     {
         var accountIds = new[] { request.AccountId, request.DestinationAccountId }
-            .Where(id => id.HasValue).Select(id => id!.Value).ToArray();
-        if (accountIds.Length > 0 && await dbContext.Accounts.AnyAsync(
-                x => accountIds.Contains(x.Id) && x.UserId != userId, cancellationToken))
+            .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToArray();
+        var accounts = await dbContext.Accounts.AsNoTracking()
+            .Where(x => accountIds.Contains(x.Id) && x.UserId == userId && !x.IsDeleted)
+            .ToListAsync(cancellationToken);
+        if (accounts.Count != accountIds.Length)
             throw new KeyNotFoundException("Conta não encontrada.");
-        if (request.IncomeCategoryId is Guid incomeId && await dbContext.IncomeCategories.AnyAsync(
-                x => x.Id == incomeId && x.UserId != userId, cancellationToken))
+        if (request.IncomeCategoryId is Guid incomeId && !await dbContext.IncomeCategories.AnyAsync(
+                x => x.Id == incomeId && x.UserId == userId, cancellationToken))
             throw new KeyNotFoundException("Categoria não encontrada.");
-        if (request.ExpenseCategoryId is Guid expenseId && await dbContext.ExpenseCategories.AnyAsync(
-                x => x.Id == expenseId && x.UserId != userId, cancellationToken))
+        if (request.ExpenseCategoryId is Guid expenseId && !await dbContext.ExpenseCategories.AnyAsync(
+                x => x.Id == expenseId && x.UserId == userId, cancellationToken))
             throw new KeyNotFoundException("Categoria não encontrada.");
-        if (request.InvestmentId is Guid investmentId && await dbContext.Investments.AnyAsync(
-                x => x.Id == investmentId && x.UserId != userId, cancellationToken))
+        if (request.InvestmentId is Guid investmentId && !await dbContext.Investments.AnyAsync(
+                x => x.Id == investmentId && x.UserId == userId, cancellationToken))
             throw new KeyNotFoundException("Investimento não encontrado.");
+
+        // Nothing converts the amount between currencies, so such a transfer would create or destroy money.
+        if (request.TransactionType == TransactionTypes.Transfer && accounts.Select(x => x.CurrencyCode).Distinct().Count() > 1)
+            throw new ValidationException([new ValidationFailure(nameof(request.DestinationAccountId),
+                "Transferência entre contas de moedas diferentes ainda não é suportada.")]);
     }
 
     private static void ValidateCosts(UpsertTransactionRequest request)

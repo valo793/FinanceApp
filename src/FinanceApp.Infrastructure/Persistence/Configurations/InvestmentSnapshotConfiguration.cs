@@ -14,5 +14,6 @@ public sealed class InvestmentSnapshotConfiguration : IEntityTypeConfiguration<I
         builder.Property(x => x.SnapshotDate).IsRequired();
         builder.Property(x => x.LockVersion).IsConcurrencyToken();
         builder.HasIndex(x => new { x.UserId, x.InvestmentId, x.SnapshotDate }).IsUnique();
+        builder.HasOne<Investment>().WithMany().HasForeignKey(x => x.InvestmentId).OnDelete(DeleteBehavior.Restrict);
     }
 }

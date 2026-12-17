@@ -50,11 +50,23 @@ public sealed class CustodyService(FinanceDbContext dbContext, IClock clock) : I
             : InvestmentEvent.Opening(
                 investment.UserId,
                 investment.Id,
-                investment.PurchaseDate ?? DateOnly.FromDateTime(investment.CreatedAt.UtcDateTime),
+                investment.PurchaseDate ?? clock.DateOf(investment.CreatedAt),
                 quantityDelta,
                 costDelta);
         dbContext.InvestmentEvents.Add(missing);
         return missing;
+    }
+
+    public async Task ClosePositionAsync(Investment investment, CancellationToken ct)
+    {
+        if (investment.IsWatchlist)
+            return;
+
+        // The ledger has to agree with the stored position first, or the closing would leave a remainder.
+        await AddMissingPositionEventAsync(investment, ct);
+        if (investment.Quantity != 0 || investment.TotalInvested != 0)
+            dbContext.InvestmentEvents.Add(InvestmentEvent.Adjustment(investment.UserId, investment.Id, clock.Today(), -investment.Quantity, -investment.TotalInvested));
+        investment.UpdatePosition(0, 0);
     }
 
     public async Task<IReadOnlyList<InvestmentEventDto>> ListEventsAsync(Guid userId, Guid investmentId, CancellationToken ct)
@@ -133,29 +145,5 @@ public sealed class CustodyService(FinanceDbContext dbContext, IClock clock) : I
                 && x.Status == TransactionStatuses.Confirmed
                 && x.TransactionType == TransactionTypes.InvestmentYield)
             .SumAsync(x => x.AmountActual ?? x.AmountExpected ?? 0m, ct);
-    }
-
-    public async Task<decimal?> GetHistoricalAnnualReturnAsync(Guid userId, Guid investmentId, CancellationToken ct)
-    {
-        var snapshots = await dbContext.InvestmentSnapshots
-            .Where(x => x.UserId == userId && x.InvestmentId == investmentId)
-            .OrderBy(x => x.SnapshotDate)
-            .ToListAsync(ct);
-
-        if (snapshots.Count < 2)
-            return null;
-
-        var first = snapshots.First();
-        var last = snapshots.Last();
-        var days = last.SnapshotDate.DayNumber - first.SnapshotDate.DayNumber;
-
-        if (days < 30 || first.Value <= 0)
-            return null;
-
-        // Annualized return: (Vf / Vi)^(365/days) - 1
-        var ratio = (double)(last.Value / first.Value);
-        var annualReturn = Math.Pow(ratio, 365.0 / days) - 1.0;
-
-        return (decimal)Math.Round(annualReturn, 6);
     }
 }

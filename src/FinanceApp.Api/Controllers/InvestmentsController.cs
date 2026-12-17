@@ -5,20 +5,23 @@ using FinanceApp.Application.Abstractions;
 using FinanceApp.Contracts.Analytics;
 using FinanceApp.Contracts.Investments;
 using Microsoft.AspNetCore.Authorization;
+using FinanceApp.Api.Middleware;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace FinanceApp.Api.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("api/v1/investments")]
-public sealed class InvestmentsController(IInvestmentService investmentService, ICustodyService custodyService, ICurrentUserContext currentUser, IAuditService auditService, IAssetPriceService priceService) : ControllerBase
+public sealed class InvestmentsController(IInvestmentService investmentService, ICustodyService custodyService, ICurrentUserContext currentUser, IAuditService auditService, IAssetPriceService priceService, IClock clock) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] Guid? walletId, [FromQuery] bool? isWatchlist, CancellationToken cancellationToken) =>
         Ok(await investmentService.ListAsync(currentUser.UserId, walletId, isWatchlist, cancellationToken));
 
     [HttpGet("validate")]
+    [EnableRateLimiting(RateLimits.External)]
     public async Task<IActionResult> Validate([FromQuery] string ticker, CancellationToken cancellationToken)
     {
         var result = await priceService.ValidateTickerAsync(ticker, cancellationToken);
@@ -40,8 +43,8 @@ public sealed class InvestmentsController(IInvestmentService investmentService, 
     [HttpGet("{id:guid}/candlesticks")]
     public async Task<IActionResult> GetCandlesticks(Guid id, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken cancellationToken)
     {
-        var periodFrom = from ?? DateOnly.FromDateTime(DateTime.Today.AddDays(-30));
-        var periodTo = to ?? DateOnly.FromDateTime(DateTime.Today);
+        var periodFrom = from ?? clock.Today().AddDays(-30);
+        var periodTo = to ?? clock.Today();
         var data = await investmentService.GetInvestmentCandlesticksAsync(currentUser.UserId, id, periodFrom, periodTo, cancellationToken);
         return Ok(data);
     }
@@ -99,6 +102,7 @@ public sealed class InvestmentsController(IInvestmentService investmentService, 
     }
 
     [HttpPost("sync")]
+    [EnableRateLimiting(RateLimits.External)]
     public async Task<IActionResult> Sync(CancellationToken cancellationToken)
     {
         await investmentService.SyncPricesAsync(currentUser.UserId, cancellationToken);
@@ -109,8 +113,8 @@ public sealed class InvestmentsController(IInvestmentService investmentService, 
     [HttpGet("benchmark/{ticker}")]
     public async Task<IActionResult> GetBenchmarkCandlesticks(string ticker, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken cancellationToken)
     {
-        var periodFrom = from ?? DateOnly.FromDateTime(DateTime.Today.AddDays(-30));
-        var periodTo = to ?? DateOnly.FromDateTime(DateTime.Today);
+        var periodFrom = from ?? clock.Today().AddDays(-30);
+        var periodTo = to ?? clock.Today();
         var data = await priceService.GetHistoricalCandlesticksAsync(ticker, periodFrom, periodTo, cancellationToken);
         return Ok(data);
     }

@@ -182,6 +182,8 @@ namespace FinanceApp.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AccountId");
+
                     b.HasIndex("UserId", "AccountId", "SnapshotDate")
                         .IsUnique();
 
@@ -419,6 +421,8 @@ namespace FinanceApp.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AccountId");
+
                     b.ToTable("investments", (string)null);
                 });
 
@@ -526,6 +530,8 @@ namespace FinanceApp.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("InvestmentId");
+
                     b.HasIndex("UserId", "InvestmentId", "SnapshotDate")
                         .IsUnique();
 
@@ -569,6 +575,24 @@ namespace FinanceApp.Infrastructure.Migrations
                     b.HasKey("Symbol", "PriceDate");
 
                     b.ToTable("market_prices", (string)null);
+                });
+
+            modelBuilder.Entity("FinanceApp.Domain.Entities.MarketSplit", b =>
+                {
+                    b.Property<string>("Symbol")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateOnly>("ExDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Factor")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)");
+
+                    b.HasKey("Symbol", "ExDate");
+
+                    b.ToTable("market_splits", (string)null);
                 });
 
             modelBuilder.Entity("FinanceApp.Domain.Entities.MarketSyncState", b =>
@@ -784,6 +808,12 @@ namespace FinanceApp.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("ExpenseCategoryId");
+
+                    b.HasIndex("IncomeCategoryId");
+
                     b.HasIndex("UserId", "NextRunDate");
 
                     b.ToTable("recurring_transactions", (string)null);
@@ -828,6 +858,8 @@ namespace FinanceApp.Infrastructure.Migrations
                         .HasColumnType("character varying(20)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("GeneratedTransactionId");
 
                     b.HasIndex("IdempotencyKey")
                         .IsUnique();
@@ -1006,7 +1038,17 @@ namespace FinanceApp.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("DestinationAccountId");
+
+                    b.HasIndex("ExpenseCategoryId");
+
+                    b.HasIndex("IncomeCategoryId");
+
                     b.HasIndex("InvestmentId");
+
+                    b.HasIndex("RecurringTransactionId");
 
                     b.HasIndex("UserId", "CompetenceDate");
 
@@ -1048,8 +1090,18 @@ namespace FinanceApp.Infrastructure.Migrations
                     b.Property<string>("MfaBackupCodesHash")
                         .HasColumnType("text");
 
+                    b.Property<int>("MfaChallengeFailures")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("MfaChallengeId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("MfaEnabled")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("MfaPendingSecret")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("MfaSecret")
                         .HasMaxLength(100)
@@ -1227,6 +1279,23 @@ namespace FinanceApp.Infrastructure.Migrations
                     b.ToTable("wallets", (string)null);
                 });
 
+            modelBuilder.Entity("FinanceApp.Domain.Entities.BalanceSnapshot", b =>
+                {
+                    b.HasOne("FinanceApp.Domain.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FinanceApp.Domain.Entities.Investment", b =>
+                {
+                    b.HasOne("FinanceApp.Domain.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("FinanceApp.Domain.Entities.InvestmentEvent", b =>
                 {
                     b.HasOne("FinanceApp.Domain.Entities.Investment", null)
@@ -1243,6 +1312,81 @@ namespace FinanceApp.Infrastructure.Migrations
                         .HasForeignKey("InvestmentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("FinanceApp.Domain.Entities.InvestmentSnapshot", b =>
+                {
+                    b.HasOne("FinanceApp.Domain.Entities.Investment", null)
+                        .WithMany()
+                        .HasForeignKey("InvestmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FinanceApp.Domain.Entities.RecurringTransaction", b =>
+                {
+                    b.HasOne("FinanceApp.Domain.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FinanceApp.Domain.Entities.ExpenseCategory", null)
+                        .WithMany()
+                        .HasForeignKey("ExpenseCategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("FinanceApp.Domain.Entities.IncomeCategory", null)
+                        .WithMany()
+                        .HasForeignKey("IncomeCategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("FinanceApp.Domain.Entities.RecurringTransactionRun", b =>
+                {
+                    b.HasOne("FinanceApp.Domain.Entities.Transaction", null)
+                        .WithMany()
+                        .HasForeignKey("GeneratedTransactionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FinanceApp.Domain.Entities.RecurringTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("RecurringTransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FinanceApp.Domain.Entities.Transaction", b =>
+                {
+                    b.HasOne("FinanceApp.Domain.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FinanceApp.Domain.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("DestinationAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FinanceApp.Domain.Entities.ExpenseCategory", null)
+                        .WithMany()
+                        .HasForeignKey("ExpenseCategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("FinanceApp.Domain.Entities.IncomeCategory", null)
+                        .WithMany()
+                        .HasForeignKey("IncomeCategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("FinanceApp.Domain.Entities.Investment", null)
+                        .WithMany()
+                        .HasForeignKey("InvestmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FinanceApp.Domain.Entities.RecurringTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("RecurringTransactionId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 #pragma warning restore 612, 618
         }

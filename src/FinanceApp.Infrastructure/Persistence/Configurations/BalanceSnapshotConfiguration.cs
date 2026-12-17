@@ -14,5 +14,6 @@ public sealed class BalanceSnapshotConfiguration : IEntityTypeConfiguration<Bala
         builder.Property(x => x.SnapshotDate).IsRequired();
         builder.Property(x => x.LockVersion).IsConcurrencyToken();
         builder.HasIndex(x => new { x.UserId, x.AccountId, x.SnapshotDate }).IsUnique();
+        builder.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
     }
 }

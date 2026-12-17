@@ -1,8 +1,12 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,15 +14,19 @@ using FinanceApp.Application.Abstractions;
 using FinanceApp.Contracts.Investments;
 using FinanceApp.Domain.Entities;
 using FinanceApp.Domain.Services;
+using Microsoft.Extensions.Logging;
 
 namespace FinanceApp.Infrastructure.Services;
 
-public sealed class YahooFinancePriceService(HttpClient httpClient) : IAssetPriceService, IMarketQuoteSource
+public sealed class YahooFinancePriceService(HttpClient httpClient, ILogger<YahooFinancePriceService> logger) : IAssetPriceService, IMarketQuoteSource
 {
+    /// <summary>Requests in flight at once, so that a large portfolio does not get the address blocked.</summary>
+    public const int MaxParallelRequests = 4;
+
     public async Task<Dictionary<string, decimal>> GetPricesAsync(IEnumerable<string> tickers, CancellationToken cancellationToken)
     {
-        var result = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
-        if (tickers == null) return result;
+        var result = new ConcurrentDictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        if (tickers == null) return new(result, StringComparer.OrdinalIgnoreCase);
 
         var originalTickers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var t in tickers)
@@ -28,32 +36,14 @@ public sealed class YahooFinancePriceService(HttpClient httpClient) : IAssetPric
             originalTickers[normalized] = t.Trim();
         }
 
-        if (originalTickers.Count == 0) return result;
-
-        // Fetch prices in parallel using the chart endpoint
-        var tasks = originalTickers.Keys.Select(async normalizedTicker =>
+        var options = new ParallelOptions { MaxDegreeOfParallelism = MaxParallelRequests, CancellationToken = cancellationToken };
+        await Parallel.ForEachAsync(originalTickers, options, async (ticker, token) =>
         {
-            var price = await GetSinglePriceAsync(normalizedTicker, cancellationToken);
-            return (normalizedTicker, price);
+            if (await GetSinglePriceAsync(ticker.Key, token) is { } price)
+                result[ticker.Value] = price;
         });
 
-        var taskResults = await Task.WhenAll(tasks);
-        foreach (var (normalizedTicker, price) in taskResults)
-        {
-            if (price.HasValue)
-            {
-                if (originalTickers.TryGetValue(normalizedTicker, out var originalTicker))
-                {
-                    result[originalTicker] = price.Value;
-                }
-                else
-                {
-                    result[normalizedTicker] = price.Value;
-                }
-            }
-        }
-
-        return result;
+        return new(result, StringComparer.OrdinalIgnoreCase);
     }
 
     private async Task<decimal?> GetSinglePriceAsync(string ticker, CancellationToken cancellationToken)
@@ -71,8 +61,12 @@ public sealed class YahooFinancePriceService(HttpClient httpClient) : IAssetPric
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
 
-            var response = await httpClient.SendAsync(request, cancellationToken);
-            if (!response.IsSuccessStatusCode) return null;
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning("Quote of {Ticker} failed: {Status}", ticker, (int)response.StatusCode);
+                return null;
+            }
 
             var data = await response.Content.ReadFromJsonAsync<YahooChartResponse>(cancellationToken: cancellationToken);
             var meta = data?.Chart?.Result?.FirstOrDefault()?.Meta;
@@ -80,10 +74,11 @@ public sealed class YahooFinancePriceService(HttpClient httpClient) : IAssetPric
             {
                 return (decimal)meta.RegularMarketPrice;
             }
+            logger.LogWarning("Quote of {Ticker} came without a price", ticker);
         }
-        catch
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            // Fail silently
+            logger.LogWarning(exception, "Quote of {Ticker} failed", ticker);
         }
         return null;
     }
@@ -96,9 +91,10 @@ public sealed class YahooFinancePriceService(HttpClient httpClient) : IAssetPric
         if (MarketSymbols.DollarPair(normalized) is { } pair)
         {
             var dollars = await ValidateTickerAsync(pair, cancellationToken);
-            if (dollars is not { IsValid: true, CurrentPrice: var price } ||
-                await GetSinglePriceAsync(MarketSymbols.ExchangeRate("USD"), cancellationToken) is not { } rate)
+            if (dollars is not { IsValid: true, CurrentPrice: var price })
                 return new TickerValidationResultDto { IsValid = false };
+            if (await GetSinglePriceAsync(MarketSymbols.ExchangeRate("USD"), cancellationToken) is not { } rate)
+                throw new MarketSourceUnavailableException("The dollar rate could not be read.");
             return new TickerValidationResultDto
             {
                 IsValid = true,
@@ -111,53 +107,74 @@ public sealed class YahooFinancePriceService(HttpClient httpClient) : IAssetPric
 
         var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(normalized)}?interval=1d&range=1d";
 
+        YahooChartMeta? meta;
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
 
-            var response = await httpClient.SendAsync(request, cancellationToken);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            // Yahoo answers 404 for a symbol it does not know; anything else means it could not be asked.
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return new TickerValidationResultDto { IsValid = false };
             if (!response.IsSuccessStatusCode)
             {
-                return new TickerValidationResultDto { IsValid = false };
+                logger.LogWarning("Validation of {Ticker} failed: {Status}", normalized, (int)response.StatusCode);
+                throw new MarketSourceUnavailableException($"The quote source answered {(int)response.StatusCode}.");
             }
 
             var data = await response.Content.ReadFromJsonAsync<YahooChartResponse>(cancellationToken: cancellationToken);
-            var meta = data?.Chart?.Result?.FirstOrDefault()?.Meta;
-            if (meta != null)
-            {
-                var mappedType = "stock";
-                var quoteType = meta.InstrumentType?.ToUpperInvariant() ?? "EQUITY";
-                if (quoteType == "MUTUALFUND" || quoteType == "ETF")
-                {
-                    mappedType = "fund";
-                }
-                else if (quoteType == "CRYPTOCURRENCY")
-                {
-                    mappedType = "crypto";
-                }
-
-                if (normalized.EndsWith("11.SA") || normalized.EndsWith("11"))
-                {
-                    mappedType = "fii";
-                }
-
-                return new TickerValidationResultDto
-                {
-                    IsValid = true,
-                    Name = meta.LongName ?? meta.ShortName ?? meta.Symbol,
-                    CurrentPrice = (decimal)meta.RegularMarketPrice,
-                    CurrencyCode = meta.Currency ?? "BRL",
-                    AssetType = mappedType
-                };
-            }
+            meta = data?.Chart?.Result?.FirstOrDefault()?.Meta;
         }
-        catch
+        catch (Exception exception) when (exception is HttpRequestException or System.Text.Json.JsonException
+                                          || exception is TaskCanceledException && !cancellationToken.IsCancellationRequested)
         {
-            // Fail silently
+            logger.LogWarning(exception, "Validation of {Ticker} failed", normalized);
+            throw new MarketSourceUnavailableException("The quote source could not be reached.", exception);
         }
 
-        return new TickerValidationResultDto { IsValid = false };
+        if (meta is null)
+            return new TickerValidationResultDto { IsValid = false };
+
+        return new TickerValidationResultDto
+        {
+            IsValid = true,
+            Name = meta.LongName ?? meta.ShortName ?? meta.Symbol,
+            CurrentPrice = (decimal)meta.RegularMarketPrice,
+            CurrencyCode = meta.Currency ?? "BRL",
+            AssetType = AssetTypeOf(meta.InstrumentType, meta.LongName, meta.ShortName)
+        };
+    }
+
+    /// <summary>
+    /// The type of a quoted asset. Yahoo calls every B3 listing EQUITY, ETFs and real estate funds included, so on the
+    /// B3 the name tells them apart; the suffix 11 does not, as units such as TAEE11 end in 11 too.
+    /// </summary>
+    public static string AssetTypeOf(string? instrumentType, string? longName, string? shortName)
+    {
+        switch (instrumentType?.ToUpperInvariant())
+        {
+            case "CRYPTOCURRENCY":
+                return "crypto";
+            case "ETF" or "MUTUALFUND":
+                return "fund";
+        }
+
+        var name = Fold($"{longName} {shortName}");
+        if (name.Contains("IMOBILIARI") || Fold(shortName ?? string.Empty).StartsWith("FII ", StringComparison.Ordinal))
+            return "fii";
+        if (name.Contains("INDICE") || name.Contains(" ETF"))
+            return "fund";
+        return "stock";
+    }
+
+    private static string Fold(string text)
+    {
+        var builder = new StringBuilder(text.Length);
+        foreach (var c in text.Normalize(NormalizationForm.FormD))
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                builder.Append(char.ToUpperInvariant(c));
+        return builder.ToString();
     }
 
     public async Task<Dictionary<DateOnly, decimal>> GetHistoricalPricesAsync(string ticker, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
@@ -185,33 +202,40 @@ public sealed class YahooFinancePriceService(HttpClient httpClient) : IAssetPric
         {
             return await GetDailyPricesAsync(symbol, from, to, cancellationToken);
         }
-        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
+            logger.LogWarning(exception, "History of {Ticker} failed", symbol);
             return [];
         }
     }
 
-    public async Task<IReadOnlyList<MarketPrice>> GetDailyPricesAsync(string symbol, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<MarketPrice>> GetDailyPricesAsync(string symbol, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        (await GetDailySeriesAsync(symbol, from, to, cancellationToken)).Prices;
+
+    public async Task<MarketSeries> GetDailySeriesAsync(string symbol, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
         if (MarketSymbols.DollarPair(symbol) is { } pair)
-            return await GetConvertedPricesAsync(symbol, pair, from, to, cancellationToken);
+            return new(await GetConvertedPricesAsync(symbol, pair, from, to, cancellationToken), []);
 
         // One day of margin on each side: sessions are dated in the time zone of the exchange, not in UTC.
         var period1 = new DateTimeOffset(from.AddDays(-1), TimeOnly.MinValue, TimeSpan.Zero).ToUnixTimeSeconds();
         var period2 = new DateTimeOffset(to.AddDays(1), TimeOnly.MaxValue, TimeSpan.Zero).ToUnixTimeSeconds();
         using var request = new HttpRequestMessage(HttpMethod.Get,
-            $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(symbol)}?period1={period1}&period2={period2}&interval=1d");
+            $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(symbol)}?period1={period1}&period2={period2}&interval=1d&events=split");
         request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
 
         using var response = await httpClient.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            logger.LogWarning("History of {Symbol} failed: {Status}", symbol, (int)response.StatusCode);
         response.EnsureSuccessStatusCode();
         var data = await response.Content.ReadFromJsonAsync<YahooChartResponse>(cancellationToken);
         var chart = data?.Chart?.Result?.FirstOrDefault();
         if (chart?.Timestamp is not { } timestamps || chart.Indicators?.Quote?.FirstOrDefault() is not { } quote)
-            return [];
+            return new([], []);
 
         // The current offset is not enough: London quotes, such as exchange rates, would move a day in the summer.
         var exchange = TimeZoneInfo.FindSystemTimeZoneById(chart.Meta?.ExchangeTimezoneName ?? "UTC");
+        DateOnly SessionOf(long timestamp) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeSeconds(timestamp), exchange).DateTime);
         var currency = chart.Meta?.Currency ?? "BRL";
         var byDate = new SortedDictionary<DateOnly, MarketPrice>();
         for (var i = 0; i < timestamps.Count; i++)
@@ -220,7 +244,7 @@ public sealed class YahooFinancePriceService(HttpClient httpClient) : IAssetPric
                 ValueAt(quote.Low, i) is not { } low || ValueAt(quote.Close, i) is not { } close)
                 continue;
 
-            var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeSeconds(timestamps[i]), exchange).DateTime);
+            var date = SessionOf(timestamps[i]);
             if (date < from || date > to)
                 continue;
 
@@ -228,7 +252,12 @@ public sealed class YahooFinancePriceService(HttpClient httpClient) : IAssetPric
             byDate[date] = new MarketPrice(symbol, date, (decimal)open, (decimal)high, (decimal)low, (decimal)close, ValueAt(quote.Volume, i) ?? 0, currency);
         }
 
-        return [.. byDate.Values];
+        var splits = (chart.Events?.Splits?.Values.AsEnumerable() ?? [])
+            .Where(x => x.Numerator > 0 && x.Denominator > 0)
+            .Select(x => new MarketSplit(symbol, SessionOf(x.Date), (decimal)x.Numerator / (decimal)x.Denominator))
+            .Where(x => x.ExDate >= from && x.ExDate <= to && x.Factor != 1m)
+            .ToList();
+        return new([.. byDate.Values], splits);
     }
 
     /// <summary>Dollar quotes in BRL, each with the exchange rate of its day or the last one before it.</summary>
@@ -274,6 +303,27 @@ public sealed class YahooFinancePriceService(HttpClient httpClient) : IAssetPric
 
         [JsonPropertyName("indicators")]
         public YahooChartIndicators? Indicators { get; set; }
+
+        [JsonPropertyName("events")]
+        public YahooChartEvents? Events { get; set; }
+    }
+
+    private sealed class YahooChartEvents
+    {
+        [JsonPropertyName("splits")]
+        public Dictionary<string, YahooChartSplit>? Splits { get; set; }
+    }
+
+    private sealed class YahooChartSplit
+    {
+        [JsonPropertyName("date")]
+        public long Date { get; set; }
+
+        [JsonPropertyName("numerator")]
+        public double Numerator { get; set; }
+
+        [JsonPropertyName("denominator")]
+        public double Denominator { get; set; }
     }
 
     private sealed class YahooChartMeta

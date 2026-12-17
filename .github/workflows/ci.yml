@@ -2,7 +2,7 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [main, master, dev]
+    branches: [main, master, dev, 'fix/**']
   pull_request:
     branches: [main, master, dev]
 
@@ -38,6 +38,70 @@ jobs:
 
       - name: Report vulnerable dependencies
         run: dotnet list src/FinanceApp.Api/FinanceApp.Api.csproj package --vulnerable --include-transitive
+
+  integration:
+    name: Integration tests (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811 # 16
+        env:
+          POSTGRES_PASSWORD: integration
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Run integration tests
+        env:
+          # Without it every [PostgresFact] is skipped; the tests refuse a host that is not loopback.
+          FINANCEAPP_TEST_PG: Host=127.0.0.1;Port=5432;Username=postgres;Password=integration
+        run: |
+          dotnet test tests/FinanceApp.IntegrationTests -c Release --logger "trx;LogFileName=integration.trx" --results-directory test-results
+          grep -q 'outcome="NotExecuted"' test-results/*.trx && { echo "::error::integration tests were skipped"; exit 1; } || true
+
+  migrations:
+    name: Schema migration rehearsal (Release image)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811 # 16
+        env:
+          POSTGRES_PASSWORD: rehearsal
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build the Release API image
+        run: |
+          docker build -f src/FinanceApp.Api/Dockerfile -t financeapp-api:candidate \
+            --build-arg SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0-azurelinux3.0 \
+            --build-arg RUNTIME_IMAGE=mcr.microsoft.com/dotnet/aspnet:10.0-azurelinux3.0 .
+
+      - name: Rehearse the migration from the active release
+        env:
+          MODE: docker
+          # API of the release running in production (b1da752); keep in step with release.yml.
+          OLD_APP: ghcr.io/valo793/financeapp-api@sha256:9e33719661d55ea9823acc432f2a092ffb5b80f6dea3cea7eafe40d5a13c7599
+          NEW_APP: financeapp-api:candidate
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGPASSWORD: rehearsal
+          OUT_DIR: rehearsal
+        run: |
+          bash deploy/release/rehearse-migrations.sh
+          cat rehearsal/report.md >> "$GITHUB_STEP_SUMMARY"
 
   desktop:
     name: Full solution build (Windows)

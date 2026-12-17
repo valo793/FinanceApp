@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,6 +14,10 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             KeyNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
             ValidationException ve => (StatusCodes.Status400BadRequest, string.Join("; ", ve.Errors.Select(e => e.ErrorMessage))),
             UnauthorizedAccessException => (StatusCodes.Status403Forbidden, "Acesso negado."),
+            FinanceApp.Infrastructure.Services.MarketSourceUnavailableException => (StatusCodes.Status503ServiceUnavailable, "A fonte de cotações não respondeu. Tente de novo em instantes."),
+            DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "Os dados foram alterados por outra operação. Recarregue e tente de novo."),
+            // Entities guard their own rules with these; elsewhere they still mean a server fault.
+            InvalidOperationException or ArgumentException when IsDomainRule(exception) => (StatusCodes.Status400BadRequest, exception.Message),
             _ => (StatusCodes.Status500InternalServerError, "Erro interno do servidor.")
         };
 
@@ -33,4 +38,7 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
         await httpContext.Response.WriteAsJsonAsync(problem, cancellationToken);
         return true;
     }
+
+    private static bool IsDomainRule(Exception exception) =>
+        exception.TargetSite?.DeclaringType?.Assembly == typeof(FinanceApp.Domain.Entities.Transaction).Assembly;
 }

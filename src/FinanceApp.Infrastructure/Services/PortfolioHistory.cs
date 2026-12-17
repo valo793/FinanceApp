@@ -1,3 +1,4 @@
+using System.Globalization;
 using FinanceApp.Application.Abstractions;
 using FinanceApp.Contracts.Analytics;
 using FinanceApp.Domain.Analytics;
@@ -31,6 +32,7 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
 {
     private const string WithoutInstitution = "Sem custódia vinculada";
     private const int StaleQuoteDays = 7; // Longer than any holiday break of the exchanges.
+    private const int SplitMatchDays = 7; // A split registered by hand may be dated a few days off the ex-date.
 
     public async Task<PortfolioHistory> LoadAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -63,6 +65,10 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
         var start = ledgers.Select(x => x.Ledger[0].Date).Append(today).Min();
         var quotes = await LoadQuotesAsync(ledgers.Select(x => x.Investment.Ticker), start, cancellationToken);
         var indices = await LoadIndicesAsync(start, cancellationToken);
+        var symbols = ledgers.Select(x => MarketSymbols.Normalize(x.Investment.Ticker)).Where(x => x.Length > 0).Distinct().ToList();
+        var splits = (await dbContext.MarketSplits.AsNoTracking()
+            .Where(x => symbols.Contains(x.Symbol) && x.ExDate >= start && x.ExDate <= today)
+            .ToListAsync(cancellationToken)).ToLookup(x => x.Symbol);
         var institutions = accounts.ToDictionary(x => x.Id, x => string.IsNullOrWhiteSpace(x.InstitutionName) ? x.Name : x.InstitutionName.Trim());
         var warnings = new List<DataWarningDto>();
 
@@ -72,6 +78,8 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
             var timeline = AssetTimeline.Build(x.Ledger, pricing, today);
             if (timeline.IsOversold)
                 warnings.Add(new("oversold", $"{x.Investment.Name}: há venda maior que a posição registrada; o ganho pode estar errado.", x.Investment.Id));
+            foreach (var split in UnconfirmedSplits(x.Ledger, splits[MarketSymbols.Normalize(x.Investment.Ticker)]))
+                warnings.Add(new("split_unconfirmed", SplitWarning(x.Investment.Name, split), x.Investment.Id));
             var institution = x.Investment.AccountId is { } id && institutions.TryGetValue(id, out var name) ? name : WithoutInstitution;
             return new AssetHistory(x.Investment, institution, source, timeline);
         });
@@ -79,8 +87,26 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
         if (accounts.Any(x => x.IsActive && x.IncludeInNetWorth && x.CurrencyCode != "BRL"))
             warnings.Add(new("foreign_account", "Há conta em moeda estrangeira somada sem conversão."));
 
-        var cash = new CashHistory(accounts, transactions, x => DateOnly.FromDateTime(x.CreatedAt.UtcDateTime));
+        var cash = new CashHistory(accounts, transactions, x => clock.DateOf(x.CreatedAt));
         return new PortfolioHistory(today, assets, transactions, cash, indices, warnings);
+    }
+
+    /// <summary>
+    /// Splits published by the quote source while the asset was held and that the person has not registered. They are
+    /// only reported: applying one by itself would be wrong whenever the source is.
+    /// </summary>
+    private static IEnumerable<MarketSplit> UnconfirmedSplits(IReadOnlyList<LedgerEntry> ledger, IEnumerable<MarketSplit> published) =>
+        published.Where(split =>
+            PositionLedger.Replay(ledger.Where(e => e.Date < split.ExDate)).Quantity > 0 &&
+            !ledger.Any(e => e.Kind == LedgerEntryKind.Split && Math.Abs(e.Date.DayNumber - split.ExDate.DayNumber) <= SplitMatchDays))
+        .OrderBy(x => x.ExDate);
+
+    private static string SplitWarning(string asset, MarketSplit split)
+    {
+        var (kind, ratio) = split.Factor >= 1m
+            ? ("desdobramento", $"1 para {split.Factor.ToString("0.########", CultureInfo.InvariantCulture)}")
+            : ("grupamento", $"{(1m / split.Factor).ToString("0.########", CultureInfo.InvariantCulture)} para 1");
+        return $"{asset}: a fonte de cotações indica um {kind} de {ratio} em {split.ExDate:dd/MM/yyyy} que não está registrado. Confira e registre o evento para a quantidade ficar certa.";
     }
 
     /// <summary>Stored quotes by normalised symbol, in the currency of the exchange.</summary>
@@ -124,7 +150,8 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
         var symbol = MarketSymbols.Normalize(investment.Ticker);
         if (symbol.Length > 0)
         {
-            if (quotes.TryGetValue(symbol, out var quote) && InReais(quote, quotes) is { Count: > 0 } series)
+            quotes.TryGetValue(symbol, out var quote);
+            if (quote is not null && InReais(quote, quotes) is { Count: > 0 } series)
             {
                 var last = series.Dates[^1];
                 if (investment.Quantity > 0 && last < today.AddDays(-StaleQuoteDays))
@@ -134,18 +161,35 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
                 return ("market", new AssetPricing(series));
             }
 
+            // A price in another currency is never read as reais: without the exchange rate the asset stays at cost.
+            var currency = quote?.CurrencyCode ?? investment.CurrencyCode;
+            var rate = currency == "BRL" ? 1m
+                : quotes.TryGetValue(MarketSymbols.ExchangeRate(currency), out var exchange) ? exchange.Series.ValueOn(today)
+                : null;
+            if (rate is null)
+            {
+                if (investment.Quantity > 0)
+                    warnings.Add(new("fx_unavailable", $"{investment.Name}: sem câmbio de {currency} para real; o valor fica pelo custo.", investment.Id));
+                return ("unavailable", new AssetPricing());
+            }
+
             if (investment.Quantity > 0)
-                warnings.Add(new("quote_unavailable", $"{investment.Name}: sem histórico de cotações; usamos o último preço conhecido.", investment.Id));
+                warnings.Add(new("quote_unavailable", $"{investment.Name}: sem histórico de cotações; o valor fica igual ao último preço conhecido em todo o período (histórico plano).", investment.Id));
             return ("unavailable", investment.CurrentPrice > 0
-                ? new AssetPricing(new PriceSeries([(start, investment.CurrentPrice)]))
+                ? new AssetPricing(new PriceSeries([(start, investment.CurrentPrice * rate.Value)]))
                 : new AssetPricing());
         }
 
         var accrual = AccrualFor(investment, start, today, indices);
         if (investment.IndexerType is not null && accrual is null)
             warnings.Add(new("index_unavailable", $"{investment.Name}: taxas do indexador ainda não disponíveis.", investment.Id));
+        foreach (var month in accrual?.MissingMonths ?? [])
+            warnings.Add(IpcaGapWarning(month) with { Message = $"{investment.Name}: {IpcaGapWarning(month).Message}", InvestmentId = investment.Id });
         return (accrual is null ? "manual" : "indexed", new AssetPricing(null, accrual, marks.ToDictionary(x => x.MarkDate, x => x.UnitPrice)));
     }
+
+    public static DataWarningDto IpcaGapWarning(DateOnly month) =>
+        new("index_gap", $"IPCA de {month:MM/yyyy} não está na base; usamos o mês anterior.");
 
     private static GrowthCurve? AccrualFor(Investment investment, DateOnly start, DateOnly today, IndexHistory indices)
     {
@@ -154,10 +198,10 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
             case "cdi":
                 return GrowthCurve.FromDailyRates(indices.Cdi, start, today, (double)(investment.IndexerRate ?? 100m) / 100);
             case "ipca":
-                var spread = GrowthCurve.FromYearlyRate((double)(investment.IndexerAdditionalRate ?? 0m) / 100, start, today);
+                var spread = GrowthCurve.FromYearlyRateOnBusinessDays((double)(investment.IndexerAdditionalRate ?? 0m) / 100, start, today);
                 return GrowthCurve.FromMonthlyRates(indices.Ipca, start, today)?.CombineWith(spread);
             case "pre":
-                return GrowthCurve.FromYearlyRate((double)(investment.IndexerRate ?? 0m) / 100, start, today);
+                return GrowthCurve.FromYearlyRateOnBusinessDays((double)(investment.IndexerRate ?? 0m) / 100, start, today);
             default:
                 return null;
         }

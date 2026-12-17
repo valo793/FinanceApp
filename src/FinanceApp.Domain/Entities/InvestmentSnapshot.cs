@@ -19,4 +19,7 @@ public sealed class InvestmentSnapshot : BaseEntity
         Value = value;
         SnapshotDate = snapshotDate;
     }
+
+    /// <summary>The day's value seen again later the same day.</summary>
+    public void Record(decimal value) => Value = value;
 }

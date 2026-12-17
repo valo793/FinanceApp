@@ -52,7 +52,11 @@ public sealed class Account : SoftDeletableEntity
 
     public void RecalculateBalance(decimal confirmedDelta)
     {
-        CurrentBalanceCached = OpeningBalance + confirmedDelta;
+        var balance = OpeningBalance + confirmedDelta;
+        if (balance == CurrentBalanceCached)
+            return;
+        // Every entry recalculates all of the user's accounts: only a real change may advance the version a client holds.
+        CurrentBalanceCached = balance;
         Touch();
     }
 }

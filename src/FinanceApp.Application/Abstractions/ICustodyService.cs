@@ -25,6 +25,12 @@ public interface ICustodyService
     /// </summary>
     Task<InvestmentEvent?> AddMissingPositionEventAsync(Investment investment, CancellationToken ct);
 
+    /// <summary>
+    /// Takes the whole position out on today's date, at its value of the day, before the asset is deleted, so the
+    /// history keeps it until the deletion and nothing after. Saved with the caller's changes.
+    /// </summary>
+    Task ClosePositionAsync(Investment investment, CancellationToken ct);
+
     Task<IReadOnlyList<InvestmentEventDto>> ListEventsAsync(Guid userId, Guid investmentId, CancellationToken ct);
 
     /// <summary>Registers a split and updates the position.</summary>
@@ -37,10 +43,4 @@ public interface ICustodyService
     /// Returns total accumulated yield (dividends/interest) for an investment.
     /// </summary>
     Task<decimal> GetAccumulatedYieldAsync(Guid userId, Guid investmentId, CancellationToken ct);
-
-    /// <summary>
-    /// Calculates the annualized historical return of an investment based on snapshots.
-    /// Returns null if insufficient history (&lt;30 days).
-    /// </summary>
-    Task<decimal?> GetHistoricalAnnualReturnAsync(Guid userId, Guid investmentId, CancellationToken ct);
 }

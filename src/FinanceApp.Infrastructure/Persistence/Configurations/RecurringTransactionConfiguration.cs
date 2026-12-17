@@ -17,5 +17,8 @@ public sealed class RecurringTransactionConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsRequired();
         builder.Property(x => x.LockVersion).IsConcurrencyToken();
         builder.HasIndex(x => new { x.UserId, x.NextRunDate });
+        builder.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<IncomeCategory>().WithMany().HasForeignKey(x => x.IncomeCategoryId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<ExpenseCategory>().WithMany().HasForeignKey(x => x.ExpenseCategoryId).OnDelete(DeleteBehavior.SetNull);
     }
 }

@@ -102,11 +102,16 @@ public sealed class MarketSourcesTests
     {
         var yahoo = Crypto(failing);
         (await yahoo.GetPricesAsync(["BTC-BRL"], default)).Should().BeEmpty();
-        (await yahoo.ValidateTickerAsync("BTC-BRL", default))!.IsValid.Should().BeFalse();
+        if (failing == "USDBRL")
+            // The coin exists; without the dollar the check could not be made, which is not "ticker not found" (FI13).
+            await FluentActions.Awaiting(() => yahoo.ValidateTickerAsync("BTC-BRL", default)).Should().ThrowAsync<MarketSourceUnavailableException>();
+        else
+            (await yahoo.ValidateTickerAsync("BTC-BRL", default))!.IsValid.Should().BeFalse();
         await FluentActions.Awaiting(() => yahoo.GetDailyPricesAsync("BTC-BRL", new(2026, 12, 4), new(2026, 12, 7), default)).Should().ThrowAsync<HttpRequestException>();
     }
 
-    private static YahooFinancePriceService Crypto(string? failing = null) => new(new HttpClient(new CryptoHandler(failing)));
+    private static YahooFinancePriceService Crypto(string? failing = null) =>
+        new(new HttpClient(new CryptoHandler(failing)), Microsoft.Extensions.Logging.Abstractions.NullLogger<YahooFinancePriceService>.Instance);
 
     /// <summary>Bitcoin at 100, 200, 300 and 400 dollars from Friday to Monday; the dollar at 5 on Friday and 6 on Monday.</summary>
     private sealed class CryptoHandler(string? failing) : HttpMessageHandler
@@ -138,7 +143,7 @@ public sealed class MarketSourcesTests
     private static Task<IReadOnlyList<Domain.Entities.IndexRate>> Cdi(StubHandler handler) =>
         new CentralBankRateSource(new HttpClient(handler)).GetRatesAsync(IndexCodes.Cdi, new(2026, 12, 1), new(2026, 12, 11), default);
 
-    private static YahooFinancePriceService Yahoo(StubHandler handler) => new(new HttpClient(handler));
+    private static YahooFinancePriceService Yahoo(StubHandler handler) => new(new HttpClient(handler), Microsoft.Extensions.Logging.Abstractions.NullLogger<YahooFinancePriceService>.Instance);
 
     private sealed class StubHandler(HttpStatusCode status, string body) : HttpMessageHandler
     {

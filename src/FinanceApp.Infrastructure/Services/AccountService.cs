@@ -36,15 +36,22 @@ public sealed class AccountService(FinanceDbContext dbContext) : IAccountService
         return Map.Compile().Invoke(entity);
     }
 
-    public async Task<AccountDto> UpdateAsync(Guid userId, Guid id, UpdateAccountRequest request, CancellationToken cancellationToken)
-    {
-        var entity = await dbContext.Accounts.FirstOrDefaultAsync(x => x.UserId == userId && x.Id == id && !x.IsDeleted, cancellationToken)
-            ?? throw new KeyNotFoundException("Conta não encontrada.");
+    public Task<AccountDto> UpdateAsync(Guid userId, Guid id, UpdateAccountRequest request, CancellationToken cancellationToken) =>
+        dbContext.InUserTransactionAsync(userId, async () =>
+        {
+            var entity = await dbContext.Accounts.FirstOrDefaultAsync(x => x.UserId == userId && x.Id == id && !x.IsDeleted, cancellationToken)
+                ?? throw new KeyNotFoundException("Conta não encontrada.");
+            dbContext.ExpectVersion(entity, request.LockVersion);
 
-        entity.Update(request.Name, request.AccountType, request.CurrencyCode, request.OpeningBalance, request.IncludeInNetWorth, request.IsManual, request.IsActive);
-        await dbContext.SaveChangesAsync(cancellationToken);
-        return Map.Compile().Invoke(entity);
-    }
+            entity.Update(request.Name, request.AccountType, request.CurrencyCode, request.OpeningBalance, request.IncludeInNetWorth, request.IsManual, request.IsActive);
+            // The current balance is the opening balance plus every confirmed entry, so it follows the opening balance.
+            var entries = await dbContext.Transactions
+                .Where(x => x.UserId == userId && !x.IsDeleted && (x.AccountId == id || x.DestinationAccountId == id))
+                .ToListAsync(cancellationToken);
+            entity.RecalculateBalance(BalanceCalculator.CalculateConfirmedDelta(entries, id));
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return Map.Compile().Invoke(entity);
+        }, cancellationToken);
 
     public async Task DeleteAsync(Guid userId, Guid id, CancellationToken cancellationToken)
     {
