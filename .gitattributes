@@ -4,3 +4,4 @@
 *.sh text eol=lf
 # Piped into psql on Linux.
 deploy/analytics/*.sql text eol=lf
+deploy/release/*.sql text eol=lf

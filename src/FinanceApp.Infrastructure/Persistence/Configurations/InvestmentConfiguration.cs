@@ -26,5 +26,6 @@ public sealed class InvestmentConfiguration : IEntityTypeConfiguration<Investmen
         builder.Property(x => x.PurchaseDate);
         builder.Property(x => x.IsPinned).HasDefaultValue(false);
         builder.Property(x => x.LockVersion).IsConcurrencyToken();
+        builder.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
     }
 }
