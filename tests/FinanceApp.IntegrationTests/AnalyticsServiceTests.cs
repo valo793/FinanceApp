@@ -63,6 +63,41 @@ public sealed class AnalyticsServiceTests
     }
 
     [PostgresFact]
+    public async Task A_cdb_shows_the_income_tax_and_iof_of_a_redemption_today()
+    {
+        await using var database = await SeededAsync();
+        await using (var db = database.CreateContext())
+        {
+            var account = new Account(Ana, "Banco", "checking", "BRL", 2_000m, true, true, "Banco Lua");
+            var cdb = new Investment(Ana, Guid.NewGuid(), "CDB Lua", null, "cdb", 2, 750, 750, "BRL", "low", indexerType: "cdi", indexerRate: 100m, accountId: account.Id);
+            db.AddRange(account, cdb,
+                Confirmed(Ana, TransactionTypes.InvestmentBuy, new(2026, 11, 2), 1_000m, account.Id, cdb.Id, 1, 1_000m),
+                Confirmed(Ana, TransactionTypes.InvestmentBuy, new(2026, 12, 1), 500m, account.Id, cdb.Id, 1, 500m));
+            await db.SaveChangesAsync();
+        }
+
+        var performance = await Run(database, x => x.GetPerformanceAsync(Ana, new(12), default));
+
+        await using var read = database.CreateContext();
+        var cdi = (await read.IndexRates.Where(x => x.IndexCode == IndexCodes.Cdi).ToListAsync()).ToDictionary(x => x.RefDate, x => x.Rate);
+        var curve = Domain.Analytics.GrowthCurve.FromDailyRates(cdi, new(2026, 11, 2), Clock.Today())!;
+        var older = 1_000m * (decimal)curve.Growth(new(2026, 11, 2), Clock.Today());
+        var newer = 500m * (decimal)curve.Growth(new(2026, 12, 1), Clock.Today());
+        var iof = newer * .66m;
+        var expectedTax = older * .225m + (newer - iof) * .225m;
+
+        var asset = performance.Assets.Single(x => x.Name == "CDB Lua");
+        asset.Tax.Should().NotBeNull("a CDB pays income tax on redemption");
+        var tax = asset.Tax!;
+        tax.Iof.Should().BeApproximately(iof, 0.01m, "the December application is 10 days old");
+        tax.IncomeTax.Should().BeApproximately(expectedTax, 0.01m, "both applications are in the 22.5% bracket");
+        tax.NetValue.Should().Be(asset.Value - tax.IncomeTax - tax.Iof);
+        tax.NextRateCut.Should().Be(new DateOnly(2027, 5, 2), "the November application reaches 181 days then");
+        tax.NextRate.Should().Be(.20m);
+        performance.Assets.Single(x => x.Name == "Petro da Ana").Tax.Should().BeNull("stocks follow other rules");
+    }
+
+    [PostgresFact]
     public async Task Comparison_measures_references_over_the_days_with_money_invested()
     {
         await using var database = await SeededAsync();

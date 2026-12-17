@@ -10,7 +10,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanceApp.Infrastructure.Services;
 
-public sealed record AssetHistory(Investment Investment, string Institution, string PriceSource, AssetTimeline Timeline);
+/// <param name="Tax">Taxes a full redemption today would pay, for fixed income taxed by the regressive table.</param>
+public sealed record AssetHistory(Investment Investment, string Institution, string PriceSource, AssetTimeline Timeline, TaxEstimate? Tax = null);
 
 public sealed record QuoteHistory(string CurrencyCode, PriceSeries Series);
 
@@ -81,7 +82,11 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
             foreach (var split in UnconfirmedSplits(x.Ledger, splits[MarketSymbols.Normalize(x.Investment.Ticker)]))
                 warnings.Add(new("split_unconfirmed", SplitWarning(x.Investment.Name, split), x.Investment.Id));
             var institution = x.Investment.AccountId is { } id && institutions.TryGetValue(id, out var name) ? name : WithoutInstitution;
-            return new AssetHistory(x.Investment, institution, source, timeline);
+            TaxEstimate? tax = IncomeTax.IsTaxedFixedIncome(x.Investment.AssetType)
+                ? IncomeTax.Estimate(x.Ledger, timeline.On(today).Value, today,
+                    pricing.Market is null && (pricing.Marks is null || pricing.Marks.Count == 0) ? pricing.Accrual : null)
+                : null;
+            return new AssetHistory(x.Investment, institution, source, timeline, tax);
         });
 
         if (accounts.Any(x => x.IsActive && x.IncludeInNetWorth && x.CurrencyCode != "BRL"))

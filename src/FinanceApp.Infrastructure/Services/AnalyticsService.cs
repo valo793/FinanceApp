@@ -97,7 +97,8 @@ public sealed class AnalyticsService(FinanceDbContext dbContext, PortfolioHistor
                 Money(x.Asset.Timeline.On(history.Today).Value),
                 x.Period,
                 ranking.TryGetValue(x.Asset.Investment.Id, out var rank) ? rank : null,
-                x.Window.Points())),
+                x.Window.Points(),
+                TaxOf(x.Asset))),
             Shares(assets.Select(x => (x.Asset.Investment.AssetType, x.Period.NetGain))),
             Shares(assets.Select(x => (x.Asset.Institution, x.Period.NetGain))),
             FiltersOf(history.Assets),
@@ -371,6 +372,13 @@ public sealed class AnalyticsService(FinanceDbContext dbContext, PortfolioHistor
     }
 
     private static decimal Money(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+
+    private static IncomeTaxDto? TaxOf(AssetHistory asset)
+    {
+        if (asset.Tax is not { } tax) return null;
+        decimal incomeTax = Money(tax.IncomeTax), iof = Money(tax.Iof);
+        return new IncomeTaxDto(incomeTax, iof, Money(tax.Gross) - incomeTax - iof, tax.NextRateCut, tax.NextRate);
+    }
     private static decimal Price(decimal value) => Math.Round(value, 6, MidpointRounding.AwayFromZero);
     private static double? Fraction(double? value) => value is { } x && double.IsFinite(x) ? Math.Round(x, 6) : null;
 

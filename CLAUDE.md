@@ -28,6 +28,7 @@ dotnet publish .\src\FinanceApp.Desktop\FinanceApp.Desktop.csproj -c Release -r 
 - Calculations are pure code in `FinanceApp.Domain/Analytics`; `AnalyticsService` only loads, combines and rounds. Returns are fractions (0.0062 = 0.62%).
 - Yahoo has no cryptocurrency in reais: `YahooFinancePriceService` answers `XXX-BRL` with `XXX-USD` times the dollar of the day. Every caller gets the converted price.
 - The API must keep working with the desktop version already installed: only add endpoints and optional fields.
+- Income tax (FI17) is an estimate of a full redemption today, pure code in `Domain/Analytics/IncomeTax.cs`: regressive table per application (oldest units leave first) plus IOF under 30 days, only for `cdb` and `tesouro`. It reaches the desktop as the optional `tax` of each asset in `analytics/performance` and is shown in the asset detail. Stocks (R$ 20 mil exemption), funds (come-cotas) and DARF are not done.
 - The desktop reads every page of `transactions` (the API gives at most 100). Lançamentos KPIs come from `dashboards/overview?from&to`, the Recorrências calendar from `recurring/occurrences` (with an older API, `RecurrenceDates` works them out). An account with entries, recurrences or assets cannot be deleted, only deactivated.
 
 ### Analytics UI

@@ -84,7 +84,15 @@ public sealed record AssetPerformanceDto(
     decimal Value,
     PeriodPerformanceDto Period,
     int? ReturnRank,
-    IReadOnlyList<MonthPointDto> Months);
+    IReadOnlyList<MonthPointDto> Months,
+    IncomeTaxDto? Tax = null);
+
+/// <summary>
+/// Estimated taxes of a full redemption today, for fixed income taxed by the regressive table (absent for other assets
+/// and from older APIs). NetValue is Value minus both taxes.
+/// </summary>
+/// <param name="NextRateCut">First day on which part of the position moves to a lower income tax rate.</param>
+public sealed record IncomeTaxDto(decimal IncomeTax, decimal Iof, decimal NetValue, DateOnly? NextRateCut, decimal? NextRate);
 
 /// <param name="Share">Part of the sum of gains and losses, both counted as positive.</param>
 public sealed record GainShareDto(string Key, decimal NetGain, double Share);
