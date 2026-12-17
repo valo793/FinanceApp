@@ -410,8 +410,12 @@ public sealed class AnalyticsService(FinanceDbContext dbContext, PortfolioHistor
         public IReadOnlyList<DataWarningDto> Warnings => _inflation switch
         {
             null => [new("inflation_unavailable", "IPCA ainda não disponível; o retorno real não foi calculado.")],
-            { EstimatedFrom: { } date } => [new("inflation_estimated", $"IPCA de {date:MM/yyyy} ainda não publicado; repetimos o último valor.")],
-            _ => []
+            _ => [
+                .. _inflation.MissingMonths.Select(PortfolioHistoryLoader.IpcaGapWarning),
+                .. _inflation.EstimatedFrom is { } date
+                    ? [new DataWarningDto("inflation_estimated", $"IPCA de {date:MM/yyyy} ainda não publicado; repetimos o último valor.")]
+                    : Array.Empty<DataWarningDto>()
+            ]
         };
 
         public double? Inflation(DateOnly from, DateOnly to) => _inflation?.Growth(from, to);

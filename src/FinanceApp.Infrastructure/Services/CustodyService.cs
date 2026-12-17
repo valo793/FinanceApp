@@ -50,11 +50,23 @@ public sealed class CustodyService(FinanceDbContext dbContext, IClock clock) : I
             : InvestmentEvent.Opening(
                 investment.UserId,
                 investment.Id,
-                investment.PurchaseDate ?? DateOnly.FromDateTime(investment.CreatedAt.UtcDateTime),
+                investment.PurchaseDate ?? clock.DateOf(investment.CreatedAt),
                 quantityDelta,
                 costDelta);
         dbContext.InvestmentEvents.Add(missing);
         return missing;
+    }
+
+    public async Task ClosePositionAsync(Investment investment, CancellationToken ct)
+    {
+        if (investment.IsWatchlist)
+            return;
+
+        // The ledger has to agree with the stored position first, or the closing would leave a remainder.
+        await AddMissingPositionEventAsync(investment, ct);
+        if (investment.Quantity != 0 || investment.TotalInvested != 0)
+            dbContext.InvestmentEvents.Add(InvestmentEvent.Adjustment(investment.UserId, investment.Id, clock.Today(), -investment.Quantity, -investment.TotalInvested));
+        investment.UpdatePosition(0, 0);
     }
 
     public async Task<IReadOnlyList<InvestmentEventDto>> ListEventsAsync(Guid userId, Guid investmentId, CancellationToken ct)

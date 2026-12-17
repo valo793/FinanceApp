@@ -170,6 +170,7 @@ public sealed class BalanceConsistencyTests
         public Task RecalculatePositionAsync(Guid userId, Guid investmentId, CancellationToken ct) => throw new TimeoutException("database dropped");
         public Task RecalculateAllPositionsAsync(Guid userId, CancellationToken ct) => throw new NotSupportedException();
         public Task<InvestmentEvent?> AddMissingPositionEventAsync(Investment investment, CancellationToken ct) => throw new NotSupportedException();
+        public Task ClosePositionAsync(Investment investment, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<InvestmentEventDto>> ListEventsAsync(Guid userId, Guid investmentId, CancellationToken ct) => throw new NotSupportedException();
         public Task<InvestmentEventDto> AddSplitAsync(Guid userId, Guid investmentId, CreateSplitRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Task DeleteSplitAsync(Guid userId, Guid investmentId, Guid eventId, CancellationToken ct) => throw new NotSupportedException();

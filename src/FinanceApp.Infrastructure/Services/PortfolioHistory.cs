@@ -87,7 +87,7 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
         if (accounts.Any(x => x.IsActive && x.IncludeInNetWorth && x.CurrencyCode != "BRL"))
             warnings.Add(new("foreign_account", "Há conta em moeda estrangeira somada sem conversão."));
 
-        var cash = new CashHistory(accounts, transactions, x => DateOnly.FromDateTime(x.CreatedAt.UtcDateTime));
+        var cash = new CashHistory(accounts, transactions, x => clock.DateOf(x.CreatedAt));
         return new PortfolioHistory(today, assets, transactions, cash, indices, warnings);
     }
 
@@ -183,8 +183,13 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
         var accrual = AccrualFor(investment, start, today, indices);
         if (investment.IndexerType is not null && accrual is null)
             warnings.Add(new("index_unavailable", $"{investment.Name}: taxas do indexador ainda não disponíveis.", investment.Id));
+        foreach (var month in accrual?.MissingMonths ?? [])
+            warnings.Add(IpcaGapWarning(month) with { Message = $"{investment.Name}: {IpcaGapWarning(month).Message}", InvestmentId = investment.Id });
         return (accrual is null ? "manual" : "indexed", new AssetPricing(null, accrual, marks.ToDictionary(x => x.MarkDate, x => x.UnitPrice)));
     }
+
+    public static DataWarningDto IpcaGapWarning(DateOnly month) =>
+        new("index_gap", $"IPCA de {month:MM/yyyy} não está na base; usamos o mês anterior.");
 
     private static GrowthCurve? AccrualFor(Investment investment, DateOnly start, DateOnly today, IndexHistory indices)
     {
@@ -193,10 +198,10 @@ public sealed class PortfolioHistoryLoader(FinanceDbContext dbContext, IClock cl
             case "cdi":
                 return GrowthCurve.FromDailyRates(indices.Cdi, start, today, (double)(investment.IndexerRate ?? 100m) / 100);
             case "ipca":
-                var spread = GrowthCurve.FromYearlyRate((double)(investment.IndexerAdditionalRate ?? 0m) / 100, start, today);
+                var spread = GrowthCurve.FromYearlyRateOnBusinessDays((double)(investment.IndexerAdditionalRate ?? 0m) / 100, start, today);
                 return GrowthCurve.FromMonthlyRates(indices.Ipca, start, today)?.CombineWith(spread);
             case "pre":
-                return GrowthCurve.FromYearlyRate((double)(investment.IndexerRate ?? 0m) / 100, start, today);
+                return GrowthCurve.FromYearlyRateOnBusinessDays((double)(investment.IndexerRate ?? 0m) / 100, start, today);
             default:
                 return null;
         }
