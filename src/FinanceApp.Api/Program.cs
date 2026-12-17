@@ -142,7 +142,7 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
     };
 });
 
-builder.Services.AddHealthChecks();
+builder.Services.AddHealthChecks().AddCheck<FinanceApp.Infrastructure.Persistence.DatabaseHealthCheck>("database", timeout: TimeSpan.FromSeconds(5));
 
 var app = builder.Build();
 

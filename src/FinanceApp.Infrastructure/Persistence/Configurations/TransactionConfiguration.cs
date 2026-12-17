@@ -24,5 +24,13 @@ public sealed class TransactionConfiguration : IEntityTypeConfiguration<Transact
         builder.HasIndex(x => x.InvestmentId);
         builder.HasIndex(x => new { x.UserId, x.CompetenceDate });
         builder.HasIndex(x => new { x.UserId, x.AccountId, x.CompetenceDate });
+        // Accounts, investments, transactions and rules are only soft deleted, so RESTRICT never blocks the app;
+        // categories are really deleted and leave the reference empty, as the screens already show it.
+        builder.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Account>().WithMany().HasForeignKey(x => x.DestinationAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Investment>().WithMany().HasForeignKey(x => x.InvestmentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<RecurringTransaction>().WithMany().HasForeignKey(x => x.RecurringTransactionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<IncomeCategory>().WithMany().HasForeignKey(x => x.IncomeCategoryId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<ExpenseCategory>().WithMany().HasForeignKey(x => x.ExpenseCategoryId).OnDelete(DeleteBehavior.SetNull);
     }
 }

@@ -15,5 +15,7 @@ public sealed class RecurringTransactionRunConfiguration : IEntityTypeConfigurat
         builder.Property(x => x.IdempotencyKey).HasMaxLength(120).IsRequired();
         builder.HasIndex(x => new { x.RecurringTransactionId, x.ScheduledFor }).IsUnique();
         builder.HasIndex(x => x.IdempotencyKey).IsUnique();
+        builder.HasOne<RecurringTransaction>().WithMany().HasForeignKey(x => x.RecurringTransactionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Transaction>().WithMany().HasForeignKey(x => x.GeneratedTransactionId).OnDelete(DeleteBehavior.Restrict);
     }
 }
