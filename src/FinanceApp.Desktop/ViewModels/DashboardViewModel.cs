@@ -67,8 +67,10 @@ public partial class DashboardViewModel(ApiClient apiClient, CacheService cacheS
     public string GreetingSubtitle => "Aqui está o resumo do seu patrimônio.";
 
     // --- KPI texts ---
-    public string CurrentBalanceText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.CurrentBalance:N2}");
-    public string ProjectedBalanceText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.ProjectedBalance:N2}");
+    // The API adds the investments to both balances; the card shows what is available in the accounts.
+    // The server's available balance (FI16, finding F9); an older API lacks it, and the same subtraction is made here.
+    public string CurrentBalanceText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.AvailableBalance ?? Overview.CurrentBalance - Overview.InvestedNetWorth:N2}");
+    public string ProjectedBalanceText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.ProjectedAvailableBalance ?? Overview.ProjectedBalance - Overview.InvestedNetWorth:N2}");
     public string MonthIncomeText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.MonthIncome:N2}");
     public string MonthExpensesText => HideValues ? "R$ •••••" : (Overview is null ? "R$ 0,00" : $"R$ {Overview.MonthExpenses:N2}");
     public string NetResultText => HideValues ? "Resultado: R$ •••••" : (Overview is null ? "Resultado líquido: R$ 0,00" : $"Resultado líquido: R$ {Overview.NetResult:N2}");
@@ -82,9 +84,15 @@ public partial class DashboardViewModel(ApiClient apiClient, CacheService cacheS
     public string VisibilityGlyph => HideValues ? "\uE7B3" : "\uE890";
     public string VisibilityText => HideValues ? "Exibir Valores" : "Ocultar Valores";
 
+    // The opening preference counts once per session; after that the choice made on screen stays.
+    private bool _visibilityChosen;
+
+    public void ForgetValuesVisibility() => _visibilityChosen = false;
+
     [RelayCommand]
     public void ToggleValuesVisibility()
     {
+        _visibilityChosen = true;
         HideValues = !HideValues;
         NotifyBindingsChanged();
     }
@@ -108,6 +116,22 @@ public partial class DashboardViewModel(ApiClient apiClient, CacheService cacheS
         OnPropertyChanged(nameof(HasCriticalAlerts));
     }
 
+    private async Task ApplyOpeningVisibilityAsync()
+    {
+        try
+        {
+            var prefs = await apiClient.GetPreferencesAsync();
+            if (_visibilityChosen || prefs is null) return; // toggled while the answer was on its way
+            HideValues = !prefs.ShowValuesOnStart;
+            _visibilityChosen = true;
+        }
+        catch
+        {
+            // Without the preference, values stay hidden: showing them could expose what the person chose to hide.
+            if (!_visibilityChosen) HideValues = true;
+        }
+    }
+
     [RelayCommand]
     private async Task LoadAsync()
     {
@@ -116,20 +140,7 @@ public partial class DashboardViewModel(ApiClient apiClient, CacheService cacheS
             IsBusy = true;
             ErrorMessage = null;
 
-            // Load user preferences first
-            try
-            {
-                var prefs = await apiClient.GetPreferencesAsync();
-                if (prefs != null)
-                {
-                    HideValues = !prefs.ShowValuesOnStart;
-                }
-            }
-            catch
-            {
-                // Without the preference, values stay hidden: showing them could expose what the person chose to hide.
-                HideValues = true;
-            }
+            if (!_visibilityChosen) await ApplyOpeningVisibilityAsync();
 
             // Try loading from local cache first
             try

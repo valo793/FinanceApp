@@ -12,11 +12,14 @@ param(
     #   "expand:Mês"           UI Automation ExpandCollapse (or Invoke) — opens a flyout/menu button
     #   "toggle:Name"          UI Automation Toggle
     #   "focus:Name"           UI Automation SetFocus
+    #   "scroll:40"            UI Automation vertical scroll of the page, in percent
     #   "shot:name"            capture the window and its popups (flyouts, menus, tooltips) to OutDir\name.png
     [string[]]$Steps = @('wait:4000', 'shot:capture'),
     [string]$OutDir = (Join-Path $PSScriptRoot '..\..\docs\design\validation\after'),
     [string]$ApiBaseUrl = 'http://127.0.0.1:5000/',
     [switch]$KeepOpen,
+    # Folder made by make-fixture.py: DEBUG builds answer from it instead of the API and keep the saved session untouched.
+    [string]$Fixture,
     # Start on the login screen without reading the saved session (it is left untouched).
     [switch]$SignedOut
 )
@@ -66,6 +69,7 @@ if ($Attach) {
     $env:FINANCEAPP_SKIP_SESSION_RESTORE = if ($SignedOut) { '1' } else { $null }
     # DEBUG builds only: the motion probe (Controls/MotionProbe.cs) reads commands written by 'probe:' steps.
     $env:FINANCEAPP_MOTION_PROBE = if ($Steps | Where-Object { $_ -like 'probe:*' }) { Join-Path $OutDir 'probe.cmd' } else { $null }
+    $env:FINANCEAPP_FIXTURE = if ($Fixture) { (Resolve-Path $Fixture).Path } else { $null }
     $proc = Start-Process -FilePath $Executable -WorkingDirectory (Split-Path $Executable) -PassThru
 }
 
@@ -233,7 +237,17 @@ foreach ($step in $Steps) {
             $el = Find-Element $arg -Pattern ([System.Windows.Automation.AutomationElement]::IsSelectionItemPatternAvailableProperty)
             $el.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         }
+        'scroll' {
+            $el = Find-Element 'Página' -Pattern ([System.Windows.Automation.AutomationElement]::IsScrollPatternAvailableProperty)
+            $p = $el.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+            if ($p.Current.VerticallyScrollable) { $p.SetScrollPercent(-1, [double]$arg) } else { 'page does not scroll' }
+        }
         'focus' { (Find-Element $arg).SetFocus() }
+        'closewindow' {
+            # Asks the window to close, as its close button does (WindowPattern; no synthetic input).
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle($h)
+            $root.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+        }
         'shot' { Save-Shot $arg }
         'burst' { Save-Burst $arg }
         'probe' { $script:probeSeq++; [IO.File]::WriteAllText((Join-Path $OutDir 'probe.cmd'), "$arg#$script:probeSeq"); "probe $arg" }

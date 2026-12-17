@@ -67,6 +67,79 @@ public sealed class MarketSourcesTests
         (await yahoo.GetHistoricalCandlesticksAsync("PETR4", new(2026, 6, 1), new(2026, 6, 2), default)).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("BTC-BRL", "BTC-USD")]
+    [InlineData("BTC-USD", null)]
+    [InlineData("PETR4.SA", null)]
+    [InlineData("-BRL", null)]
+    public void Cryptocurrencies_in_reais_have_a_dollar_pair(string symbol, string? expected) =>
+        MarketSymbols.DollarPair(symbol).Should().Be(expected);
+
+    [Fact]
+    public async Task Cryptocurrencies_in_reais_use_the_dollar_of_the_day_or_the_last_one_before_it()
+    {
+        // Friday the 4th to Monday the 7th of December 2026; the dollar has no quote on the weekend.
+        var prices = await Crypto().GetDailyPricesAsync("BTC-BRL", new(2026, 12, 4), new(2026, 12, 7), default);
+
+        prices.Select(x => (x.PriceDate, x.Close)).Should().Equal(
+            (new DateOnly(2026, 12, 4), 500m), (new DateOnly(2026, 12, 5), 1000m), (new DateOnly(2026, 12, 6), 1500m), (new DateOnly(2026, 12, 7), 2400m));
+        prices.Should().OnlyContain(x => x.Symbol == "BTC-BRL" && x.CurrencyCode == "BRL");
+    }
+
+    [Fact]
+    public async Task Cryptocurrencies_in_reais_have_a_current_price_under_their_own_ticker()
+    {
+        (await Crypto().GetPricesAsync(["btc-brl"], default)).Should().Equal(new Dictionary<string, decimal> { ["btc-brl"] = 2400m });
+
+        var ticker = await Crypto().ValidateTickerAsync("BTC-BRL", default);
+        ticker.Should().BeEquivalentTo(new { IsValid = true, Name = "Bitcoin", CurrentPrice = 2400m, CurrencyCode = "BRL", AssetType = "crypto" });
+    }
+
+    [Theory]
+    [InlineData("BTC-USD")]
+    [InlineData("USDBRL")]
+    public async Task Without_one_of_the_two_quotes_there_is_no_price_instead_of_a_wrong_one(string failing)
+    {
+        var yahoo = Crypto(failing);
+        (await yahoo.GetPricesAsync(["BTC-BRL"], default)).Should().BeEmpty();
+        if (failing == "USDBRL")
+            // The coin exists; without the dollar the check could not be made, which is not "ticker not found" (FI13).
+            await FluentActions.Awaiting(() => yahoo.ValidateTickerAsync("BTC-BRL", default)).Should().ThrowAsync<MarketSourceUnavailableException>();
+        else
+            (await yahoo.ValidateTickerAsync("BTC-BRL", default))!.IsValid.Should().BeFalse();
+        await FluentActions.Awaiting(() => yahoo.GetDailyPricesAsync("BTC-BRL", new(2026, 12, 4), new(2026, 12, 7), default)).Should().ThrowAsync<HttpRequestException>();
+    }
+
+    private static YahooFinancePriceService Crypto(string? failing = null) =>
+        new(new HttpClient(new CryptoHandler(failing)), Microsoft.Extensions.Logging.Abstractions.NullLogger<YahooFinancePriceService>.Instance);
+
+    /// <summary>Bitcoin at 100, 200, 300 and 400 dollars from Friday to Monday; the dollar at 5 on Friday and 6 on Monday.</summary>
+    private sealed class CryptoHandler(string? failing) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.ToString();
+            if (failing is not null && url.Contains(failing))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            var body = url.Contains("BTC-USD")
+                ? Chart("USD", "CRYPTOCURRENCY", "Bitcoin USD", 400, (4, 100), (5, 200), (6, 300), (7, 400))
+                : url.Contains("USDBRL") ? Chart("BRL", "CURRENCY", "USD/BRL", 6, (4, 5), (7, 6))
+                : throw new InvalidOperationException($"Unexpected request: {url}");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
+        }
+
+        private static string Chart(string currency, string type, string name, int price, params (int Day, int Close)[] days)
+        {
+            var closes = string.Join(",", days.Select(x => x.Close));
+            var times = string.Join(",", days.Select(x => new DateTimeOffset(2026, 12, x.Day, 12, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds()));
+            return $$$"""
+                {"chart":{"result":[{"meta":{"currency":"{{{currency}}}","exchangeTimezoneName":"UTC","instrumentType":"{{{type}}}","shortName":"{{{name}}}","regularMarketPrice":{{{price}}}},
+                "timestamp":[{{{times}}}],
+                "indicators":{"quote":[{"open":[{{{closes}}}],"high":[{{{closes}}}],"low":[{{{closes}}}],"close":[{{{closes}}}],"volume":[{{{closes}}}]}]}}]}}
+                """;
+        }
+    }
+
     private static Task<IReadOnlyList<Domain.Entities.IndexRate>> Cdi(StubHandler handler) =>
         new CentralBankRateSource(new HttpClient(handler)).GetRatesAsync(IndexCodes.Cdi, new(2026, 12, 1), new(2026, 12, 11), default);
 

@@ -37,11 +37,22 @@ public sealed partial class MainWindow : Window
         ("settings", typeof(SettingsPage), "Configurações", "settings"),
     ];
 
+    private bool _closingChecked;
+
     public MainWindow()
     {
         InitializeComponent();
 
         ConfigureTitleBar();
+        // Closing the window with a dashboard edited and not saved asks first, as leaving the page does.
+        AppWindow.Closing += async (_, args) =>
+        {
+            if (_closingChecked || !Studio.StudioHost.AnyDirty) return;
+            args.Cancel = true;
+            if (!await Studio.StudioHost.LeaveAsync()) return;
+            _closingChecked = true;
+            Close();
+        };
         App.Host.Services.GetRequiredService<InfoBarService>().Register(ToastHost, GlobalInfoBar);
         _ = RestoreWindowModeAsync();
 
@@ -149,6 +160,7 @@ public sealed partial class MainWindow : Window
     {
         var wasSignedIn = _signedIn;
         _signedIn = false;
+        App.Host.Services.GetRequiredService<DashboardViewModel>().ForgetValuesVisibility();
         if (wasSignedIn) ForgetSignedOutPerson();
         ShellChrome.Visibility = Visibility.Collapsed;
         HidePalette();
@@ -201,9 +213,15 @@ public sealed partial class MainWindow : Window
 
     // ───────────────────────── navigation & dock ─────────────────────────
 
-    private void NavigateTo(Type pageType, bool clearHistory = false)
+    private async void NavigateTo(Type pageType, bool clearHistory = false)
     {
         if (RootFrame.CurrentSourcePageType == pageType) return;
+        // A dashboard being edited is locked first; with unsaved changes the person chooses, and may stay.
+        if (!await Studio.StudioHost.LeaveAsync())
+        {
+            SelectDockItem(Destinations.FirstOrDefault(d => d.Page == RootFrame.CurrentSourcePageType).Tag);
+            return;
+        }
 
         // Pages run their own staggered entrance (Motion.Stagger) on Loaded; the frame's built-in
         // entrance transition would animate the same content twice with a different curve.
@@ -267,6 +285,16 @@ public sealed partial class MainWindow : Window
         return null;
     }
 
+    private static IEnumerable<Controls.Charts.ChartSurface> Charts(DependencyObject root)
+    {
+        for (var i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is Controls.Charts.ChartSurface chart) yield return chart;
+            else foreach (var inner in Charts(child)) yield return inner;
+        }
+    }
+
     private void RunProbe(string line)
     {
         var cmd = line.Split('#')[0].Trim();
@@ -309,6 +337,13 @@ public sealed partial class MainWindow : Window
                     };
                     timer.Start();
                 }
+                break;
+            case "studio":
+                Studio.StudioHost.Visible?.RunProbe(arg);
+                break;
+            case "chart":
+                // chart:<point> shows the tooltip of that point on every chart of the page; chart: hides it.
+                foreach (var chart in Charts(RootFrame).Concat(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(Content.XamlRoot).SelectMany(x => Charts(x.Child)))) chart.Hover(int.TryParse(arg, out var point) ? point : null);
                 break;
             case "skeleton":
                 // Replays the dashboard's first-load skeleton for 1.4 s (the cache usually makes the real one too short to see).

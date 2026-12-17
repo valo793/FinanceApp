@@ -48,6 +48,13 @@ public sealed class YahooFinancePriceService(HttpClient httpClient, ILogger<Yaho
 
     private async Task<decimal?> GetSinglePriceAsync(string ticker, CancellationToken cancellationToken)
     {
+        if (MarketSymbols.DollarPair(ticker) is { } pair)
+        {
+            var dollars = GetSinglePriceAsync(pair, cancellationToken);
+            var rate = GetSinglePriceAsync(MarketSymbols.ExchangeRate("USD"), cancellationToken);
+            return await dollars * await rate;
+        }
+
         var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(ticker)}?interval=1d&range=1d";
         try
         {
@@ -80,6 +87,23 @@ public sealed class YahooFinancePriceService(HttpClient httpClient, ILogger<Yaho
     {
         var normalized = MarketSymbols.Normalize(ticker);
         if (string.IsNullOrWhiteSpace(normalized)) return new TickerValidationResultDto { IsValid = false };
+
+        if (MarketSymbols.DollarPair(normalized) is { } pair)
+        {
+            var dollars = await ValidateTickerAsync(pair, cancellationToken);
+            if (dollars is not { IsValid: true, CurrentPrice: var price })
+                return new TickerValidationResultDto { IsValid = false };
+            if (await GetSinglePriceAsync(MarketSymbols.ExchangeRate("USD"), cancellationToken) is not { } rate)
+                throw new MarketSourceUnavailableException("The dollar rate could not be read.");
+            return new TickerValidationResultDto
+            {
+                IsValid = true,
+                Name = dollars.Name?.Replace(" USD", string.Empty),
+                CurrentPrice = price * rate,
+                CurrencyCode = "BRL",
+                AssetType = dollars.AssetType
+            };
+        }
 
         var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(normalized)}?interval=1d&range=1d";
 
@@ -190,6 +214,9 @@ public sealed class YahooFinancePriceService(HttpClient httpClient, ILogger<Yaho
 
     public async Task<MarketSeries> GetDailySeriesAsync(string symbol, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
+        if (MarketSymbols.DollarPair(symbol) is { } pair)
+            return new(await GetConvertedPricesAsync(symbol, pair, from, to, cancellationToken), []);
+
         // One day of margin on each side: sessions are dated in the time zone of the exchange, not in UTC.
         var period1 = new DateTimeOffset(from.AddDays(-1), TimeOnly.MinValue, TimeSpan.Zero).ToUnixTimeSeconds();
         var period2 = new DateTimeOffset(to.AddDays(1), TimeOnly.MaxValue, TimeSpan.Zero).ToUnixTimeSeconds();
@@ -231,6 +258,24 @@ public sealed class YahooFinancePriceService(HttpClient httpClient, ILogger<Yaho
             .Where(x => x.ExDate >= from && x.ExDate <= to && x.Factor != 1m)
             .ToList();
         return new([.. byDate.Values], splits);
+    }
+
+    /// <summary>Dollar quotes in BRL, each with the exchange rate of its day or the last one before it.</summary>
+    private async Task<IReadOnlyList<MarketPrice>> GetConvertedPricesAsync(string symbol, string pair, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var dollars = await GetDailyPricesAsync(pair, from, to, cancellationToken);
+        // Cryptocurrencies trade every day and the dollar does not: the margin covers weekends and holidays.
+        var rates = await GetDailyPricesAsync(MarketSymbols.ExchangeRate("USD"), from.AddDays(-10), to, cancellationToken);
+        var converted = new List<MarketPrice>(dollars.Count);
+        var next = 0;
+        foreach (var price in dollars)
+        {
+            while (next < rates.Count && rates[next].PriceDate <= price.PriceDate) next++;
+            if (next == 0) continue;
+            var rate = rates[next - 1].Close;
+            converted.Add(new MarketPrice(symbol, price.PriceDate, price.Open * rate, price.High * rate, price.Low * rate, price.Close * rate, price.Volume, "BRL"));
+        }
+        return converted;
     }
 
     private static T? ValueAt<T>(List<T?>? values, int index) where T : struct =>

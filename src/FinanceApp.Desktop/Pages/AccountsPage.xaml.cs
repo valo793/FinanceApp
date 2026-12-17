@@ -80,8 +80,11 @@ public sealed partial class AccountsPage : Page
     private void Render()
     {
         var accounts = Ordered(ViewModel.Accounts ?? []).ToList();
-        var counted = accounts.Where(a => a.IsActive && a.IncludeInNetWorth).ToList();
-        TotalText.Text = Money(counted.Sum(a => a.CurrentBalanceCached));
+        // Reais only; other currencies are shown apart, without conversion (FI16, SIM-17).
+        var (reais, others) = AccountTotals.Of(accounts);
+        TotalText.Text = Money(reais);
+        ForeignTotalText.Text = AccountTotals.OthersText(others, Values.HideValues);
+        ForeignTotalText.Visibility = others.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         // Metric count: from zero on the first reveal of the session, then from the last total shown.
         if (ViewModel.Accounts is { Count: > 0 })
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => Motion.CountUp(TotalText, "accounts.total"));
@@ -121,7 +124,7 @@ public sealed partial class AccountsPage : Page
         {
             Variant = VariantFor(a, index),
             Title = a.Name,
-            Balance = Money(a.CurrentBalanceCached),
+            Balance = AccountTotals.Balance(a.CurrentBalanceCached, a.CurrencyCode, Values.HideValues),
             TypeLabel = CardArtStore.TypeLabel(a.AccountType),
             Meta = $"{a.CurrencyCode} · {(a.IsActive ? "Ativa" : "Inativa")}",
             Logo = CardArtStore.Load(a.Id, CardArtStore.Slot.Logo),
@@ -130,7 +133,7 @@ public sealed partial class AccountsPage : Page
             IsTabStop = true,
             UseSystemFocusVisuals = true
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, $"{a.Name}, {CardArtStore.TypeLabel(a.AccountType)}, saldo {Money(a.CurrentBalanceCached)}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, $"{a.Name}, {CardArtStore.TypeLabel(a.AccountType)}, saldo {AccountTotals.Balance(a.CurrentBalanceCached, a.CurrencyCode, Values.HideValues)}");
         Motion.AttachHoverLift(card);
 
         var menu = new MenuFlyout();
@@ -138,8 +141,11 @@ public sealed partial class AccountsPage : Page
         personalize.Click += async (_, _) => await PersonalizeAsync(a.Id);
         var edit = new MenuFlyoutItem { Text = "Editar contas", Icon = new FontIcon { Glyph = "" } };
         edit.Click += async (_, _) => await EditAccountsAsync();
+        var delete = new MenuFlyoutItem { Text = "Excluir conta", Icon = new FontIcon { Glyph = "\uE74D" } };
+        delete.Click += async (_, _) => await DeleteAccountAsync(a);
         menu.Items.Add(personalize);
         menu.Items.Add(edit);
+        menu.Items.Add(delete);
         card.ContextFlyout = menu;
         return card;
     }
@@ -163,6 +169,20 @@ public sealed partial class AccountsPage : Page
     }
 
     // ───────────── Create ─────────────
+
+    /// <summary>
+    /// Deletes an account (FI16). The server refuses one with entries, recurrences or assets, whose deletion would change
+    /// past balances; its answer is shown as it comes.
+    /// </summary>
+    private async Task DeleteAccountAsync(AccountDto account)
+    {
+        var ok = await DesignedDialog.ConfirmAsync(XamlRoot, "CONTAS", $"Excluir “{account.Name}”?",
+            "Só uma conta sem lançamentos, recorrências ou ativos pode ser excluída. Para tirar uma conta dos saldos sem mudar o histórico, desative-a em Editar contas.",
+            "Excluir");
+        if (!ok) return;
+        if (await ViewModel.DeleteAccountAsync(account.Id))
+            App.Host.Services.GetRequiredService<InfoBarService>().Success("Conta excluída.");
+    }
 
     private async void AddAccount_Click(object sender, RoutedEventArgs e) => await OpenCreateAsync();
 
@@ -238,7 +258,7 @@ public sealed partial class AccountsPage : Page
             if (picker.SelectedItem is not AccountDto a) return;
             preview.Variant = variant;
             preview.Title = a.Name;
-            preview.Balance = Money(a.CurrentBalanceCached);
+            preview.Balance = AccountTotals.Balance(a.CurrentBalanceCached, a.CurrencyCode, Values.HideValues);
             preview.TypeLabel = CardArtStore.TypeLabel(a.AccountType);
             preview.Meta = $"{a.CurrencyCode} · {(a.IsActive ? "Ativa" : "Inativa")}";
             preview.Logo = clearLogo ? null : logoPath is not null ? CardArtStore.FromPath(logoPath) : CardArtStore.Load(a.Id, CardArtStore.Slot.Logo);

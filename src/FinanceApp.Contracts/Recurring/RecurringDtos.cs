@@ -21,6 +21,18 @@ public sealed class RecurringDto
     public long LockVersion { get; init; }
 }
 
+/// <summary>One date on which a recurrence will create an entry, by the server's schedule.</summary>
+public sealed class RecurringOccurrenceDto
+{
+    public Guid RecurringId { get; init; }
+    public DateOnly Date { get; init; }
+    public string Description { get; init; } = string.Empty;
+    public string TransactionKind { get; init; } = string.Empty;
+    public Guid AccountId { get; init; }
+    public decimal Amount { get; init; }
+    public string CurrencyCode { get; init; } = "BRL";
+}
+
 public class CreateRecurringRequest
 {
     public required string TransactionKind { get; init; }

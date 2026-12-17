@@ -38,8 +38,7 @@ public static class PageTransitions
         (PageTransitionKind.Cascade, "Só cascata"),
     ];
 
-    private static readonly string PreferencePath = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FinanceApp", "transition.txt");
+    private static readonly string PreferencePath = System.IO.Path.Combine(Services.AppData.Folder, "transition.txt");
 
     private static PageTransitionKind? _preference;
 

@@ -51,8 +51,7 @@ public static class MotionTokens
 /// </summary>
 public static class Motion
 {
-    private static readonly string PreferencePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FinanceApp", "motion.txt");
+    private static readonly string PreferencePath = Path.Combine(Services.AppData.Folder, "motion.txt");
 
     private static readonly Windows.UI.ViewManagement.UISettings SystemSettings = new();
     private static MotionPreference _preference = LoadPreference();
@@ -287,8 +286,9 @@ public static class Motion
             resumeFrom = running.Current;
             if (final == running.Shown) final = running.Final;
         }
-        var match = System.Text.RegularExpressions.Regex.Match(final, @"\d[\d.]*,\d{2}");
+        var match = System.Text.RegularExpressions.Regex.Match(final, @"\d[\d.]*(,\d{2})?");
         if (!match.Success) return; // masked ("R$ •••••") or not a figure
+        var format = match.Groups[1].Success ? "N2" : "N0";
         if (!decimal.TryParse(match.Value, System.Globalization.NumberStyles.Number, PtBr, out var target)) return;
 
         var hadPrevious = LastShown.TryGetValue(key, out var from);
@@ -300,7 +300,7 @@ public static class Motion
 
         var prefix = final[..match.Index];
         var suffix = final[(match.Index + match.Length)..];
-        var shown = prefix + from.ToString("N2", PtBr) + suffix;
+        var shown = prefix + from.ToString(format, PtBr) + suffix;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         // A dispatcher timer, not CompositionTarget.Rendering: the render tick pauses while the window is occluded,
         // which once left a figure frozen mid-count. The timer always reaches the exact final string.
@@ -328,7 +328,7 @@ public static class Motion
             }
             var v = from + (target - from) * (decimal)EaseValue(t);
             state.Current = v;
-            state.Shown = prefix + v.ToString("N2", PtBr) + suffix;
+            state.Shown = prefix + v.ToString(format, PtBr) + suffix;
             text.Text = state.Shown;
         };
         text.Text = shown;

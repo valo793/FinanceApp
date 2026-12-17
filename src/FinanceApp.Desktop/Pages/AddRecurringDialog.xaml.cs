@@ -34,6 +34,26 @@ public sealed partial class AddRecurringDialog : ContentDialog
         Opened += (_, _) => DescriptionInput.Focus(FocusState.Programmatic);
     }
 
+    /// <summary>Opens the dialog on an existing recurrence (FI16). Entries it already created keep their values.</summary>
+    public void LoadForEdit(FinanceApp.Contracts.Recurring.RecurringDto template)
+    {
+        Frame.Heading = "Editar recorrência";
+        Frame.PrimaryText = "Salvar alterações";
+        Select(KindInput, template.TransactionKind);
+        UpdateCategories();
+        Select(FrequencyInput, template.Frequency);
+        DescriptionInput.Text = template.Description;
+        _amount = template.DefaultAmount;
+        AmountInput.Text = _amount.ToString("C2", PtBr);
+        AccountInput.SelectedValue = template.AccountId;
+        CategoryInput.SelectedValue = template.TransactionKind == "income" ? template.IncomeCategoryId : template.ExpenseCategoryId;
+        DateInput.Date = new DateTimeOffset(template.StartDate.ToDateTime(TimeOnly.MinValue));
+        AutoConfirmInput.IsChecked = template.AutoConfirm;
+    }
+
+    private static void Select(ComboBox input, string tag) =>
+        input.SelectedItem = input.Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag?.ToString() == tag) ?? input.SelectedItem;
+
     private void Kind_Changed(object sender, SelectionChangedEventArgs e) => UpdateCategories();
 
     private void UpdateCategories()

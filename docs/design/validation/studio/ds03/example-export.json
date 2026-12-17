@@ -1,0 +1,139 @@
+{
+  "format": "financeapp.dashboard-studio",
+  "version": 1,
+  "dashboard": "overview",
+  "activeLayoutId": "l026046749b",
+  "favoriteLayoutId": null,
+  "layouts": [
+    {
+      "id": "l026046749b",
+      "name": "Meu layout",
+      "theme": "financeapp",
+      "gap": 16,
+      "snap": 2,
+      "style": {},
+      "widgets": [
+        {
+          "id": "overview.kpi.worth",
+          "kind": "overview.kpi.worth",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 17,
+          "autoHeight": true,
+          "hidden": false,
+          "source": null,
+          "style": {},
+          "data": {}
+        },
+        {
+          "id": "overview.kpi.contributions",
+          "kind": "overview.kpi.contributions",
+          "x": 12,
+          "y": 0,
+          "w": 12,
+          "h": 17,
+          "autoHeight": true,
+          "hidden": false,
+          "source": null,
+          "style": {},
+          "data": {}
+        },
+        {
+          "id": "overview.kpi.gain",
+          "kind": "overview.kpi.gain",
+          "x": 24,
+          "y": 0,
+          "w": 12,
+          "h": 17,
+          "autoHeight": true,
+          "hidden": false,
+          "source": null,
+          "style": {},
+          "data": {}
+        },
+        {
+          "id": "overview.kpi.real",
+          "kind": "overview.kpi.real",
+          "x": 36,
+          "y": 0,
+          "w": 12,
+          "h": 17,
+          "autoHeight": true,
+          "hidden": false,
+          "source": null,
+          "style": {},
+          "data": {}
+        },
+        {
+          "id": "overview.chart.worth",
+          "kind": "overview.chart.worth",
+          "x": 0,
+          "y": 62,
+          "w": 31,
+          "h": 45,
+          "autoHeight": true,
+          "hidden": false,
+          "source": null,
+          "style": {
+            "chart.type": "bar",
+            "series.0.color": "#34C3B5"
+          },
+          "data": {}
+        },
+        {
+          "id": "overview.card.month",
+          "kind": "overview.card.month",
+          "x": 12,
+          "y": 17,
+          "w": 17,
+          "h": 45,
+          "autoHeight": true,
+          "hidden": false,
+          "source": null,
+          "style": {},
+          "data": {}
+        },
+        {
+          "id": "overview.chart.gains",
+          "kind": "overview.chart.gains",
+          "x": 0,
+          "y": 107,
+          "w": 17,
+          "h": 37,
+          "autoHeight": true,
+          "hidden": false,
+          "source": null,
+          "style": {},
+          "data": {}
+        },
+        {
+          "id": "overview.chart.cash",
+          "kind": "overview.chart.cash",
+          "x": 17,
+          "y": 107,
+          "w": 17,
+          "h": 37,
+          "autoHeight": true,
+          "hidden": false,
+          "source": null,
+          "style": {},
+          "data": {}
+        },
+        {
+          "id": "overview.table.movers",
+          "kind": "overview.table.movers",
+          "x": 34,
+          "y": 62,
+          "w": 14,
+          "h": 37,
+          "autoHeight": true,
+          "hidden": false,
+          "source": null,
+          "style": {},
+          "data": {}
+        }
+      ]
+    }
+  ]
+}

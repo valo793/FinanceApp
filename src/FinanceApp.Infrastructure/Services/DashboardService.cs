@@ -94,10 +94,13 @@ public sealed class DashboardService(FinanceDbContext dbContext, PortfolioHistor
             waterfall.Add(Step("Outros movimentos", other));
         waterfall.Add(new() { Label = "Final", Value = netWorth, Type = "end" });
 
+        var projected = netWorth + Sum(planned, TransactionTypes.Income) - Sum(planned, TransactionTypes.Expense);
         return new DashboardOverviewDto
         {
             CurrentBalance = netWorth,
-            ProjectedBalance = netWorth + Sum(planned, TransactionTypes.Income) - Sum(planned, TransactionTypes.Expense),
+            ProjectedBalance = projected,
+            AvailableBalance = netWorth - invested,
+            ProjectedAvailableBalance = projected - invested,
             MonthIncome = income,
             MonthExpenses = expenses,
             NetResult = income - expenses,

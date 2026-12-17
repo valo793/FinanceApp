@@ -20,15 +20,35 @@ dotnet publish .\src\FinanceApp.Desktop\FinanceApp.Desktop.csproj -c Release -r 
 
 ### Backend, database and analytics
 
-- Plan, decisions and open questions: `docs/plans/analytics-charts-plan.md`. Only the user deploys; their guide is `deploy/analytics/DEPLOY.md`.
+- Plan, decisions and open questions: `docs/plans/analytics-charts-plan.md`. Only the user deploys; their guides are `deploy/analytics/DEPLOY.md` (first deploy) and `deploy/analytics/ATUALIZAR-IMAGENS.md` (new images, no migration).
 - Local PostgreSQL, for rehearsals and integration tests only: `pwsh tools/devdb/devdb.ps1 start|stop|status|reset`. It listens on 127.0.0.1:55432 and lives in `%USERPROFILE%\FinanceApp-devdb`; to remove it, stop it and delete that folder.
 - Integration tests are skipped unless `FINANCEAPP_TEST_PG` is set: `$env:FINANCEAPP_TEST_PG='Host=127.0.0.1;Port=55432;Username=postgres'; dotnet test tests/FinanceApp.IntegrationTests`. They create and drop their own databases and refuse a non-loopback host.
 - After changing a migration, regenerate `deploy/analytics/*.sql` (idempotent scripts) and rehearse them. `dotnet-ef` is not installed here.
 - Positions come only from `PositionLedger` (confirmed transactions plus `investment_events`). Code that sets quantity or average price directly must call `AddMissingPositionEventAsync`, or the next transaction erases the change.
 - Calculations are pure code in `FinanceApp.Domain/Analytics`; `AnalyticsService` only loads, combines and rounds. Returns are fractions (0.0062 = 0.62%).
+- Yahoo has no cryptocurrency in reais: `YahooFinancePriceService` answers `XXX-BRL` with `XXX-USD` times the dollar of the day. Every caller gets the converted price.
 - The API must keep working with the desktop version already installed: only add endpoints and optional fields.
+- The desktop reads every page of `transactions` (the API gives at most 100). Lançamentos KPIs come from `dashboards/overview?from&to`, the Recorrências calendar from `recurring/occurrences` (with an older API, `RecurrenceDates` works them out). An account with entries, recurrences or assets cannot be deleted, only deactivated.
+
+### Analytics UI
+
+- Views in `Controls/Analytics/` (built in C# from `Parts`, base `AnalyticsView`), charts in `Controls/Charts/` (`TrendChart`, `BarChart` on `ChartSurface`), tabs in `Controls/OrganicTabs.cs`. Dashboard hosts Visão geral and Projeções; Investimentos hosts Performance, Comparativos and Watchlist.
+- Legends are colour marks from `Parts.Legend`/`Parts.Swatch` with neutral text; never write a colour's name. `OrganicTabs` must be a direct child of the Grid that holds its panel, or the panel's border shows under the selected tab.
+- Format figures with `AnalyticsText` (no-break spaces, hidden values). Wrap running text in `AnalyticsText.Prose`.
+- `AssetChart` is the monthly chart of every asset detail. It draws market quotes or the return of an indexed asset, never the `candlesticks` answer of an asset without a ticker (the API interpolates it). With an API older than the conversion of `XXX-BRL` crypto, it does that conversion itself.
+- With an API that lacks `/analytics`, the views show an error card and the Watchlist falls back to the plain list. Keep that working.
+
+### Dashboard Studio (customizable dashboards)
+
+- Code in `Studio/` (host split in `StudioHost.*.cs`), pure model in `Studio/Model/` (grid engine, history, catalog, styles, JSON), tested in `tests/FinanceApp.UnitTests/Studio/`. Evidence per stage in `docs/design/validation/studio/ds01…ds05`.
+- Widget kind ids (`WidgetCatalog`) and style keys (`PropertySchema`) are stored in users' layout files: never rename one. Layout files are versioned (`LayoutJson`, format `financeapp.dashboard-studio`), hold no figures or credentials, and live in `%LOCALAPPDATA%\FinanceApp\studio\<hash of the JWT sub>\<screen>.json`.
+- Styling goes through `StyleApplier`, which stores each element's original value (attached property) so undo restores it. Appearance changes never fetch; a widget's own data filters (`data.*`, `data.scope=local`) do.
+- Probe commands: `probe:studio:<cmd>` (see `StudioHost.Probe.cs`). '#' starts a comment in the probe file: pass colours as bare hex, and select duplicates (`kind#2`) through commands that act on the selection. `closewindow:` in the capture script closes the window through UIA.
 
 ### Visual validation
+
+- Synthetic data, DEBUG only: `python tools/desktop/make-fixture.py` makes a folder of API answers; pass it as `-Fixture <dir>` to the capture script. It replaces the API and moves the app's local files into `<dir>/appdata`, so the saved session and preferences stay untouched. `FINANCEAPP_FIXTURE_DELAY=<ms>` shows loading states.
+- `scroll:<percent>` scrolls the page; `probe:chart:<index>` shows every chart's tooltip and `probe:chart:` hides it. Figures contain U+00A0, so names such as "+ R$ 510" need it in `invoke:`.
 
 - `tools/desktop/Capture-FinanceAppWindow.ps1 -Executable <exe> -Width 1280 -Height 720 -OutDir <dir> -Steps 'wait:6000','invoke:Transações','shot:name'`
   - Drives the app **only through UI Automation** (`invoke:`, `toggle:`, `expand:`, `focus:` by automation name). Never add synthetic mouse/keyboard input — it lands in whatever window the user has focused.

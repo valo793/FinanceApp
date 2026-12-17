@@ -350,7 +350,7 @@ public sealed partial class LoginPage : Page
         if (string.IsNullOrWhiteSpace(name)) return;
         try
         {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FinanceApp");
+            var dir = AppData.Folder;
             Directory.CreateDirectory(dir);
             File.WriteAllText(Path.Combine(dir, "profile.json"), JsonSerializer.Serialize(new { displayName = name.Trim() }));
         }

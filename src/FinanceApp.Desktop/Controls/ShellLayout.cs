@@ -51,6 +51,13 @@ public static class ShellLayout
         var top = compact ? CompactTopReserve : tall ? 114 : TopReserve;
         var bottom = GetIgnoreDock(element) ? side : (compact ? CompactBottomReserve : tall ? 172 : BottomReserve);
         var padding = new Thickness(side, top, side, bottom);
+        if (element is Grid { Children: [ScrollViewer { Content: Grid content }, ..] } shell)
+        {
+            // Scrolling page: the content runs under the dock and leaves its band free at the end.
+            shell.Padding = new Thickness(0, top, 0, 0);
+            content.Padding = new Thickness(side, 0, side, bottom);
+            return;
+        }
         switch (element)
         {
             case Grid grid: grid.Padding = padding; break;

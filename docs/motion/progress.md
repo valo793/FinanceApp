@@ -100,3 +100,12 @@ same algorithms (`Controls/MotionFx.cs`, `PointerFx.cs`, `SuccessMark.cs`; FxLay
 - Fixed during validation: Magnetic `StopAnimation` crash on page unload; ComboBox chevron rotation crash (E_ACCESSDENIED).
 - Capture tool: bursts now composite popup windows (dropdown lists, tooltips).
 - Evidence: `evidence/r4/` (Completo strips and crops, `reduzido-*` for Reduced).
+
+## Round 5 — analytics screens (12/12)
+
+- Charts draw once when first shown, then morph from the old scale to the new one on a toggle or a filter. No ambient loop.
+- `MotionFx.TrackSwap` takes the page's `ScrollViewer`: it returns the page to the top, and the leaving panel stays between the tabs
+  and the dock. Before, it covered the tab labels when the header grew, and the top bar when the page was scrolled.
+- Reduzido fades only. Desativado shows the final state in the first captured frame.
+- `probe:hittest` with a detail dialog open: every button is the topmost target.
+- Evidence: `evidence/analytics/`.

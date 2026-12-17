@@ -64,11 +64,25 @@ public partial class TransactionsViewModel
     partial void OnHideValuesChanged(bool value) => RebuildRows();
 
     private const string Masked = "R$ —";
+
+    partial void OnTotalsChanged(PeriodTotals? value) => ShowTotals();
+
+    private void ShowTotals()
+    {
+        // Only totals of the period on screen; until they arrive (or when the server failed) the cards show a dash.
+        var (from, to) = TotalsPeriod(SelectedMonth, AllTransactions.Select(t => t.CompetenceDate), DateOnly.FromDateTime(DateTime.Today));
+        var known = Totals is { } t && t.From == from && t.To == to ? Totals : null;
+        IncomeTotalText = HideValues || known is null ? Masked : known.Income.ToString("C2", PtBr);
+        ExpenseTotalText = HideValues || known is null ? Masked : known.Expenses.ToString("C2", PtBr);
+        var result = known is null ? 0m : known.Income - known.Expenses;
+        ResultTotalText = HideValues || known is null ? Masked : (result < 0 ? "– " : "") + Math.Abs(result).ToString("C2", PtBr);
+        OnPropertyChanged(nameof(IncomeTotalText));
+        OnPropertyChanged(nameof(ExpenseTotalText));
+        OnPropertyChanged(nameof(ResultTotalText));
+    }
     partial void OnFilteredTransactionsChanged(ObservableCollection<TransactionDto> value) => RebuildRows();
 
     private static string Capitalize(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0], PtBr) + s[1..];
-
-    private static decimal Amount(TransactionDto t) => t.AmountActual ?? t.AmountExpected ?? 0m;
 
     private static bool IsType(TransactionDto t, string type) => string.Equals(t.TransactionType, type, StringComparison.OrdinalIgnoreCase);
 
@@ -103,18 +117,11 @@ public partial class TransactionsViewModel
             Rows.Add(ToRow(t));
         }
 
-        // KPIs follow the month scope (not the type/text filters), like the Figma header cards.
-        var scoped = AllTransactions.Where(InMonth).ToList();
-        var income = scoped.Where(t => IsType(t, "income")).Sum(Amount);
-        var expense = scoped.Where(t => IsType(t, "expense")).Sum(Amount);
-        var result = income - expense;
-        IncomeTotalText = HideValues ? Masked : income.ToString("C2", PtBr);
-        ExpenseTotalText = HideValues ? Masked : expense.ToString("C2", PtBr);
-        ResultTotalText = HideValues ? Masked : (result < 0 ? "– " : "") + Math.Abs(result).ToString("C2", PtBr);
-
-        OnPropertyChanged(nameof(IncomeTotalText));
-        OnPropertyChanged(nameof(ExpenseTotalText));
-        OnPropertyChanged(nameof(ResultTotalText));
+        // KPIs follow the month scope (not the type/text filters), like the Figma header cards. They are the server's
+        // figures for that period (confirmed entries only, as on the Dashboard), never a sum of the rows (FI16).
+        var (from, to) = TotalsPeriod(SelectedMonth, AllTransactions.Select(t => t.CompetenceDate), DateOnly.FromDateTime(DateTime.Today));
+        _ = LoadTotalsAsync(from, to);
+        ShowTotals();
         OnPropertyChanged(nameof(MonthLabel));
         OnPropertyChanged(nameof(EyebrowText));
         OnPropertyChanged(nameof(TypeFilterLabel));
@@ -127,9 +134,12 @@ public partial class TransactionsViewModel
 
     private TransactionRow ToRow(TransactionDto t)
     {
-        // TransactionDto carries no category id, so the column shows the movement kind.
-        // See docs/design/divergence-matrix.md (Transações / Categoria).
-        var category = t.InvestmentId is not null ? "Investimentos"
+        // The category's name when the API sends it (FI16); otherwise, and for entries without one, the movement kind.
+        var named = t.ExpenseCategoryId is { } e ? ExpenseCategories.FirstOrDefault(c => c.Id == e)?.Name
+            : t.IncomeCategoryId is { } i ? IncomeCategories.FirstOrDefault(c => c.Id == i)?.Name
+            : null;
+        var category = named is not null ? named
+            : t.InvestmentId is not null ? "Investimentos"
             : IsType(t, "income") ? "Receita"
             : IsType(t, "expense") ? "Despesa"
             : IsType(t, "transfer") ? "Transferência"

@@ -76,40 +76,35 @@ public partial class RecurringViewModel(ApiClient apiClient) : ObservableObject
             var templates = await apiClient.GetRecurringTransactionsAsync();
             Templates = templates;
             
-            var list = new List<PlannedOccurrence>();
-            // Load occurrences from 1 month before current month to 2 months after to cover the visible grid bounds
+            // From 1 month before the month shown to 2 months after, to cover the visible grid.
             var startRange = DateOnly.FromDateTime(currentMonthDate.AddMonths(-1));
             var limitDate = DateOnly.FromDateTime(currentMonthDate.AddMonths(2));
-            
-            foreach (var template in templates)
-            {
-                if (template.IsPaused || !template.IsActive) continue;
-                
-                foreach (var date in FinanceApp.Desktop.Services.RecurrenceDates.Upcoming(template, limitDate, max: 150))
+            var byId = templates.ToDictionary(x => x.Id);
+
+            // The server's schedule (FI16, finding F11). An older API lacks the route: the same rule, worked out here.
+            var dates = await apiClient.GetRecurringOccurrencesAsync(startRange, limitDate)
+                ?? RecurrenceDates.Occurrences(templates, startRange, limitDate);
+            var list = dates
+                .Where(x => byId.ContainsKey(x.RecurringId))
+                .Select(x => new PlannedOccurrence
                 {
-                    if (date >= startRange)
+                    TemplateId = x.RecurringId,
+                    Description = x.Description,
+                    TransactionKind = x.TransactionKind,
+                    PlannedDate = x.Date,
+                    Amount = x.Amount,
+                    FrequencyText = byId[x.RecurringId].Frequency switch
                     {
-                        list.Add(new PlannedOccurrence
-                        {
-                            TemplateId = template.Id,
-                            Description = template.Description,
-                            TransactionKind = template.TransactionKind,
-                            PlannedDate = date,
-                            Amount = template.DefaultAmount,
-                            FrequencyText = template.Frequency switch
-                            {
-                                "daily" => "Diário",
-                                "weekly" => "Semanal",
-                                "biweekly" => "Quinzenal",
-                                "monthly" => "Mensal",
-                                "yearly" => "Anual",
-                                _ => template.Frequency
-                            }
-                        });
+                        "daily" => "Diário",
+                        "weekly" => "Semanal",
+                        "biweekly" => "Quinzenal",
+                        "monthly" => "Mensal",
+                        "yearly" => "Anual",
+                        var other => other
                     }
-                }
-            }
-            
+                })
+                .ToList();
+
             Occurrences = new ObservableCollection<PlannedOccurrence>(list.OrderBy(x => x.PlannedDate));
             OnPropertyChanged(nameof(CurrentMonth));
             GenerateCalendarDays();

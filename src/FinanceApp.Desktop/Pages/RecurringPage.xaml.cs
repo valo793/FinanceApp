@@ -336,11 +336,14 @@ public sealed partial class RecurringPage : Page
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(border, $"{o.Description}, {Money(o.Amount)}, {o.FrequencyText}");
 
         var menu = new MenuFlyout();
+        var edit = new MenuFlyoutItem { Text = "Editar recorrência", Icon = new FontIcon { Glyph = "\uE70F" } };
+        edit.Click += async (_, _) => await EditAsync(o.TemplateId);
+        menu.Items.Add(edit);
         var pause = new MenuFlyoutItem { Text = "Pausar recorrência", Icon = new FontIcon { Glyph = "" } };
         pause.Click += async (_, _) => await PauseAsync(o.TemplateId, o.Description);
         menu.Items.Add(pause);
         border.ContextFlyout = menu;
-        ToolTipService.SetToolTip(border, "Clique com o botão direito para pausar");
+        ToolTipService.SetToolTip(border, "Clique com o botão direito para editar ou pausar");
         return border;
     }
 
@@ -461,6 +464,46 @@ public sealed partial class RecurringPage : Page
             ("yearly", _) => $"A cada {n} anos",
             _ => t.Frequency
         };
+    }
+
+    /// <summary>Changes a recurrence (FI16). Its interval, end date and currency are kept: the dialog does not show them.</summary>
+    public async Task EditAsync(Guid id)
+    {
+        if (ViewModel.Templates.FirstOrDefault(x => x.Id == id) is not { } template) return;
+        try
+        {
+            var api = App.Host.Services.GetRequiredService<ApiClient>();
+            var accounts = (await api.GetAccountsAsync()).Where(a => a.IsActive || a.Id == template.AccountId).ToList();
+            var expense = await api.GetExpenseCategoriesAsync();
+            var income = await api.GetIncomeCategoriesAsync();
+
+            var dialog = new AddRecurringDialog(accounts, expense, income) { XamlRoot = XamlRoot };
+            dialog.LoadForEdit(template);
+            if (await dialog.ShowSafelyAsync(this) != ContentDialogResult.Primary) return;
+
+            await api.UpdateRecurringTransactionAsync(id, new UpdateRecurringRequest
+            {
+                TransactionKind = dialog.TransactionKind,
+                AccountId = dialog.AccountId,
+                ExpenseCategoryId = dialog.TransactionKind == "expense" ? dialog.CategoryId : null,
+                IncomeCategoryId = dialog.TransactionKind == "income" ? dialog.CategoryId : null,
+                Description = dialog.Description,
+                Frequency = dialog.Frequency,
+                IntervalValue = template.IntervalValue,
+                StartDate = dialog.StartDate,
+                EndDate = template.EndDate,
+                DefaultAmount = dialog.DefaultAmount,
+                AutoConfirm = dialog.AutoConfirm,
+                CurrencyCode = template.CurrencyCode,
+                LockVersion = template.LockVersion
+            });
+            App.Host.Services.GetRequiredService<InfoBarService>().Success("Recorrência atualizada.");
+            await ViewModel.LoadCommand.ExecuteAsync(null);
+        }
+        catch (Exception ex)
+        {
+            ViewModel.ErrorMessage = ex.Message;
+        }
     }
 
     private async void AddRecurring_Click(object sender, RoutedEventArgs e) => await OpenCreateAsync();

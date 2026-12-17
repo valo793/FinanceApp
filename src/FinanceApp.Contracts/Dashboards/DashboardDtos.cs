@@ -8,6 +8,10 @@ public sealed class DashboardOverviewDto
     public decimal MonthExpenses { get; init; }
     public decimal NetResult { get; init; }
     public decimal InvestedNetWorth { get; init; }
+    /// <summary>Cash in the counted accounts: <see cref="CurrentBalance"/> without the investments. Absent from older APIs.</summary>
+    public decimal? AvailableBalance { get; init; }
+    /// <summary><see cref="AvailableBalance"/> after the planned entries of the period. Absent from older APIs.</summary>
+    public decimal? ProjectedAvailableBalance { get; init; }
     public int PendingRecurrences { get; init; }
     public int CriticalAlerts { get; init; }
     public IReadOnlyCollection<CategoryAmountDto> ExpenseByCategory { get; init; } = [];

@@ -100,6 +100,8 @@ public sealed partial class DialogFrame : UserControl
         set => CancelButton.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    public string CancelText { set => CancelButton.Content = value; }
+
     public bool IsPrimaryEnabled
     {
         get => PrimaryButton.IsEnabled;

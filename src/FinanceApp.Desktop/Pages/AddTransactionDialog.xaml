@@ -85,6 +85,23 @@
                     </StackPanel>
                 </Grid>
 
+                <Grid x:Name="CostFields" Margin="0,20,0,0" ColumnSpacing="16" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="8">
+                        <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Taxas (R$)" />
+                        <NumberBox x:Name="FeesInput" Minimum="0" PlaceholderText="0,00" SpinButtonPlacementMode="Hidden" AutomationProperties.Name="Taxas" ValueChanged="OnBuySellFieldsChanged"
+                                   ToolTipService.ToolTip="Corretagem, emolumentos e outras taxas da nota." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="8">
+                        <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Impostos (R$)" />
+                        <NumberBox x:Name="TaxesInput" Minimum="0" PlaceholderText="0,00" SpinButtonPlacementMode="Hidden" AutomationProperties.Name="Impostos" ValueChanged="OnBuySellFieldsChanged"
+                                   ToolTipService.ToolTip="Imposto de renda retido ou pago nesta operação." />
+                    </StackPanel>
+                </Grid>
+
                 <TextBlock x:Name="OriginEyebrow" Margin="0,26,0,0" Style="{StaticResource FaEyebrowText}" FontSize="11" Text="02 / ORIGEM" />
                 <TextBlock Margin="0,20,0,8" Style="{StaticResource FaLabelText}" FontSize="14" Text="Conta *" />
                 <ComboBox x:Name="AccountInput" PlaceholderText="Selecionar conta" DisplayMemberPath="Name" SelectedValuePath="Id" AutomationProperties.Name="Conta" />

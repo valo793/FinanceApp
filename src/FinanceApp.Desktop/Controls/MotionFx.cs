@@ -394,22 +394,27 @@ public static class MotionFx
     // The outgoing content is a bitmap of the host taken just before the swap; the host itself carries
     // the incoming content, clipped to its own bounds while it travels.
 
-    private static readonly ConditionalWeakTable<FrameworkElement, Grid> Tracks = new();
+    private static readonly ConditionalWeakTable<FrameworkElement, FrameworkElement> Tracks = new();
 
-    public static async void TrackSwap(FrameworkElement host, Action swap, int direction, int d = PageTransition)
+    /// <summary>Height of the floating dock and its margin, from the bottom of the window.</summary>
+    public const double DockBand = 96;
+
+    /// <param name="scroller">The page that holds a host taller than the window, in a Grid shared with its tabs. It returns to the top, and the leaving panel travels under the tabs and the dock.</param>
+    public static async void TrackSwap(FrameworkElement host, Action swap, int direction, int d = PageTransition, ScrollViewer? scroller = null)
     {
         var layer = Layer;
         if (layer is null || !Motion.AnimationsEnabled || host.ActualWidth <= 0 || host.XamlRoot is null)
         {
             swap();
+            scroller?.ChangeView(null, 0, null, disableAnimation: true);
             if (Motion.FadesEnabled && !Motion.AnimationsEnabled) FadeIn(host);
             return;
         }
-        if (Tracks.TryGetValue(host, out var running)) { layer.Children.Remove(running); Tracks.Remove(host); }
+        if (Tracks.TryGetValue(host, out var running)) { Detach(running); Tracks.Remove(host); }
 
         var rtb = new RenderTargetBitmap();
         try { await rtb.RenderAsync(host); }
-        catch (Exception) { swap(); return; }
+        catch (Exception) { swap(); scroller?.ChangeView(null, 0, null, disableAnimation: true); return; }
 
         var w = (float)host.ActualWidth;
         var hh = (float)host.ActualHeight;
@@ -422,10 +427,38 @@ public static class MotionFx
         };
         var shot = new Image { Source = rtb, Width = w, Height = hh, Stretch = Stretch.Fill };
         box.Children.Add(shot);
-        layer.Children.Add(box);
-        Tracks.AddOrUpdate(host, box);
+        // Beside the host the bitmap stays below the tabs, which hide the panel's top line under the selected one; the
+        // window's layer is above everything. The canvas takes no space, whatever the height of the leaving panel.
+        var page = scroller is null ? null : host.Parent as Grid;
+        FrameworkElement carrier = box;
+        if (page is null)
+        {
+            layer.Children.Add(box);
+        }
+        else
+        {
+            carrier = new Canvas { IsHitTestVisible = false, Children = { box } };
+            Grid.SetRow(carrier, Grid.GetRow(host));
+            page.Children.Add(carrier);
+        }
+        Tracks.AddOrUpdate(host, carrier);
 
         swap();
+
+        // The swap may move the host (a header with one more line): the leaving bitmap rides at the new height.
+        host.UpdateLayout();
+        var top = host.TransformToVisual(layer).TransformPoint(new Point(0, 0)).Y;
+        box.Margin = new Thickness(origin.X, top, 0, 0);
+        if (scroller is { Content: UIElement content } && page is not null)
+        {
+            // The new panel starts at the top of the page. The bitmap keeps the rows that were on screen and is cut
+            // to the area below the tabs and above the dock.
+            var settled = scroller.TransformToVisual(layer).TransformPoint(new Point(0, 0)).Y + host.TransformToVisual(content).TransformPoint(new Point(0, 0)).Y;
+            var bottom = host.XamlRoot.Size.Height - DockBand;
+            box.Margin = new Thickness(0, top - settled, 0, 0);
+            box.Clip.Rect = new Rect(0, Math.Max(0, settled - top), w, Math.Max(0, bottom - Math.Max(settled, top)));
+            scroller.ChangeView(null, 0, null, disableAnimation: true);
+        }
 
         var dir = direction >= 0 ? 1f : -1f;
         var hv = ElementCompositionPreview.GetElementVisual(host);
@@ -447,11 +480,13 @@ public static class MotionFx
         batch.End();
         batch.Completed += (_, _) =>
         {
-            layer.Children.Remove(box);
-            if (Tracks.TryGetValue(host, out var b) && b == box) Tracks.Remove(host);
+            Detach(carrier);
+            if (Tracks.TryGetValue(host, out var b) && b == carrier) Tracks.Remove(host);
             if (hv.Clip == clip) hv.Clip = null;
         };
     }
+
+    private static void Detach(FrameworkElement element) => (element.Parent as Panel)?.Children.Remove(element);
 
     // ───────────────────────── Shared Highlight ─────────────────────────
     // Reference (page transition "shared"): a pink tile labelled "<PAGE> ↗" grows from the card's rectangle

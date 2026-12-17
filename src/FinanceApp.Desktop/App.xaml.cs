@@ -17,10 +17,10 @@ public partial class App : Application
         .CreateDefaultBuilder()
         .ConfigureServices((_, services) =>
         {
-            services.AddSingleton(_ => new Services.SessionStorage(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FinanceApp")));
+            services.AddSingleton(_ => new Services.SessionStorage(Services.AppData.Folder));
             services.AddSingleton<Services.ApiClient>();
             services.AddSingleton(sp => new Services.CacheService(
-                Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FinanceApp"), "Cache"), () => sp.GetRequiredService<Services.ApiClient>().AccessToken));
+                Path.Combine(Services.AppData.Folder, "Cache"), () => sp.GetRequiredService<Services.ApiClient>().AccessToken));
             services.AddSingleton<Services.InfoBarService>();
             services.AddSingleton<Services.SessionScope>();
             services.AddSingleton<ViewModels.LoginViewModel>();

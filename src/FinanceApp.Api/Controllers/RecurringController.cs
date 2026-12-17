@@ -19,6 +19,11 @@ public sealed class RecurringController(IRecurringService recurringService, ICur
         return Ok(result);
     }
 
+    /// <summary>The dates the running recurrences will create entries on. Added in FI16; older desktops never call it.</summary>
+    [HttpGet("occurrences")]
+    public async Task<IActionResult> Occurrences([FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken cancellationToken) =>
+        Ok(await recurringService.OccurrencesAsync(currentUser.UserId, from, to, cancellationToken));
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken)
     {
