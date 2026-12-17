@@ -34,6 +34,16 @@ internal static class Details
         return await dialog.ShowSafelyAsync(owner) == ContentDialogResult.Primary && action is not null;
     }
 
+    /// <summary>How the income tax was estimated and when it falls; empty for assets without it.</summary>
+    internal static string TaxNote(IncomeTaxDto? tax)
+    {
+        if (tax is null) return "";
+        var note = " IR pela tabela regressiva, como se você resgatasse tudo hoje (cada aplicação conta da sua data).";
+        if (tax.NextRateCut is { } cut && tax.NextRate is { } rate)
+            note += $" A alíquota cai para {(rate * 100).ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}% em {cut.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}.";
+        return note;
+    }
+
     public static async Task ShowAssetAsync(FrameworkElement owner, Guid id, string name, int months, bool hide)
     {
         try
@@ -55,9 +65,15 @@ internal static class Details
             if (months != 1)
             {
                 Add(window, period);
-                lines.Add(new($"{window} · taxas e impostos", AnalyticsText.Money(period.Costs, hide)));
+                lines.Add(new($"{window} · taxas e impostos pagos", AnalyticsText.Money(period.Costs, hide)));
             }
-            if (asset is not null) lines.Add(new("Valor atual", AnalyticsText.Money(asset.Value, hide)));
+            if (asset is not null) lines.Add(new(asset.Tax is null ? "Valor atual" : "Valor atual (bruto)", AnalyticsText.Money(asset.Value, hide)));
+            if (asset?.Tax is { } tax)
+            {
+                lines.Add(new("IR estimado no resgate", AnalyticsText.Money(tax.IncomeTax, hide)));
+                if (tax.Iof > 0) lines.Add(new("IOF (menos de 30 dias)", AnalyticsText.Money(tax.Iof, hide)));
+                lines.Add(new("Valor líquido de impostos", AnalyticsText.Money(tax.NetValue, hide)));
+            }
 
             var source = asset?.PriceSource switch
             {
@@ -66,7 +82,7 @@ internal static class Details
                 "unavailable" => " Sem cotação disponível para este ativo.",
                 _ => ""
             };
-            var note = $"{AnalyticsText.Capitalize(AnalyticsText.MonthName(result.To))}: {AnalyticsText.SignedMoney(month.Realized, hide)} realizado em proventos e vendas, {AnalyticsText.SignedMoney(month.Unrealized, hide)} de variação não realizada.{source}";
+            var note = $"{AnalyticsText.Capitalize(AnalyticsText.MonthName(result.To))}: {AnalyticsText.SignedMoney(month.Realized, hide)} realizado em proventos e vendas, {AnalyticsText.SignedMoney(month.Unrealized, hide)} de variação não realizada.{source}{TaxNote(asset?.Tax)}";
             await ShowAsync(owner, "CARTEIRA REAL / DETALHE", name,
                 asset is null ? "Sem posição no período" : $"{AnalyticsText.AssetType(asset.AssetType)} · {asset.Institution}", lines, note,
                 chart: item is null ? null : new AssetChart(item, months, hide));

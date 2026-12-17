@@ -3,7 +3,7 @@
 The figures are those of docs/design/figma/analytics. They exist only in the folder given here: DEBUG builds read it
 through FINANCEAPP_FIXTURE (see FixtureHandler.cs) and Release builds have no code for it.
 
-    python tools/desktop/make-fixture.py <folder> [full|empty|old-api]
+    python tools/desktop/make-fixture.py <folder> [full|empty|old-api|tax]
 """
 import json, os, sys, uuid
 from datetime import date, timedelta
@@ -69,6 +69,9 @@ ASSETS = [
     ("Ação Brisa", "BRSA3", "stock", "Corretora Sol", 7900, [40, -50, 200, 50, 70, 120, 0, 270, 160, 240, 200, -180], (-180, 0),
      [.2, -2.6, 2.1, -.8, 1.8, 2.6, -1.5, .5, -1.05, 1.4, 1.8, -2.25], (1120, 1180, 1100), .0204, 3),
 ]
+if kind == "tax":  # FI17: a CDB with the income tax a redemption today would pay.
+    ASSETS.append(("CDB Atlas", None, "cdb", "Banco Atlas", 10840, [70] * 12, (70, 0), [.8] * 12, (840, 840, 0), .084, 4))
+TAX = {"CDB Atlas": {"incomeTax": 147.0, "iof": 0.0, "netValue": 10693.0, "nextRateCut": "2027-01-20", "nextRate": .15}}
 WATCH = [("FII Estação", "ESTC11", "fii"), ("Horizonte 2035", "HRZN35", "tesouro"), ("Ação Rio Claro", "RCLR3", "stock")]
 
 
@@ -178,7 +181,7 @@ write("analytics/overview-6", overview | {"from": overview["months"][-6]["from"]
 
 assets = [] if empty else [{
     "investmentId": ident(a[0]), "name": a[0], "ticker": a[1], "assetType": a[2], "institution": a[3], "priceSource": "market", "value": a[4],
-    "period": period(*a[8], a[9], round((1 + a[9]) / 1.04 - 1, 4)), "returnRank": a[10], "months": points(a[7], a[5])} for a in ASSETS]
+    "period": period(*a[8], a[9], round((1 + a[9]) / 1.04 - 1, 4)), "returnRank": a[10], "months": points(a[7], a[5]), **({"tax": TAX[a[0]]} if a[0] in TAX else {})} for a in ASSETS]
 filters = {"assetTypes": sorted({a["assetType"] for a in assets}), "institutions": sorted({a["institution"] for a in assets}),
            "assets": [{k: a[k] for k in ("investmentId", "name", "assetType", "institution")} for a in assets]}
 performance = {
