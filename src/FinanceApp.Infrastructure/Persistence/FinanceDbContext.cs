@@ -24,6 +24,7 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
     public DbSet<InvestmentEvent> InvestmentEvents => Set<InvestmentEvent>();
     public DbSet<InvestmentPriceMark> InvestmentPriceMarks => Set<InvestmentPriceMark>();
     public DbSet<MarketPrice> MarketPrices => Set<MarketPrice>();
+    public DbSet<MarketSplit> MarketSplits => Set<MarketSplit>();
     public DbSet<IndexRate> IndexRates => Set<IndexRate>();
     public DbSet<MarketSyncState> MarketSyncStates => Set<MarketSyncState>();
     public DbSet<ProjectionSettings> ProjectionSettings => Set<ProjectionSettings>();

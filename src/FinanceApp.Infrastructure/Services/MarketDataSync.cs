@@ -124,7 +124,8 @@ public sealed class MarketDataSync(
     {
         var last = await dbContext.IndexRates.Where(x => x.IndexCode == index).MaxAsync(x => (DateOnly?)x.RefDate, cancellationToken);
         var start = new DateOnly(from.Year, from.Month, 1);
-        if (last is { } stored && state.CoveredFrom <= from)
+        // The IPCA is monthly, small and sometimes revised after the overlap: it is fetched whole every time.
+        if (last is { } stored && state.CoveredFrom <= from && index != IndexCodes.Ipca)
             start = stored.AddDays(-OverlapDays);
 
         var fetched = await rates.GetRatesAsync(index, start, today, cancellationToken);
@@ -145,13 +146,28 @@ public sealed class MarketDataSync(
         var last = await dbContext.MarketPrices.Where(x => x.Symbol == symbol).MaxAsync(x => (DateOnly?)x.PriceDate, cancellationToken);
         var start = last is { } stored && state.CoveredFrom <= from ? stored.AddDays(-OverlapDays) : from;
 
-        var fetched = await quotes.GetDailyPricesAsync(symbol, start, today, cancellationToken);
+        var series = await quotes.GetDailySeriesAsync(symbol, start, today, cancellationToken);
+        var fetched = series.Prices;
         var existing = await StoredSinceAsync(symbol, start, cancellationToken);
         if (start > from && fetched.Any(x => x.PriceDate < last && existing.TryGetValue(x.PriceDate, out var old) && WasRewritten(old, x)))
         {
             logger.LogInformation("History of {Symbol} was rewritten by the source, probably a split; fetching it again", symbol);
-            fetched = await quotes.GetDailyPricesAsync(symbol, from, today, cancellationToken);
+            series = await quotes.GetDailySeriesAsync(symbol, from, today, cancellationToken);
+            fetched = series.Prices;
             existing = await StoredSinceAsync(symbol, from, cancellationToken);
+        }
+
+        if (series.Splits.Count > 0)
+        {
+            var known = await dbContext.MarketSplits.Where(x => x.Symbol == symbol).ToDictionaryAsync(x => x.ExDate, cancellationToken);
+            foreach (var split in series.Splits)
+            {
+                if (known.TryGetValue(split.ExDate, out var current))
+                    current.Update(split.Factor);
+                else
+                    dbContext.MarketSplits.Add(split);
+                known[split.ExDate] = split;
+            }
         }
 
         if (fetched.Count == 0 && last is null)

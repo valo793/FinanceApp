@@ -81,6 +81,35 @@ public sealed class MarketDataSyncTests
     }
 
     [PostgresFact]
+    public async Task A_revised_ipca_month_older_than_the_overlap_is_updated()
+    {
+        await using var database = await MigratedAsync();
+        await SyncAsync(database);
+
+        var october = new DateOnly(2026, 10, 1);
+        _rates.Revised[(IndexCodes.Ipca, october)] = 0.0099m;
+        _clock.UtcNow = _clock.UtcNow.AddHours(7);
+        await SyncAsync(database);
+
+        await using var db = database.CreateContext();
+        (await db.IndexRates.SingleAsync(x => x.IndexCode == IndexCodes.Ipca && x.RefDate == october)).Rate.Should().Be(0.0099m);
+    }
+
+    [PostgresFact]
+    public async Task Splits_published_by_the_source_are_stored_once()
+    {
+        await using var database = await MigratedAsync();
+        _quotes.Splits.Add(new MarketSplit("PETR4.SA", new DateOnly(2026, 12, 8), 2m));
+        await SyncAsync(database);
+        _clock.UtcNow = _clock.UtcNow.AddHours(7);
+        await SyncAsync(database);
+
+        await using var db = database.CreateContext();
+        (await db.MarketSplits.Select(x => new { x.Symbol, x.ExDate, x.Factor }).ToListAsync())
+            .Should().ContainSingle().Which.Should().Be(new { Symbol = "PETR4.SA", ExDate = new DateOnly(2026, 12, 8), Factor = 2m });
+    }
+
+    [PostgresFact]
     public async Task An_older_operation_extends_the_history_backwards_without_waiting()
     {
         await using var database = await MigratedAsync();
@@ -146,29 +175,32 @@ public sealed class MarketDataSyncTests
         public List<(string Symbol, DateOnly From)> Requests { get; } = [];
         public HashSet<string> Failing { get; } = [];
         public Dictionary<string, decimal> Factor { get; } = [];
+        public List<MarketSplit> Splits { get; } = [];
 
-        public Task<IReadOnlyList<MarketPrice>> GetDailyPricesAsync(string symbol, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+        public Task<MarketSeries> GetDailySeriesAsync(string symbol, DateOnly from, DateOnly to, CancellationToken cancellationToken)
         {
             Requests.Add((symbol, from));
             if (Failing.Contains(symbol))
                 throw new HttpRequestException("down");
             var price = 100m * Factor.GetValueOrDefault(symbol, 1m);
             var currency = symbol == "^GSPC" ? "USD" : "BRL";
-            return Task.FromResult<IReadOnlyList<MarketPrice>>(
-                Days(from, to).Select(day => new MarketPrice(symbol, day, price, price, price, price, 1, currency)).ToList());
+            return Task.FromResult(new MarketSeries(
+                Days(from, to).Select(day => new MarketPrice(symbol, day, price, price, price, price, 1, currency)).ToList(),
+                Splits.Where(x => x.Symbol == symbol && x.ExDate >= from && x.ExDate <= to).Select(x => new MarketSplit(x.Symbol, x.ExDate, x.Factor)).ToList()));
         }
     }
 
     private sealed class FakeRates : IIndexRateSource
     {
         public HashSet<string> Failing { get; } = [];
+        public Dictionary<(string Index, DateOnly Date), decimal> Revised { get; } = [];
 
         public Task<IReadOnlyList<IndexRate>> GetRatesAsync(string indexCode, DateOnly from, DateOnly to, CancellationToken cancellationToken)
         {
             if (Failing.Contains(indexCode))
                 throw new HttpRequestException("down");
             return Task.FromResult<IReadOnlyList<IndexRate>>(
-                Days(from, to).Where(x => indexCode != IndexCodes.Ipca || x.Day == 1).Select(x => new IndexRate(indexCode, x, 0.0005m)).ToList());
+                Days(from, to).Where(x => indexCode != IndexCodes.Ipca || x.Day == 1).Select(x => new IndexRate(indexCode, x, Revised.GetValueOrDefault((indexCode, x), 0.0005m))).ToList());
         }
     }
 }
