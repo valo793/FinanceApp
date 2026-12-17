@@ -1,6 +1,8 @@
 using FinanceApp.Contracts.Analytics;
 using FinanceApp.Contracts.Investments;
 using FinanceApp.Desktop.Controls.Charts;
+using FinanceApp.Desktop.Studio;
+using FinanceApp.Desktop.Studio.Model;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls.Primitives;
 
@@ -35,7 +37,27 @@ public sealed partial class WatchlistView : AnalyticsView
     /// <summary>Context menu of an asset.</summary>
     public Func<Guid, FlyoutBase?>? Menu { get; set; }
 
-    protected override IReadOnlyList<FrameworkElement> Build()
+    public override string Screen => Screens.Watchlist;
+
+    internal override IReadOnlyDictionary<string, string> FilterState
+    {
+        get
+        {
+            var state = new Dictionary<string, string> { ["data.period"] = _period.Saved ?? "12" };
+            if (_type.Saved is { } type) state["data.type"] = type;
+            if (_asset.Saved is { } asset) state["data.asset"] = asset;
+            return state;
+        }
+    }
+
+    internal override void LoadFilters(IReadOnlyDictionary<string, string> state)
+    {
+        _period.Load(state.GetValueOrDefault("data.period") ?? "12");
+        _type.Load(state.GetValueOrDefault("data.type"));
+        _asset.Load(state.GetValueOrDefault("data.asset"));
+    }
+
+    private protected override IReadOnlyList<StudioWidget[]> Build()
     {
         _guideCard.Body = Parts.Stack(11,
             Parts.Text("01  Confirmar série, liquidez e volatilidade", "FaBodyText", 14.5),
@@ -44,9 +66,9 @@ public sealed partial class WatchlistView : AnalyticsView
             Parts.Text("SEM DADOS SUFICIENTES: NÃO RANQUEAR.", "FaMicroText"));
         return
         [
-            Parts.Columns(Parts.ColumnGap, (1, _followed.Element), (1, _useful.Element), (1, _alerts.Element), (1, _short.Element)),
-            Parts.Columns(Parts.ColumnGap, (845, _chartCard.Element), (482, _alertsCard.Element)),
-            Parts.Columns(Parts.ColumnGap, (933, _rankingCard.Element), (394, _guideCard.Element))
+            [Widget("kpi.followed", _followed), Widget("kpi.useful", _useful), Widget("kpi.alerts", _alerts), Widget("kpi.short", _short)],
+            [Widget("chart.price", _chartCard, 845, _chart), Widget("card.alerts", _alertsCard, 482)],
+            [Widget("table.ranking", _rankingCard, 933), Widget("card.guide", _guideCard, 394)]
         ];
     }
 

@@ -1,5 +1,7 @@
 using FinanceApp.Contracts.Analytics;
 using FinanceApp.Desktop.Controls.Charts;
+using FinanceApp.Desktop.Studio;
+using FinanceApp.Desktop.Studio.Model;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -50,11 +52,34 @@ public sealed partial class ComparisonView : AnalyticsView
     private bool Cumulative => _span.SelectedIndex == 1;
     private bool Real => _basis.SelectedIndex == 1;
 
-    protected override IReadOnlyList<FrameworkElement> Build() =>
+    public override string Screen => Screens.Comparison;
+
+    internal override IReadOnlyDictionary<string, string> FilterState
+    {
+        get
+        {
+            var state = new Dictionary<string, string>();
+            _filters.Save(state);
+            state["data.span"] = _span.SelectedIndex.ToString();
+            state["data.basis"] = _basis.SelectedIndex.ToString();
+            return state;
+        }
+    }
+
+    internal override void LoadFilters(IReadOnlyDictionary<string, string> state)
+    {
+        _filters.Load(state);
+        _span.Set(state.GetValueOrDefault("data.span") == "0" ? 0 : 1);
+        _basis.Set(state.GetValueOrDefault("data.basis") == "1" ? 1 : 0);
+    }
+
+    internal override IReadOnlyCollection<string> PresentationKeys => ["data.span", "data.basis"];
+
+    private protected override IReadOnlyList<StudioWidget[]> Build() =>
     [
-        Parts.Columns(Parts.ColumnGap, (1, _portfolio.Element), (1, _cdi.Element), (1, _excess.Element), (1, _real.Element)),
-        Parts.Columns(Parts.ColumnGap, (845, _chartCard.Element), (482, _assetsCard.Element)),
-        Parts.Columns(Parts.ColumnGap, (678, _barsCard.Element), (650, _scoreCard.Element))
+        [Widget("kpi.portfolio", _portfolio), Widget("kpi.cdi", _cdi), Widget("kpi.excess", _excess), Widget("kpi.real", _real)],
+        [Widget("chart.benchmarks", _chartCard, 845, _chart), Widget("table.assets", _assetsCard, 482)],
+        [Widget("chart.monthly", _barsCard, 678, _bars), Widget("card.score", _scoreCard, 650)]
     ];
 
     protected override async Task FetchAsync(CancellationToken cancellationToken)

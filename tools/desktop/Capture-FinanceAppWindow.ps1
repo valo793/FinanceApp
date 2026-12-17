@@ -243,6 +243,11 @@ foreach ($step in $Steps) {
             if ($p.Current.VerticallyScrollable) { $p.SetScrollPercent(-1, [double]$arg) } else { 'page does not scroll' }
         }
         'focus' { (Find-Element $arg).SetFocus() }
+        'closewindow' {
+            # Asks the window to close, as its close button does (WindowPattern; no synthetic input).
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle($h)
+            $root.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+        }
         'shot' { Save-Shot $arg }
         'burst' { Save-Burst $arg }
         'probe' { $script:probeSeq++; [IO.File]::WriteAllText((Join-Path $OutDir 'probe.cmd'), "$arg#$script:probeSeq"); "probe $arg" }

@@ -28,6 +28,12 @@ public partial class SettingsViewModel(
 
     public string MfaButtonText => MfaEnabled ? "Desativar 2FA" : "Ativar 2FA";
 
+    /// <summary>
+    /// False until the saved preferences arrive. Saving before that would overwrite them with this screen's defaults,
+    /// so <see cref="SaveAsync"/> refuses.
+    /// </summary>
+    public bool PreferencesLoaded { get; private set; }
+
     partial void OnMfaEnabledChanged(bool value)
     {
         OnPropertyChanged(nameof(MfaButtonText));
@@ -49,6 +55,7 @@ public partial class SettingsViewModel(
                 ShowValuesOnStart = prefs.ShowValuesOnStart;
                 DefaultDashboardPeriod = prefs.DefaultDashboardPeriod;
             }
+            PreferencesLoaded = true;
             
             WindowMode = await sessionStorage.LoadWindowStateAsync();
 
@@ -65,9 +72,17 @@ public partial class SettingsViewModel(
         }
     }
 
+    /// <returns>Whether the server saved the preferences.</returns>
     [RelayCommand]
-    public async Task SaveAsync()
+    public async Task<bool> SaveAsync()
     {
+        if (!PreferencesLoaded)
+        {
+            ErrorMessage = "Suas configurações não carregaram, então nada foi salvo. Abra esta tela de novo e tente outra vez.";
+            infoBarService.Error(ErrorMessage);
+            return false;
+        }
+
         try
         {
             IsBusy = true;
@@ -92,17 +107,19 @@ public partial class SettingsViewModel(
             }
 
             infoBarService.Success("Configurações salvas com sucesso!");
+            return true;
         }
         catch (ConcurrencyConflictException ex)
         {
-            ErrorMessage = ex.Message;
             infoBarService.Warning(ex.Message);
             await LoadAsync();
+            return false;
         }
         catch (Exception ex)
         {
             ErrorMessage = ex.Message;
             infoBarService.Error($"Erro ao salvar configurações: {ex.Message}");
+            return false;
         }
         finally
         {
@@ -131,23 +148,24 @@ public partial class SettingsViewModel(
         }
     }
 
+    /// <returns>The recovery codes to show, or null when MFA was not enabled.</returns>
     [RelayCommand]
-    public async Task<bool> EnableMfaAsync(MfaEnableRequest request)
+    public async Task<IReadOnlyList<string>?> EnableMfaAsync(MfaEnableRequest request)
     {
         try
         {
             IsBusy = true;
             ErrorMessage = null;
-            await apiClient.EnableMfaAsync(request);
+            var codes = await apiClient.EnableMfaAsync(request);
             MfaEnabled = true;
             infoBarService.Success("Autenticação de Dois Fatores (MFA) ativada com sucesso!");
-            return true;
+            return codes;
         }
         catch (Exception ex)
         {
             ErrorMessage = ex.Message;
             infoBarService.Error($"Erro ao ativar MFA: {ex.Message}");
-            return false;
+            return null;
         }
         finally
         {

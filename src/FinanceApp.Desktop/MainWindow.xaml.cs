@@ -37,16 +37,35 @@ public sealed partial class MainWindow : Window
         ("settings", typeof(SettingsPage), "Configurações", "settings"),
     ];
 
+    private bool _closingChecked;
+
     public MainWindow()
     {
         InitializeComponent();
 
         ConfigureTitleBar();
+        // Closing the window with a dashboard edited and not saved asks first, as leaving the page does.
+        AppWindow.Closing += async (_, args) =>
+        {
+            if (_closingChecked || !Studio.StudioHost.AnyDirty) return;
+            args.Cancel = true;
+            if (!await Studio.StudioHost.LeaveAsync()) return;
+            _closingChecked = true;
+            Close();
+        };
         App.Host.Services.GetRequiredService<InfoBarService>().Register(ToastHost, GlobalInfoBar);
         _ = RestoreWindowModeAsync();
 
         MotionFx.Layer = FxLayer;
         ShowSignedOut();
+
+        // The server refused the session (expired or revoked): back to the login, saying why.
+        App.Host.Services.GetRequiredService<ApiClient>().SessionExpired += () => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_signedIn) return;
+            ShowSignedOut();
+            App.Host.Services.GetRequiredService<InfoBarService>().Warning("Sua sessão expirou. Entre de novo.");
+        });
 
         var loginVm = App.Host.Services.GetRequiredService<LoginViewModel>();
         // Success Morph on the login button, then the Split Curtain swaps the login screen for the app.
@@ -139,11 +158,28 @@ public sealed partial class MainWindow : Window
 
     private void ShowSignedOut()
     {
+        var wasSignedIn = _signedIn;
         _signedIn = false;
         App.Host.Services.GetRequiredService<DashboardViewModel>().ForgetValuesVisibility();
+        if (wasSignedIn) ForgetSignedOutPerson();
         ShellChrome.Visibility = Visibility.Collapsed;
         HidePalette();
         NavigateTo(typeof(LoginPage), clearHistory: true);
+    }
+
+    /// <summary>
+    /// Nothing of the person who left stays for the next one: their cached answers, their view models and the
+    /// pages the frame keeps alive (NavigationCacheMode) go, and a new frame takes the old one's place.
+    /// </summary>
+    private void ForgetSignedOutPerson()
+    {
+        _ = App.Host.Services.GetRequiredService<CacheService>().InvalidateAllAsync();
+        App.Host.Services.GetRequiredService<SessionScope>().Reset();
+        if (RootFrame.Parent is not Panel parent) return;
+        var fresh = new Frame { Background = RootFrame.Background };
+        fresh.Navigated += RootFrame_Navigated;
+        parent.Children[parent.Children.IndexOf(RootFrame)] = fresh;
+        RootFrame = fresh;
     }
 
     private void ShowSignedIn()
@@ -177,9 +213,15 @@ public sealed partial class MainWindow : Window
 
     // ───────────────────────── navigation & dock ─────────────────────────
 
-    private void NavigateTo(Type pageType, bool clearHistory = false)
+    private async void NavigateTo(Type pageType, bool clearHistory = false)
     {
         if (RootFrame.CurrentSourcePageType == pageType) return;
+        // A dashboard being edited is locked first; with unsaved changes the person chooses, and may stay.
+        if (!await Studio.StudioHost.LeaveAsync())
+        {
+            SelectDockItem(Destinations.FirstOrDefault(d => d.Page == RootFrame.CurrentSourcePageType).Tag);
+            return;
+        }
 
         // Pages run their own staggered entrance (Motion.Stagger) on Loaded; the frame's built-in
         // entrance transition would animate the same content twice with a different curve.
@@ -295,6 +337,9 @@ public sealed partial class MainWindow : Window
                     };
                     timer.Start();
                 }
+                break;
+            case "studio":
+                Studio.StudioHost.Visible?.RunProbe(arg);
                 break;
             case "chart":
                 // chart:<point> shows the tooltip of that point on every chart of the page; chart: hides it.

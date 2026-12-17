@@ -49,8 +49,32 @@ internal sealed class FilterPill<T>
     public void SetOptions(IReadOnlyList<FilterOption<T>> options)
     {
         _options = options;
+        if (_pending is not null && options.FirstOrDefault(x => Text(x.Value) == _pending) is { } pending)
+        {
+            Value = pending.Value;
+            _pending = null;
+        }
         if (!options.Any(IsChosen)) Value = options[0].Value;
         ShowValue();
+    }
+
+    private string? _pending;
+
+    private static string? Text(T value) => value is null ? null : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>The chosen value as text, for a widget's saved filters; null is the first ("all") option.</summary>
+    public string? Saved => Text(Value);
+
+    /// <summary>Chooses a saved value without raising a change. One the list doesn't offer yet is chosen when it does.</summary>
+    public void Load(string? text)
+    {
+        if (_options.FirstOrDefault(x => Text(x.Value) == text) is { } option)
+        {
+            Value = option.Value;
+            _pending = null;
+            ShowValue();
+        }
+        else _pending = text;
     }
 
     private void ShowValue()
@@ -135,6 +159,14 @@ internal sealed class Segmented
     public Border Element { get; }
 
     public int SelectedIndex { get; private set; }
+
+    /// <summary>Chooses without raising a change (a widget's saved filters).</summary>
+    public void Set(int index)
+    {
+        if (index == SelectedIndex || index is < 0 or > 1) return;
+        SelectedIndex = index;
+        Place(animate: false);
+    }
 
     private void Place(bool animate)
     {

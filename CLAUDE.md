@@ -37,6 +37,13 @@ dotnet publish .\src\FinanceApp.Desktop\FinanceApp.Desktop.csproj -c Release -r 
 - `AssetChart` is the monthly chart of every asset detail. It draws market quotes or the return of an indexed asset, never the `candlesticks` answer of an asset without a ticker (the API interpolates it). With an API older than the conversion of `XXX-BRL` crypto, it does that conversion itself.
 - With an API that lacks `/analytics`, the views show an error card and the Watchlist falls back to the plain list. Keep that working.
 
+### Dashboard Studio (customizable dashboards)
+
+- Code in `Studio/` (host split in `StudioHost.*.cs`), pure model in `Studio/Model/` (grid engine, history, catalog, styles, JSON), tested in `tests/FinanceApp.UnitTests/Studio/`. Evidence per stage in `docs/design/validation/studio/ds01…ds05`.
+- Widget kind ids (`WidgetCatalog`) and style keys (`PropertySchema`) are stored in users' layout files: never rename one. Layout files are versioned (`LayoutJson`, format `financeapp.dashboard-studio`), hold no figures or credentials, and live in `%LOCALAPPDATA%\FinanceApp\studio\<hash of the JWT sub>\<screen>.json`.
+- Styling goes through `StyleApplier`, which stores each element's original value (attached property) so undo restores it. Appearance changes never fetch; a widget's own data filters (`data.*`, `data.scope=local`) do.
+- Probe commands: `probe:studio:<cmd>` (see `StudioHost.Probe.cs`). '#' starts a comment in the probe file: pass colours as bare hex, and select duplicates (`kind#2`) through commands that act on the selection. `closewindow:` in the capture script closes the window through UIA.
+
 ### Visual validation
 
 - Synthetic data, DEBUG only: `python tools/desktop/make-fixture.py` makes a folder of API answers; pass it as `-Fixture <dir>` to the capture script. It replaces the API and moves the app's local files into `<dir>/appdata`, so the saved session and preferences stay untouched. `FINANCEAPP_FIXTURE_DELAY=<ms>` shows loading states.

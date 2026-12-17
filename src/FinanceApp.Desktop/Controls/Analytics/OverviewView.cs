@@ -1,5 +1,7 @@
 using FinanceApp.Contracts.Analytics;
 using FinanceApp.Desktop.Controls.Charts;
+using FinanceApp.Desktop.Studio;
+using FinanceApp.Desktop.Studio.Model;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -31,11 +33,17 @@ public sealed partial class OverviewView : AnalyticsView
         SetFilters([_period.Element]);
     }
 
-    protected override IReadOnlyList<FrameworkElement> Build() =>
+    public override string Screen => Screens.Overview;
+
+    internal override IReadOnlyDictionary<string, string> FilterState => new Dictionary<string, string> { ["data.period"] = _period.Saved ?? "12" };
+
+    internal override void LoadFilters(IReadOnlyDictionary<string, string> state) => _period.Load(state.GetValueOrDefault("data.period") ?? "12");
+
+    private protected override IReadOnlyList<StudioWidget[]> Build() =>
         [
-            Parts.Columns(Parts.ColumnGap, (1, _netWorth.Element), (1, _contributions.Element), (1, _gain.Element), (1, _real.Element)),
-            Parts.Columns(Parts.ColumnGap, (845, _worthCard.Element), (482, _monthCard.Element)),
-            Parts.Columns(Parts.ColumnGap, (472, _gainCard.Element), (472, _cashCard.Element), (368, _moversCard.Element))
+            [Widget("kpi.worth", _netWorth), Widget("kpi.contributions", _contributions), Widget("kpi.gain", _gain), Widget("kpi.real", _real)],
+            [Widget("chart.worth", _worthCard, 845, _worthChart), Widget("card.month", _monthCard, 482)],
+            [Widget("chart.gains", _gainCard, 472, _gainChart), Widget("chart.cash", _cashCard, 472, _cashChart), Widget("table.movers", _moversCard, 368)]
         ];
 
     protected override async Task FetchAsync(CancellationToken cancellationToken) =>
@@ -53,6 +61,9 @@ public sealed partial class OverviewView : AnalyticsView
         _netWorth.Show("Patrimônio total", Money(data.NetWorth), $"Caixa {Money(data.Cash)} · investido {Money(data.Invested)}");
         _contributions.Show("Aportes líquidos", Signed(data.NetContributions), $"{AnalyticsText.Capitalize(window)} · sem transferências internas");
         _gain.Show("Ganho líquido", Signed(total.NetGain), $"{Money(total.GrossGain)} bruto · {Money(total.Costs)} em custos");
+        _netWorth.Series = data.Months.Select(x => (double)x.NetWorth).ToList();
+        _contributions.Series = data.Months.Select(x => (double)x.NetContributions).ToList();
+        _gain.Series = data.Months.Select(x => (double)x.NetGain).ToList();
         _real.Show("Retorno real líquido", AnalyticsText.SignedPercent(total.RealReturn), $"Nominal {AnalyticsText.SignedPercent(total.Return)} · IPCA {AnalyticsText.SignedPercent(data.Inflation)}");
 
         RenderMonth(data);

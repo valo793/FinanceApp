@@ -432,12 +432,18 @@ public sealed partial class RecurringPage : Page
         if (templates.Count == 0) frame.Loaded += (_, _) => { if (frame.FindName("CancelButton") is Button c) c.Visibility = Visibility.Collapsed; };
         if (await dialog.ShowSafelyAsync(this) != ContentDialogResult.Primary || pending.Count == 0) return;
 
+        var done = 0;
+        string? lastError = null;
         foreach (var (id, pause) in pending)
         {
-            if (pause) await ViewModel.PauseCommand.ExecuteAsync(id);
-            else await ViewModel.ResumeCommand.ExecuteAsync(id);
+            if (pause ? await ViewModel.PauseAsync(id) : await ViewModel.ResumeAsync(id)) done++;
+            else lastError = ViewModel.ErrorMessage;
         }
-        App.Host.Services.GetRequiredService<InfoBarService>().Success(pending.Count == 1 ? "Recorrência atualizada." : $"{pending.Count} recorrências atualizadas.");
+        var info = App.Host.Services.GetRequiredService<InfoBarService>();
+        if (done > 0) info.Success(done == 1 ? "Recorrência atualizada." : $"{done} recorrências atualizadas.");
+        var failed = pending.Count - done;
+        if (failed > 0)
+            info.Error((failed == 1 ? "Uma recorrência não foi atualizada" : $"{failed} recorrências não foram atualizadas") + $": {lastError}");
     }
 
     private static string Frequency(RecurringDto t)

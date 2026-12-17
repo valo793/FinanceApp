@@ -126,8 +126,8 @@ public partial class DashboardViewModel(ApiClient apiClient, CacheService cacheS
         }
         catch
         {
-            // Fallback if settings endpoint fails
-            if (!_visibilityChosen) HideValues = false;
+            // Without the preference, values stay hidden: showing them could expose what the person chose to hide.
+            if (!_visibilityChosen) HideValues = true;
         }
     }
 

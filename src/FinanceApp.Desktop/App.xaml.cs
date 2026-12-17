@@ -1,3 +1,4 @@
+using FinanceApp.Desktop.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.UI.Xaml;
@@ -16,17 +17,20 @@ public partial class App : Application
         .CreateDefaultBuilder()
         .ConfigureServices((_, services) =>
         {
-            services.AddSingleton<Services.SessionStorage>();
+            services.AddSingleton(_ => new Services.SessionStorage(Services.AppData.Folder));
             services.AddSingleton<Services.ApiClient>();
-            services.AddSingleton<Services.CacheService>();
+            services.AddSingleton(sp => new Services.CacheService(
+                Path.Combine(Services.AppData.Folder, "Cache"), () => sp.GetRequiredService<Services.ApiClient>().AccessToken));
             services.AddSingleton<Services.InfoBarService>();
+            services.AddSingleton<Services.SessionScope>();
             services.AddSingleton<ViewModels.LoginViewModel>();
-            services.AddSingleton<ViewModels.DashboardViewModel>();
-            services.AddSingleton<ViewModels.TransactionsViewModel>();
-            services.AddSingleton<ViewModels.AccountsViewModel>();
-            services.AddSingleton<ViewModels.RecurringViewModel>();
-            services.AddSingleton<ViewModels.InvestmentsViewModel>();
-            services.AddSingleton<ViewModels.SettingsViewModel>();
+            // Signing out drops these (MainWindow.ShowSignedOut), so nothing of one person is shown to the next.
+            services.AddPerSession<ViewModels.DashboardViewModel>();
+            services.AddPerSession<ViewModels.TransactionsViewModel>();
+            services.AddPerSession<ViewModels.AccountsViewModel>();
+            services.AddPerSession<ViewModels.RecurringViewModel>();
+            services.AddPerSession<ViewModels.InvestmentsViewModel>();
+            services.AddPerSession<ViewModels.SettingsViewModel>();
         })
         .Build();
 

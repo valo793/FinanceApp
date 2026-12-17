@@ -10,6 +10,7 @@ using FinanceApp.Desktop.Services;
 
 namespace FinanceApp.Desktop.ViewModels;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public partial class TransactionsViewModel(ApiClient apiClient) : ObservableObject
 {
     [ObservableProperty] private ObservableCollection<TransactionDto> allTransactions = [];
@@ -73,123 +74,43 @@ public partial class TransactionsViewModel(ApiClient apiClient) : ObservableObje
         }
     }
 
-    [RelayCommand]
-    public async Task CreateTransactionAsync(UpsertTransactionRequest request)
-    {
-        try
-        {
-            IsBusy = true;
-            ErrorMessage = null;
-            await apiClient.CreateTransactionAsync(request);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
+    // Each write returns whether the server accepted it; the page shows success only then. A failure sets
+    // ErrorMessage (shown as an error toast). A reload that fails after a write that worked is reported apart.
 
     [RelayCommand]
-    public async Task DeleteTransactionAsync(Guid id)
-    {
-        try
-        {
-            IsBusy = true;
-            ErrorMessage = null;
-            await apiClient.DeleteTransactionAsync(id);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
+    public Task<bool> CreateTransactionAsync(UpsertTransactionRequest request) => WriteAsync(() => apiClient.CreateTransactionAsync(request));
 
     [RelayCommand]
-    public async Task CreateExpenseCategoryAsync(CreateCategoryRequest request)
-    {
-        try
-        {
-            IsBusy = true;
-            ErrorMessage = null;
-            await apiClient.CreateExpenseCategoryAsync(request);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
+    public Task<bool> DeleteTransactionAsync(Guid id) => WriteAsync(() => apiClient.DeleteTransactionAsync(id));
 
     [RelayCommand]
-    public async Task CreateIncomeCategoryAsync(CreateCategoryRequest request)
-    {
-        try
-        {
-            IsBusy = true;
-            ErrorMessage = null;
-            await apiClient.CreateIncomeCategoryAsync(request);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
+    public Task<bool> CreateExpenseCategoryAsync(CreateCategoryRequest request) => WriteAsync(() => apiClient.CreateExpenseCategoryAsync(request));
 
     [RelayCommand]
-    public async Task DeleteExpenseCategoryAsync(Guid id)
-    {
-        try
-        {
-            IsBusy = true;
-            ErrorMessage = null;
-            await apiClient.DeleteExpenseCategoryAsync(id);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
+    public Task<bool> CreateIncomeCategoryAsync(CreateCategoryRequest request) => WriteAsync(() => apiClient.CreateIncomeCategoryAsync(request));
 
     [RelayCommand]
-    public async Task DeleteIncomeCategoryAsync(Guid id)
+    public Task<bool> DeleteExpenseCategoryAsync(Guid id) => WriteAsync(() => apiClient.DeleteExpenseCategoryAsync(id));
+
+    [RelayCommand]
+    public Task<bool> DeleteIncomeCategoryAsync(Guid id) => WriteAsync(() => apiClient.DeleteIncomeCategoryAsync(id));
+
+    private async Task<bool> WriteAsync(Func<Task> write)
     {
         try
         {
             IsBusy = true;
             ErrorMessage = null;
-            await apiClient.DeleteIncomeCategoryAsync(id);
-            await LoadAsync();
+            await write();
         }
         catch (Exception ex)
         {
             ErrorMessage = ex.Message;
-        }
-        finally
-        {
             IsBusy = false;
+            return false;
         }
+
+        await LoadAsync();
+        return true;
     }
 }

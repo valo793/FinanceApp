@@ -155,9 +155,8 @@ public sealed partial class SettingsPage : Page
         ViewModel.DefaultDashboardPeriod = (PeriodInput.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "current_month";
 
         SetSync(SyncState.Saving);
-        await ViewModel.SaveCommand.ExecuteAsync(null);
-        // "Salvo" only after the server accepted the change; a failure keeps "Não salvo".
-        if (ViewModel.ErrorMessage is null) _savedState = CurrentState();
+        // "Salvo" only after the server accepted the change; a failure or a conflict keeps "Não salvo".
+        if (await ViewModel.SaveAsync()) _savedState = CurrentState();
         UpdateSync(force: true);
 
         if (this.XamlRoot?.Content is FrameworkElement root)
@@ -305,12 +304,52 @@ public sealed partial class SettingsPage : Page
             dialog.Opened += (_, _) => codeBox.Focus(FocusState.Programmatic);
             if (await dialog.ShowSafelyAsync(this) == ContentDialogResult.Primary)
             {
-                await ViewModel.EnableMfaAsync(new MfaEnableRequest
+                var codes = await ViewModel.EnableMfaAsync(new MfaEnableRequest
                 {
                     SecretKey = setup.SecretKey,
                     Code = codeBox.Text.Trim()
                 });
+                if (codes is { Count: > 0 })
+                    await ShowBackupCodesAsync(codes);
             }
         }
+    }
+
+    /// <summary>The recovery codes are shown only here, once: the server keeps only their hashes.</summary>
+    private async System.Threading.Tasks.Task ShowBackupCodesAsync(IReadOnlyList<string> codes)
+    {
+        var res = Application.Current.Resources;
+        var panel = new StackPanel { Spacing = 12 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Guarde estes códigos num lugar seguro. Cada um entra uma única vez, no lugar do código do aplicativo, se você perder o celular. Eles não serão mostrados de novo.",
+            TextWrapping = TextWrapping.Wrap,
+            Style = (Style)res["FaMutedText"],
+            FontSize = 15
+        });
+        var text = string.Join(Environment.NewLine, codes);
+        var list = new TextBox
+        {
+            Text = text,
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.NoWrap,
+            FontFamily = new FontFamily("Consolas"),
+            FontSize = 18
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(list, "Códigos de recuperação");
+        panel.Children.Add(list);
+        var copy = new Button { Content = "Copiar códigos", Style = (Style)res["FaRaisedButton"], Height = 47 };
+        copy.Click += (_, _) =>
+        {
+            var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            package.SetText(text);
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+            copy.Content = "Copiados";
+        };
+        panel.Children.Add(copy);
+
+        var (dialog, _) = DesignedDialog.Create(XamlRoot, "CONFIGURAÇÕES / SEGURANÇA", "Códigos de recuperação", "Já guardei", panel, 560, requiredNote: false);
+        await dialog.ShowSafelyAsync(this);
     }
 }

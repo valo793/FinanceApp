@@ -12,13 +12,13 @@ using FinanceApp.Contracts.Wallets;
 using FinanceApp.Contracts.Recurring;
 using FinanceApp.Contracts.Investments;
 using FinanceApp.Contracts.UserPreferences;
-using FinanceApp.Contracts.Projections;
 using FinanceApp.Desktop.Exceptions;
 using Microsoft.Extensions.Configuration;
 using System.Text.Json.Serialization;
 
 namespace FinanceApp.Desktop.Services;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class ApiClient
 {
     private const string DefaultStagingBaseUrl = "http://127.0.0.1:5000/";
@@ -27,6 +27,15 @@ public sealed class ApiClient
 
     private readonly SessionStorage _sessionStorage;
     private string? _refreshToken;
+
+    /// <summary>"Confiar neste dispositivo": only then is the session kept on disk for the next start.</summary>
+    private bool _keepSession;
+
+    /// <summary>One refresh at a time: the server rotates refresh tokens, so a second refresh with the old one would fail.</summary>
+    private readonly SemaphoreSlim _refreshGate = new(1, 1);
+
+    /// <summary>Raised when the server no longer accepts the session; the window goes back to the login.</summary>
+    public event Action? SessionExpired;
 
     public string? AccessToken { get; private set; }
     public bool IsAuthenticated => !string.IsNullOrWhiteSpace(AccessToken);
@@ -61,6 +70,13 @@ public sealed class ApiClient
         _httpClient = new HttpClient { BaseAddress = baseUri };
     }
 
+    /// <summary>For tests: every request goes to <paramref name="handler"/> instead of the network.</summary>
+    internal ApiClient(Uri baseUri, HttpMessageHandler handler, SessionStorage sessionStorage)
+    {
+        _sessionStorage = sessionStorage;
+        _httpClient = new HttpClient(handler) { BaseAddress = baseUri };
+    }
+
     // ── Session Restore ──────────────────────────────────────────
     /// <summary>
     /// Attempts to restore a previously saved session (auto-login).
@@ -92,8 +108,9 @@ public sealed class ApiClient
                 return false;
             }
 
-            ApplyTokens(content);
-            await _sessionStorage.SaveAsync(content.AccessToken, content.RefreshToken, content.ExpiresIn);
+            // Only a session the person chose to keep is on disk.
+            _keepSession = true;
+            await ApplyAndKeepAsync(content);
             return true;
         }
         catch
@@ -107,13 +124,14 @@ public sealed class ApiClient
     public async Task<LoginResponse?> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
         var response = await _httpClient.PostAsJsonAsync("api/v1/auth/login", request, cancellationToken);
-        await EnsureSuccessAsync(response, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken, signingIn: true);
         var content = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken);
 
-        if (content is not null)
+        _keepSession = request.TrustDevice;
+        // With MFA the answer is only a challenge for login/mfa: nothing to use or keep yet.
+        if (content is not null && !content.RequiresMfa)
         {
-            ApplyTokens(content);
-            await _sessionStorage.SaveAsync(content.AccessToken, content.RefreshToken, content.ExpiresIn);
+            await ApplyAndKeepAsync(content);
         }
 
         return content;
@@ -122,13 +140,13 @@ public sealed class ApiClient
     public async Task<LoginResponse?> RegisterAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
         var response = await _httpClient.PostAsJsonAsync("api/v1/auth/register", request, cancellationToken);
-        await EnsureSuccessAsync(response, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken, signingIn: true);
         var content = await response.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken);
 
+        _keepSession = request.TrustDevice;
         if (content is not null)
         {
-            ApplyTokens(content);
-            await _sessionStorage.SaveAsync(content.AccessToken, content.RefreshToken, content.ExpiresIn);
+            await ApplyAndKeepAsync(content);
         }
 
         return content;
@@ -143,11 +161,17 @@ public sealed class ApiClient
         catch { /* best-effort */ }
         finally
         {
-            AccessToken = null;
-            _refreshToken = null;
-            _httpClient.DefaultRequestHeaders.Authorization = null;
-            _sessionStorage.Clear();
+            ForgetSession();
         }
+    }
+
+    private void ForgetSession()
+    {
+        AccessToken = null;
+        _refreshToken = null;
+        _keepSession = false;
+        _httpClient.DefaultRequestHeaders.Authorization = null;
+        _sessionStorage.Clear();
     }
 
     // ── Dashboard ────────────────────────────────────────────────
@@ -155,7 +179,7 @@ public sealed class ApiClient
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Get, "api/v1/dashboards/overview"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<DashboardOverviewDto>(cancellationToken: cancellationToken);
     }
 
@@ -164,7 +188,7 @@ public sealed class ApiClient
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Get, "api/v1/accounts"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<IReadOnlyCollection<AccountDto>>(cancellationToken: cancellationToken) ?? [];
     }
 
@@ -176,7 +200,7 @@ public sealed class ApiClient
             msg.Content = JsonContent.Create(request);
             return msg;
         }, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<AccountDto>(cancellationToken: cancellationToken);
     }
 
@@ -188,7 +212,7 @@ public sealed class ApiClient
             msg.Content = JsonContent.Create(request);
             return msg;
         }, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<AccountDto>(cancellationToken: cancellationToken);
     }
 
@@ -197,7 +221,7 @@ public sealed class ApiClient
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Get, "api/v1/transactions?page=1&pageSize=100"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         var paged = await response.Content.ReadFromJsonAsync<PagedResult<TransactionDto>>(cancellationToken: cancellationToken);
         var items = paged?.Items ?? [];
         if (!string.IsNullOrEmpty(typeFilter))
@@ -213,7 +237,7 @@ public sealed class ApiClient
         {
             var url = $"api/v1/transactions?page={page}&pageSize=100";
             var response = await SendWithRefreshAsync(() => new HttpRequestMessage(HttpMethod.Get, url), cancellationToken);
-            response.EnsureSuccessStatusCode();
+            await EnsureSuccessAsync(response, cancellationToken);
             var result = await response.Content.ReadFromJsonAsync<PagedResult<TransactionDto>>(cancellationToken: cancellationToken);
             if (result is null) return found;
             found.AddRange(result.Items.Where(x => x.InvestmentId == investmentId));
@@ -229,7 +253,7 @@ public sealed class ApiClient
             msg.Content = JsonContent.Create(request);
             return msg;
         }, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<TransactionDto>(cancellationToken: cancellationToken);
     }
 
@@ -237,7 +261,7 @@ public sealed class ApiClient
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Delete, $"api/v1/transactions/{id}"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
     }
 
     // ── Categories ───────────────────────────────────────────────
@@ -245,7 +269,7 @@ public sealed class ApiClient
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Get, "api/v1/categories/expense"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<IReadOnlyCollection<CategoryDto>>(cancellationToken: cancellationToken) ?? [];
     }
 
@@ -253,7 +277,7 @@ public sealed class ApiClient
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Get, "api/v1/categories/income"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<IReadOnlyCollection<CategoryDto>>(cancellationToken: cancellationToken) ?? [];
     }
 
@@ -265,7 +289,7 @@ public sealed class ApiClient
             msg.Content = JsonContent.Create(request);
             return msg;
         }, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<CategoryDto>(cancellationToken: cancellationToken);
     }
 
@@ -277,7 +301,7 @@ public sealed class ApiClient
             msg.Content = JsonContent.Create(request);
             return msg;
         }, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<CategoryDto>(cancellationToken: cancellationToken);
     }
 
@@ -285,14 +309,14 @@ public sealed class ApiClient
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Delete, $"api/v1/categories/expense/{id}"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
     }
 
     public async Task DeleteIncomeCategoryAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Delete, $"api/v1/categories/income/{id}"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
     }
 
     // ── Wallets ──────────────────────────────────────────────────
@@ -300,7 +324,7 @@ public sealed class ApiClient
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Get, "api/v1/wallets"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<IReadOnlyCollection<WalletDto>>(cancellationToken: cancellationToken) ?? [];
     }
 
@@ -309,7 +333,7 @@ public sealed class ApiClient
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Get, "api/v1/recurring"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<IReadOnlyCollection<RecurringDto>>(cancellationToken: cancellationToken) ?? [];
     }
 
@@ -321,7 +345,7 @@ public sealed class ApiClient
             msg.Content = JsonContent.Create(request);
             return msg;
         }, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<RecurringDto>(cancellationToken: cancellationToken);
     }
 
@@ -329,14 +353,14 @@ public sealed class ApiClient
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Post, $"api/v1/recurring/{id}/pause"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
     }
 
     public async Task ResumeRecurringTransactionAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Post, $"api/v1/recurring/{id}/resume"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
     }
 
     // ── Investments ──────────────────────────────────────────────
@@ -354,7 +378,7 @@ public sealed class ApiClient
 
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Get, url), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<IReadOnlyCollection<InvestmentDto>>(cancellationToken: cancellationToken) ?? [];
     }
 
@@ -362,7 +386,7 @@ public sealed class ApiClient
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Get, "api/v1/investments/summary"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<PortfolioSummaryDto>(cancellationToken: cancellationToken);
     }
 
@@ -380,7 +404,7 @@ public sealed class ApiClient
 
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Get, url), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<IReadOnlyCollection<InvestmentHistoryPointDto>>(cancellationToken: cancellationToken) ?? [];
     }
 
@@ -394,7 +418,7 @@ public sealed class ApiClient
 
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Get, url), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<IReadOnlyCollection<CandlestickPointDto>>(cancellationToken: cancellationToken) ?? [];
     }
 
@@ -408,7 +432,7 @@ public sealed class ApiClient
 
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Get, url), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<IReadOnlyCollection<CandlestickPointDto>>(cancellationToken: cancellationToken) ?? [];
     }
 
@@ -420,7 +444,7 @@ public sealed class ApiClient
             msg.Content = JsonContent.Create(request);
             return msg;
         }, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<InvestmentDto>(cancellationToken: cancellationToken);
     }
 
@@ -432,7 +456,7 @@ public sealed class ApiClient
             msg.Content = JsonContent.Create(request);
             return msg;
         }, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<InvestmentDto>(cancellationToken: cancellationToken);
     }
 
@@ -440,14 +464,14 @@ public sealed class ApiClient
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Delete, $"api/v1/investments/{id}"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
     }
 
     public async Task<InvestmentDto?> TogglePinInvestmentAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Put, $"api/v1/investments/{id}/pin"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<InvestmentDto>(cancellationToken: cancellationToken);
     }
 
@@ -455,7 +479,9 @@ public sealed class ApiClient
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Get, $"api/v1/investments/validate?ticker={Uri.EscapeDataString(ticker)}"), cancellationToken);
-        if (!response.IsSuccessStatusCode) return null;
+        // 404 is "no such ticker"; any other failure means the check could not be made, which the dialog says apart.
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<TickerValidationResultDto>(cancellationToken: cancellationToken);
     }
 
@@ -463,7 +489,20 @@ public sealed class ApiClient
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Post, "api/v1/investments/sync"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Time-weighted net return of the whole portfolio (a fraction: 0.0062 = 0.62%) over the last calendar months,
+    /// the current one included; 0 months means the whole history. Null when nothing was invested in the period.
+    /// </summary>
+    public async Task<double?> GetPortfolioReturnAsync(int months, CancellationToken cancellationToken = default)
+    {
+        var response = await SendWithRefreshAsync(() =>
+            new HttpRequestMessage(HttpMethod.Get, $"api/v1/analytics/performance?months={months}"), cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var performance = await response.Content.ReadFromJsonAsync<PortfolioPerformanceDto>(cancellationToken: cancellationToken);
+        return performance?.Period.Return;
     }
 
     // ── Analytics ────────────────────────────────────────────────
@@ -507,7 +546,7 @@ public sealed class ApiClient
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Get, "api/v1/preferences"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<UserPreferenceDto>(cancellationToken: cancellationToken);
     }
 
@@ -519,7 +558,7 @@ public sealed class ApiClient
             msg.Content = JsonContent.Create(request);
             return msg;
         }, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<UserPreferenceDto>(cancellationToken: cancellationToken);
     }
 
@@ -528,11 +567,12 @@ public sealed class ApiClient
     {
         var response = await SendWithRefreshAsync(() =>
             new HttpRequestMessage(HttpMethod.Get, "api/v1/auth/mfa/setup"), cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<MfaSetupResponse>(cancellationToken: cancellationToken);
     }
 
-    public async Task EnableMfaAsync(MfaEnableRequest request, CancellationToken cancellationToken = default)
+    /// <returns>The recovery codes, which the server shows only this once.</returns>
+    public async Task<IReadOnlyList<string>> EnableMfaAsync(MfaEnableRequest request, CancellationToken cancellationToken = default)
     {
         var response = await SendWithRefreshAsync(() =>
         {
@@ -540,8 +580,10 @@ public sealed class ApiClient
             msg.Content = JsonContent.Create(request);
             return msg;
         }, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         MfaEnabled = true;
+        var answer = await response.Content.ReadFromJsonAsync<MfaEnableResponse>(cancellationToken: cancellationToken);
+        return answer?.BackupCodes ?? [];
     }
 
     public async Task DisableMfaAsync(MfaEnableRequest request, CancellationToken cancellationToken = default)
@@ -552,7 +594,7 @@ public sealed class ApiClient
             msg.Content = JsonContent.Create(request);
             return msg;
         }, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
         MfaEnabled = false;
     }
 
@@ -564,25 +606,20 @@ public sealed class ApiClient
 
         if (content is not null)
         {
-            ApplyTokens(content);
-            await _sessionStorage.SaveAsync(content.AccessToken, content.RefreshToken, content.ExpiresIn);
+            await ApplyAndKeepAsync(content);
         }
 
         return content;
     }
 
-    // ── Projections ────────────────────────────────────────────────
-    public async Task<IReadOnlyCollection<ProjectionPointDto>> GetProjectionsAsync(int months, CancellationToken cancellationToken = default)
-    {
-        var response = await SendWithRefreshAsync(() =>
-            new HttpRequestMessage(HttpMethod.Get, $"api/v1/projections?months={months}"), cancellationToken);
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<IReadOnlyCollection<ProjectionPointDto>>(cancellationToken: cancellationToken) ?? [];
-    }
-
     // ── Private helpers ──────────────────────────────────────────
 
-    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    /// <summary>
+    /// Throws <see cref="ApiProblemException"/> with the server's own message (in Portuguese) when the call failed,
+    /// instead of HttpClient's English "Response status code does not indicate success".
+    /// </summary>
+    /// <param name="signingIn">Login and registration, where 401 and 409 mean wrong credentials and a taken e-mail.</param>
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken, bool signingIn = false)
     {
         if (response.IsSuccessStatusCode)
         {
@@ -601,9 +638,14 @@ public sealed class ApiClient
 
         var message = problem?.Detail ?? problem?.Title ?? response.StatusCode switch
         {
-            HttpStatusCode.Conflict => "Este e-mail já está cadastrado.",
-            HttpStatusCode.Unauthorized => "Credenciais inválidas.",
+            HttpStatusCode.Conflict when signingIn => "Este e-mail já está cadastrado.",
+            HttpStatusCode.Unauthorized when signingIn => "Credenciais inválidas.",
+            HttpStatusCode.Conflict => "Os dados foram alterados por outra operação. Recarregue e tente de novo.",
+            HttpStatusCode.Unauthorized => "Sua sessão expirou. Entre de novo.",
+            HttpStatusCode.Forbidden => "Acesso negado.",
             HttpStatusCode.BadRequest => "Os dados informados são inválidos.",
+            HttpStatusCode.NotFound => "Registro não encontrado. Ele pode ter sido excluído.",
+            HttpStatusCode.TooManyRequests => "Muitas tentativas em pouco tempo. Aguarde um minuto e tente de novo.",
             _ => $"A API retornou o status {(int)response.StatusCode} ({response.StatusCode})."
         };
 
@@ -617,6 +659,15 @@ public sealed class ApiClient
 
         [JsonPropertyName("detail")]
         public string? Detail { get; init; }
+    }
+
+    private async Task ApplyAndKeepAsync(LoginResponse response)
+    {
+        ApplyTokens(response);
+        if (_keepSession && !string.IsNullOrWhiteSpace(response.RefreshToken))
+            await _sessionStorage.SaveAsync(response.AccessToken, response.RefreshToken, response.ExpiresIn);
+        else
+            _sessionStorage.Clear();
     }
 
     private void ApplyTokens(LoginResponse response)
@@ -634,41 +685,97 @@ public sealed class ApiClient
     /// </summary>
     private async Task<HttpResponseMessage> SendWithRefreshAsync(Func<HttpRequestMessage> requestFactory, CancellationToken cancellationToken)
     {
-        var response = await _httpClient.SendAsync(requestFactory(), cancellationToken);
+        var sentWith = AccessToken;
+        var request = requestFactory();
+        var response = await _httpClient.SendAsync(request, cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
-            throw new ConcurrencyConflictException();
+            await ThrowConflictAsync(request.Method, response, cancellationToken);
         }
 
         if (response.StatusCode != HttpStatusCode.Unauthorized || string.IsNullOrWhiteSpace(_refreshToken))
             return response;
 
-        // Attempt to refresh
-        var refreshResponse = await _httpClient.PostAsJsonAsync("api/v1/auth/refresh",
-            new { RefreshToken = _refreshToken }, cancellationToken);
-
-        if (!refreshResponse.IsSuccessStatusCode)
-        {
-            _sessionStorage.Clear();
-            AccessToken = null;
-            _refreshToken = null;
-            return response; // return the original 401
-        }
-
-        var tokens = await refreshResponse.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken);
-        if (tokens is null)
-            return response;
-
-        ApplyTokens(tokens);
-        await _sessionStorage.SaveAsync(tokens.AccessToken, tokens.RefreshToken, tokens.ExpiresIn);
+        if (!await RefreshAsync(sentWith, cancellationToken))
+            return response; // the original 401
 
         // Retry original request with new token
-        var retryResponse = await _httpClient.SendAsync(requestFactory(), cancellationToken);
+        var retry = requestFactory();
+        var retryResponse = await _httpClient.SendAsync(retry, cancellationToken);
         if (retryResponse.StatusCode == HttpStatusCode.Conflict)
         {
-            throw new ConcurrencyConflictException();
+            await ThrowConflictAsync(retry.Method, retryResponse, cancellationToken);
         }
         return retryResponse;
+    }
+
+    /// <summary>
+    /// A 409 on an edit or delete is a concurrent change; on a create it means the record already exists or is
+    /// refused, and saying "modificado por outro usuário" there was wrong. The server's own message is used when given.
+    /// </summary>
+    private static async Task ThrowConflictAsync(HttpMethod method, HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        string? message = null;
+        try
+        {
+            var problem = await response.Content.ReadFromJsonAsync<ApiProblemDetails>(cancellationToken: cancellationToken);
+            message = problem?.Detail ?? problem?.Title;
+        }
+        catch
+        {
+            // Not problem+json: use the default text below.
+        }
+
+        if (method == HttpMethod.Post)
+            throw new ApiProblemException(HttpStatusCode.Conflict, message ?? "Já existe um registro com esses dados.");
+        throw message is null ? new ConcurrencyConflictException() : new ConcurrencyConflictException(message);
+    }
+
+    /// <summary>
+    /// Gets a new access token after a 401. Calls that failed at the same time wait for the first refresh and reuse
+    /// its token. When the server refuses the session, it is forgotten and <see cref="SessionExpired"/> is raised.
+    /// </summary>
+    private async Task<bool> RefreshAsync(string? rejectedToken, CancellationToken cancellationToken)
+    {
+        await _refreshGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (AccessToken is not null && AccessToken != rejectedToken)
+                return true; // another call already refreshed
+            if (string.IsNullOrWhiteSpace(_refreshToken))
+                return false;
+
+            HttpResponseMessage refreshResponse;
+            try
+            {
+                refreshResponse = await _httpClient.PostAsJsonAsync("api/v1/auth/refresh",
+                    new { RefreshToken = _refreshToken }, cancellationToken);
+            }
+            catch (HttpRequestException)
+            {
+                return false; // the API is unreachable: keep the session for when it is back
+            }
+
+            var tokens = refreshResponse.IsSuccessStatusCode
+                ? await refreshResponse.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken: cancellationToken)
+                : null;
+            if (tokens is null)
+            {
+                if (SessionRestorePolicy.ShouldForgetSession(refreshResponse.StatusCode))
+                {
+                    ForgetSession();
+                    SessionExpired?.Invoke();
+                }
+                return false;
+            }
+
+            await ApplyAndKeepAsync(tokens);
+            return true;
+        }
+        finally
+        {
+            _refreshGate.Release();
+        }
     }
 }

@@ -53,7 +53,7 @@ public sealed partial class InvestmentsPage : Page
                 case nameof(InvestmentsViewModel.CurrentValue):
                 case nameof(InvestmentsViewModel.TotalInvested):
                 case nameof(InvestmentsViewModel.GainLossPercent):
-                case nameof(InvestmentsViewModel.HistoryPoints):
+                case nameof(InvestmentsViewModel.HistoryCaption):
                 case nameof(InvestmentsViewModel.SelectedRange):
                     DispatcherQueue.TryEnqueue(Render);
                     break;
@@ -132,9 +132,9 @@ public sealed partial class InvestmentsPage : Page
 
     // Continuous Track: the current panel leaves on the rail while the other one arrives from the side of its tab;
     // the tab outline morphs across at the same time.
-    private void SelectTab(int index)
+    private async void SelectTab(int index)
     {
-        if (_trackPending) return;
+        if (_trackPending || !await Studio.StudioHost.LeaveAsync()) return;
         _trackPending = true;
         MotionFx.TrackSwap(TrackHost, () =>
         {
@@ -234,16 +234,7 @@ public sealed partial class InvestmentsPage : Page
             });
         }
 
-        var points = ViewModel.HistoryPoints;
-        if (points.Count > 1 && points.First().Value > 0)
-        {
-            var change = (points.Last().Value - points.First().Value) / points.First().Value * 100;
-            SetHistoryCaption($"Histórico {(change >= 0 ? "+" : "−")}{Math.Abs(change).ToString("N2", PtBr)}% ·");
-        }
-        else
-        {
-            SetHistoryCaption("Histórico em formação ·");
-        }
+        SetHistoryCaption(ViewModel.HistoryCaption);
         foreach (var chip in new[] { Range1M, Range3M, Range1Y, RangeAll })
         {
             var on = (string)chip.Tag == ViewModel.SelectedRange;
@@ -558,7 +549,16 @@ public sealed partial class InvestmentsPage : Page
             var current = new TextBlock { Text = item.CurrentPercentageText, FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Foreground = Res("FaMutedBrush") };
             Grid.SetColumn(current, 1);
             row.Children.Add(current);
-            var target = new NumberBox { Value = item.TargetPercentage, Minimum = 0, Maximum = 100, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden };
+            var target = new NumberBox
+            {
+                Value = item.TargetPercentage, Minimum = 0, Maximum = 100, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden,
+                // A target that starts at the exact current share shows one decimal.
+                NumberFormatter = new Windows.Globalization.NumberFormatting.DecimalFormatter
+                {
+                    IntegerDigits = 1, FractionDigits = 1,
+                    NumberRounder = new Windows.Globalization.NumberFormatting.IncrementNumberRounder { Increment = 0.1 }
+                }
+            };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(target, $"Meta de {item.CategoryName} em porcentagem");
             target.ValueChanged += (_, a) => { if (!double.IsNaN(a.NewValue)) item.TargetPercentage = a.NewValue; };
             Grid.SetColumn(target, 2);
@@ -596,7 +596,9 @@ public sealed partial class InvestmentsPage : Page
             }
             if (ViewModel.ActionPlanItems.Count == 0)
                 plan.Children.Add(new TextBlock { Text = "Carteira alinhada às metas.", Style = (Style)res["FaMutedText"], FontSize = 14 });
-            projected.Text = $"Patrimônio após o aporte: {ViewModel.PatrimonioProjetadoText}. Simulação — nada é registrado.";
+            // Targets are saved on this device as they are typed; the plan itself is only a simulation.
+            projected.Text = (ViewModel.TargetSumWarning is { } warning ? warning + " " : "")
+                + $"Patrimônio após o aporte: {ViewModel.PatrimonioProjetadoText}. Simulação — nada é registrado.";
         }
         NotifyCollectionChangedEventHandler onPlan = (_, _) => DispatcherQueue.TryEnqueue(RenderPlan);
         ViewModel.ActionPlanItems.CollectionChanged += onPlan;

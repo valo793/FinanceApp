@@ -46,10 +46,10 @@ public sealed class InfoBarService
 
         if (severity == InfoBarSeverity.Success) PlaceSuccessMark(bar);
 
-        if (severity is InfoBarSeverity.Success or InfoBarSeverity.Informational)
+        // Every toast fades away on its own after about five seconds.
         {
             var timer = bar.DispatcherQueue.CreateTimer();
-            timer.Interval = TimeSpan.FromSeconds(5.6);
+            timer.Interval = TimeSpan.FromSeconds(5);
             timer.IsRepeating = false;
             timer.Tick += (_, _) => { timer.Stop(); Motion.LiveTimers.Remove(timer); Remove(bar, animate: true); };
             Motion.LiveTimers.Add(timer);
@@ -67,7 +67,7 @@ public sealed class InfoBarService
             _host.Children.Remove(bar);
             MicroFx.Flip(_host, before, 350, enterNew: false);
         }
-        if (animate) Motion.ExitThen(bar, Drop); else Drop();
+        if (animate) Motion.ExitThen(bar, Drop, lift: 4, durationMs: MotionTokens.Medium); else Drop();
     }
 
     // Success Morph inside the toast's own icon slot (template part StandardIconArea): the disc pops and the tick

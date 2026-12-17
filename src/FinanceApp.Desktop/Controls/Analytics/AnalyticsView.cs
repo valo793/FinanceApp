@@ -1,6 +1,7 @@
 using FinanceApp.Desktop.Controls.Charts;
 using FinanceApp.Desktop.Exceptions;
 using FinanceApp.Desktop.Services;
+using FinanceApp.Desktop.Studio;
 using FinanceApp.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Composition;
@@ -18,11 +19,15 @@ public abstract partial class AnalyticsView : UserControl
 {
     private readonly Grid _host = new();
     private readonly Grid _filters = new() { ColumnSpacing = 10 };
+    private readonly Border _filterCard;
     private readonly TextBlock _footnote = Parts.Text("", "FaMicroText", 11.5);
     private FrameworkElement? _content;
+    private StudioHost? _studio;
     private IReadOnlyList<UIElement> _cards = [];
     private CancellationTokenSource? _loading;
     private bool _hasData;
+    private string? _only;
+    private StudioWidget? _embedded;
 
     protected AnalyticsView()
     {
@@ -31,16 +36,61 @@ public abstract partial class AnalyticsView : UserControl
         _filters.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _filters.ColumnDefinitions.Add(new ColumnDefinition());
         _filters.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Content = Parts.Stack(Parts.ColumnGap, new Border
+        _filters.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _filterCard = new Border
         {
             Style = Parts.Style("FaCard"), CornerRadius = new CornerRadius(22), Padding = new Thickness(20, 15, 20, 15), Child = _filters
-        }, _host, _footnote);
+        };
+        Content = Parts.Stack(Parts.ColumnGap, _filterCard, _host, _footnote);
         Unloaded += (_, _) => _loading?.Cancel();
     }
 
     protected static ApiClient Api => App.Host.Services.GetRequiredService<ApiClient>();
 
     protected static bool Hide => App.Host.Services.GetRequiredService<DashboardViewModel>().HideValues;
+
+    /// <summary>Key of the screen in widget ids and saved layouts.</summary>
+    public abstract string Screen { get; }
+
+    /// <summary>The dashboard studio of the screen, once its cards exist.</summary>
+    internal StudioHost? Studio => _studio;
+
+    // ───────────── one card, for a widget of the dashboard studio ─────────────
+
+    /// <summary>Shows only the card of <paramref name="kind"/>, with this screen's data and filters of its own.</summary>
+    internal void Embed(string kind)
+    {
+        _only = kind;
+        _filterCard.Padding = new Thickness(12, 8, 12, 8);
+        _filterCard.CornerRadius = new CornerRadius(14);
+        _filterCard.Visibility = Visibility.Collapsed;
+        _footnote.Visibility = Visibility.Collapsed;
+        if (Content is StackPanel stack) stack.Spacing = 8;
+    }
+
+    internal bool IsEmbedded => _only is not null;
+
+    /// <summary>The card of an embedded view, once it exists.</summary>
+    internal StudioWidget? EmbeddedCard => _embedded;
+
+    /// <summary>The filter bar of an embedded view: shown while the widget has filters of its own.</summary>
+    internal bool ShowsFilters
+    {
+        get => _filterCard.Visibility == Visibility.Visible;
+        set => _filterCard.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Raised after the screen is drawn: a new answer, or presentation only.</summary>
+    internal event Action? Applied;
+
+    /// <summary>The filters on screen, as text (keys data.*): saved with a widget that has its own.</summary>
+    internal virtual IReadOnlyDictionary<string, string> FilterState => new Dictionary<string, string>();
+
+    /// <summary>Puts saved filters on screen without loading; the caller loads.</summary>
+    internal virtual void LoadFilters(IReadOnlyDictionary<string, string> state) { }
+
+    /// <summary>Filters that only change how the answer is drawn: changing them needs no request.</summary>
+    internal virtual IReadOnlyCollection<string> PresentationKeys => [];
 
     /// <summary>The last answer had nothing to show.</summary>
     public bool IsEmpty { get; private protected set; }
@@ -65,8 +115,13 @@ public abstract partial class AnalyticsView : UserControl
         }
     }
 
-    /// <summary>Rows of cards, from top to bottom.</summary>
-    protected abstract IReadOnlyList<FrameworkElement> Build();
+    /// <summary>Rows of cards, from top to bottom, as the original design places them.</summary>
+    private protected abstract IReadOnlyList<StudioWidget[]> Build();
+
+    private protected StudioWidget Widget(string id, KpiCard card) => new($"{Screen}.{id}", card.Element, 1) { Kpi = card };
+
+    private protected StudioWidget Widget(string id, SectionCard card, double stars, Charts.ChartSurface? chart = null) =>
+        new($"{Screen}.{id}", card.Element, stars) { Section = card, Chart = chart };
 
     protected abstract Task FetchAsync(CancellationToken cancellationToken);
 
@@ -76,12 +131,15 @@ public abstract partial class AnalyticsView : UserControl
     protected void Footnote(string? text)
     {
         _footnote.Text = text ?? "";
-        _footnote.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+        _footnote.Visibility = string.IsNullOrEmpty(text) || _only is not null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     public void Refresh()
     {
-        if (_hasData) Render();
+        if (!_hasData) return;
+        Render();
+        _studio?.ApplyStyles();
+        Applied?.Invoke();
     }
 
     public async Task LoadAsync()
@@ -100,6 +158,8 @@ public abstract partial class AnalyticsView : UserControl
             _content ??= Compose();
             Show(_content);
             Render();
+            _studio?.ApplyStyles();
+            Applied?.Invoke();
             Fade(1);
             if (first) MotionFx.GridStagger(_cards, 55);
         }
@@ -117,11 +177,23 @@ public abstract partial class AnalyticsView : UserControl
         }
     }
 
-    private StackPanel Compose()
+    private FrameworkElement Compose()
     {
-        var rows = Build();
-        _cards = rows.SelectMany(x => x is Grid { ColumnDefinitions.Count: > 1 } grid ? grid.Children.ToArray() : [x]).ToList();
-        return Parts.Stack(Parts.ColumnGap, rows.ToArray<UIElement>());
+        if (_only is not null)
+        {
+            _embedded = Build().SelectMany(x => x).FirstOrDefault(x => x.Kind == _only);
+            if (_embedded is null) return Nothing("Este widget não existe mais nesta versão do FinanceApp.");
+            _cards = [_embedded.Element];
+            return _embedded.Element;
+        }
+        var studio = _studio = new StudioHost(Screen, Build());
+        studio.Attach(this);
+        var lockButton = studio.LockButton;
+        Grid.SetColumn(lockButton, 3);
+        lockButton.VerticalAlignment = VerticalAlignment.Center;
+        _filters.Children.Add(lockButton);
+        _cards = studio.Cards;
+        return studio;
     }
 
     private void Show(UIElement element)
@@ -155,6 +227,13 @@ public abstract partial class AnalyticsView : UserControl
         {
             Height = height, Width = 300 * share, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(6), Background = Parts.Brush("FaRaisedBrush")
         };
+        if (_only is not null)
+        {
+            var single = Card(200);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(single, "Carregando widget");
+            Show(single);
+            return;
+        }
         var placeholders = Parts.Stack(Parts.ColumnGap,
             Parts.Columns(Parts.ColumnGap, (1, Card(112)), (1, Card(112)), (1, Card(112)), (1, Card(112))),
             Parts.Columns(Parts.ColumnGap, (845, Card(328)), (482, Card(328))));

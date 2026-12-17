@@ -1,5 +1,7 @@
 using FinanceApp.Contracts.Analytics;
 using FinanceApp.Desktop.Controls.Charts;
+using FinanceApp.Desktop.Studio;
+using FinanceApp.Desktop.Studio.Model;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -37,11 +39,36 @@ public sealed partial class PerformanceView : AnalyticsView
     private bool Cumulative => _span.SelectedIndex == 1;
     private bool Real => _basis.SelectedIndex == 1;
 
-    protected override IReadOnlyList<FrameworkElement> Build() =>
+    public override string Screen => Screens.Performance;
+
+    internal override IReadOnlyDictionary<string, string> FilterState
+    {
+        get
+        {
+            var state = new Dictionary<string, string>();
+            _filters.Save(state);
+            state["data.unit"] = _unit.SelectedIndex.ToString();
+            state["data.span"] = _span.SelectedIndex.ToString();
+            state["data.basis"] = _basis.SelectedIndex.ToString();
+            return state;
+        }
+    }
+
+    internal override void LoadFilters(IReadOnlyDictionary<string, string> state)
+    {
+        _filters.Load(state);
+        _unit.Set(state.GetValueOrDefault("data.unit") == "0" ? 0 : 1);
+        _span.Set(state.GetValueOrDefault("data.span") == "1" ? 1 : 0);
+        _basis.Set(state.GetValueOrDefault("data.basis") == "1" ? 1 : 0);
+    }
+
+    internal override IReadOnlyCollection<string> PresentationKeys => ["data.unit", "data.span", "data.basis"];
+
+    private protected override IReadOnlyList<StudioWidget[]> Build() =>
     [
-        Parts.Columns(Parts.ColumnGap, (1, _month.Element), (1, _period.Element), (1, _realized.Element), (1, _unrealized.Element)),
-        Parts.Columns(Parts.ColumnGap, (845, _chartCard.Element), (482, _sharesCard.Element)),
-        Parts.Columns(Parts.ColumnGap, (690, _heatCard.Element), (638, _rankingCard.Element))
+        [Widget("kpi.month", _month), Widget("kpi.period", _period), Widget("kpi.realized", _realized), Widget("kpi.unrealized", _unrealized)],
+        [Widget("chart.assets", _chartCard, 845, _chart), Widget("card.shares", _sharesCard, 482)],
+        [Widget("table.heat", _heatCard, 690), Widget("table.ranking", _rankingCard, 638)]
     ];
 
     protected override async Task FetchAsync(CancellationToken cancellationToken)
@@ -72,6 +99,8 @@ public sealed partial class PerformanceView : AnalyticsView
     {
         if (_data is not { } data) return;
         var window = AnalyticsText.Window(_filters.Period.Value, data.Months.Select(x => x.From));
+        _month.Series = data.Months.Select(x => (double)(x.NetGain ?? 0)).ToList();
+        _period.Series = data.Months.Select(x => (double)(x.CumulativeNetGain ?? 0)).ToList();
         _month.Show($"Ganho de {AnalyticsText.MonthName(data.To)}", Signed(data.CurrentMonth.NetGain), $"{AnalyticsText.SignedPercent(data.CurrentMonth.Return)} líquido no mês");
         _period.Show("Ganho acumulado", Signed(data.Period.NetGain), $"{AnalyticsText.SignedPercent(data.Period.Return)} líquido {window}");
         _realized.Show("Realizados", Signed(data.Period.Realized), "Proventos e posições encerradas");

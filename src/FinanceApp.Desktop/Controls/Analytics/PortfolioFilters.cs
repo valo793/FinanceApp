@@ -49,6 +49,24 @@ internal sealed class PortfolioFilters
 
     public bool IsFiltered => _type.Value is not null || _institution.Value is not null || _asset.Value is not null;
 
+    public void Save(IDictionary<string, string> state)
+    {
+        Put(state, "data.period", Period.Saved);
+        Put(state, "data.class", _type.Saved);
+        Put(state, "data.institution", _institution.Saved);
+        Put(state, "data.asset", _asset.Saved);
+    }
+
+    public void Load(IReadOnlyDictionary<string, string> state)
+    {
+        Period.Load(state.GetValueOrDefault("data.period") ?? "12");
+        _type.Load(state.GetValueOrDefault("data.class"));
+        _institution.Load(state.GetValueOrDefault("data.institution"));
+        _asset.Load(state.GetValueOrDefault("data.asset"));
+    }
+
+    private static void Put(IDictionary<string, string> state, string key, string? value) { if (value is not null) state[key] = value; }
+
     public void SetOptions(PortfolioFiltersDto filters)
     {
         string Names(Func<AssetOptionDto, bool> match)

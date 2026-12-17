@@ -1,5 +1,7 @@
 using FinanceApp.Contracts.Analytics;
 using FinanceApp.Desktop.Controls.Charts;
+using FinanceApp.Desktop.Studio;
+using FinanceApp.Desktop.Studio.Model;
 using FinanceApp.Desktop.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -27,11 +29,13 @@ public sealed partial class ProjectionsView : AnalyticsView
         SetFilters([_horizon], [edit]);
     }
 
-    protected override IReadOnlyList<FrameworkElement> Build() =>
+    public override string Screen => Screens.Projections;
+
+    private protected override IReadOnlyList<StudioWidget[]> Build() =>
     [
-        Parts.Columns(Parts.ColumnGap, (1, _start.Element), (1, _target.Element), (1, _contribution.Element), (1, _minimum.Element)),
-        Parts.Columns(Parts.ColumnGap, (845, _chartCard.Element), (482, _goalCard.Element)),
-        Parts.Columns(Parts.ColumnGap, (933, _scenariosCard.Element), (394, _premisesCard.Element))
+        [Widget("kpi.start", _start), Widget("kpi.target", _target), Widget("kpi.contribution", _contribution), Widget("kpi.minimum", _minimum)],
+        [Widget("chart.path", _chartCard, 845, _chart), Widget("card.goal", _goalCard, 482)],
+        [Widget("card.scenarios", _scenariosCard, 933), Widget("card.premises", _premisesCard, 394)]
     ];
 
     protected override async Task FetchAsync(CancellationToken cancellationToken) => _data = await Api.GetGoalProjectionAsync(cancellationToken);

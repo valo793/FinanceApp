@@ -60,9 +60,9 @@ public sealed partial class DashboardPage : Page
 
     private bool _trackPending;
 
-    private void SelectTab(int index)
+    private async void SelectTab(int index)
     {
-        if (_trackPending) return;
+        if (_trackPending || !await Studio.StudioHost.LeaveAsync()) return;
         _trackPending = true;
         MotionFx.TrackSwap(TrackHost, () =>
         {

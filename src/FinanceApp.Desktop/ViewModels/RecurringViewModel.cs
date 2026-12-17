@@ -85,11 +85,8 @@ public partial class RecurringViewModel(ApiClient apiClient) : ObservableObject
             {
                 if (template.IsPaused || !template.IsActive) continue;
                 
-                var date = template.NextRunDate;
-                int safetyLimit = 0;
-                while (date <= limitDate && (template.EndDate == null || date <= template.EndDate) && safetyLimit < 150)
+                foreach (var date in FinanceApp.Desktop.Services.RecurrenceDates.Upcoming(template, limitDate, max: 150))
                 {
-                    safetyLimit++;
                     if (date >= startRange)
                     {
                         list.Add(new PlannedOccurrence
@@ -103,21 +100,13 @@ public partial class RecurringViewModel(ApiClient apiClient) : ObservableObject
                             {
                                 "daily" => "Diário",
                                 "weekly" => "Semanal",
+                                "biweekly" => "Quinzenal",
                                 "monthly" => "Mensal",
                                 "yearly" => "Anual",
                                 _ => template.Frequency
                             }
                         });
                     }
-                    
-                    date = template.Frequency switch
-                    {
-                        "daily" => date.AddDays(template.IntervalValue > 0 ? template.IntervalValue : 1),
-                        "weekly" => date.AddDays(7 * (template.IntervalValue > 0 ? template.IntervalValue : 1)),
-                        "monthly" => date.AddMonths(template.IntervalValue > 0 ? template.IntervalValue : 1),
-                        "yearly" => date.AddYears(template.IntervalValue > 0 ? template.IntervalValue : 1),
-                        _ => date.AddMonths(1)
-                    };
                 }
             }
             
@@ -190,43 +179,49 @@ public partial class RecurringViewModel(ApiClient apiClient) : ObservableObject
         await LoadAsync();
     }
 
+    /// <returns>Whether the server accepted the change.</returns>
     [RelayCommand]
-    public async Task PauseAsync(Guid id)
+    public async Task<bool> PauseAsync(Guid id)
     {
         try
         {
             IsBusy = true;
             ErrorMessage = null;
             await apiClient.PauseRecurringTransactionAsync(id);
-            await LoadAsync();
         }
         catch (Exception ex)
         {
             ErrorMessage = ex.Message;
+            return false;
         }
         finally
         {
             IsBusy = false;
         }
+        await LoadAsync();
+        return true;
     }
 
+    /// <returns>Whether the server accepted the change.</returns>
     [RelayCommand]
-    public async Task ResumeAsync(Guid id)
+    public async Task<bool> ResumeAsync(Guid id)
     {
         try
         {
             IsBusy = true;
             ErrorMessage = null;
             await apiClient.ResumeRecurringTransactionAsync(id);
-            await LoadAsync();
         }
         catch (Exception ex)
         {
             ErrorMessage = ex.Message;
+            return false;
         }
         finally
         {
             IsBusy = false;
         }
+        await LoadAsync();
+        return true;
     }
 }

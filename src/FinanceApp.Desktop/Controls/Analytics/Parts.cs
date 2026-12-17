@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using FinanceApp.Desktop.Controls;
 
 namespace FinanceApp.Desktop.Controls.Analytics;
 
@@ -11,6 +12,9 @@ namespace FinanceApp.Desktop.Controls.Analytics;
 internal static class Parts
 {
     public const double ColumnGap = 16;
+
+    /// <summary>Marks legends, so the dashboard studio can find and restyle them.</summary>
+    public const string LegendTag = "legend";
 
     public static Brush Brush(string key) => (Brush)Application.Current.Resources[key];
 
@@ -89,7 +93,7 @@ internal static class Parts
 
     public static StackPanel Legend(IEnumerable<(string Name, Brush Color, bool Dashed)> entries, string? more = null, bool squares = false)
     {
-        var legend = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        var legend = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Tag = LegendTag };
         foreach (var (name, color, dashed) in entries)
         {
             var mark = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
@@ -118,6 +122,12 @@ internal sealed class KpiCard
 {
     private readonly TextBlock _title, _value, _caption;
     private readonly string _key;
+    private readonly LineIcon _icon = new() { Width = 15, Height = 15, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _trend = new() { FontSize = 18, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+    private readonly Microsoft.UI.Xaml.Shapes.Path _spark = new() { StrokeThickness = 1.8, Height = 30, HorizontalAlignment = HorizontalAlignment.Stretch, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 0, 0),
+        StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+    private KpiDecor _decor = new();
+    private Brush? _plain;
 
     /// <param name="key">Remembers the last figure shown, so the count never restarts from zero.</param>
     public KpiCard(string key, string cardStyle = "FaCard")
@@ -129,11 +139,75 @@ internal sealed class KpiCard
         _value = Parts.Text(AnalyticsText.Missing, "FaNumberText", 32, paper ? "FaOnPaperBrush" : null);
         _caption = Parts.Text("", "FaLabelText", 13, paper ? "FaOnPaperBrush" : null);
         _caption.TextTrimming = TextTrimming.CharacterEllipsis;
-        Element = new Border { Style = Parts.Style(cardStyle), Padding = new Thickness(20, 18, 16, 17), Child = Parts.Stack(3, _title, _value, _caption) };
+        var heading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
+        heading.Children.Add(_icon);
+        heading.Children.Add(_title);
+        var figure = new StackPanel { Orientation = Orientation.Horizontal };
+        figure.Children.Add(_value);
+        figure.Children.Add(_trend);
+        Layout = Parts.Stack(3, heading, figure, _caption, _spark);
+        _spark.SizeChanged += (_, _) => Spark();
+        Element = new Border { Style = Parts.Style(cardStyle), Padding = new Thickness(20, 18, 16, 17), Child = Layout };
         Motion.SetHoverLift(Element, true);
     }
 
     public Border Element { get; }
+
+    public StackPanel Layout { get; }
+
+    public TextBlock TitleText => _title;
+    public TextBlock ValueText => _value;
+    public TextBlock CaptionText => _caption;
+
+    /// <summary>Monthly values behind the figure, when the screen has them; drawn as a sparkline on request.</summary>
+    public IReadOnlyList<double>? Series { get; set; }
+
+    public void Decorate(KpiDecor decor)
+    {
+        _decor = decor;
+        _icon.Kind = decor.Icon;
+        _icon.Visibility = decor.Icon is null ? Visibility.Collapsed : Visibility.Visible;
+        _icon.Foreground = _title.Foreground;
+        Paint();
+    }
+
+    /// <summary>Sign of the figure on screen: the arrow and the conditional colours follow it.</summary>
+    private int Sign => _value.Text.TrimStart().FirstOrDefault() switch { '+' => 1, '−' or '-' => -1, _ => 0 };
+
+    private void Paint()
+    {
+        var sign = Sign;
+        _trend.Visibility = _decor.Trend && sign != 0 ? Visibility.Visible : Visibility.Collapsed;
+        _trend.Text = sign > 0 ? "↗" : "↘";
+        var tone = sign > 0 ? _decor.Positive : sign < 0 ? _decor.Negative : _decor.Neutral;
+        _trend.Foreground = tone ?? Parts.Brush(sign > 0 ? "FaGreenBrush" : "FaSoftBrush");
+        if (_decor.Colorize)
+        {
+            _plain ??= _value.Foreground;
+            _value.Foreground = tone ?? Parts.Brush(sign > 0 ? "FaGreenBrush" : sign < 0 ? "FaSoftBrush" : "FaInkBrush");
+        }
+        else if (_plain is not null)
+        {
+            _value.Foreground = _plain;
+            _plain = null;
+        }
+        var points = Series;
+        _spark.Visibility = _decor.Spark && points is { Count: > 1 } ? Visibility.Visible : Visibility.Collapsed;
+        if (_spark.Visibility == Visibility.Collapsed || points is null) return;
+        Spark();
+        _spark.Stroke = tone ?? Parts.Brush("FaPinkBrush");
+    }
+
+    /// <summary>The sparkline in the pixels of its row, so it spans the card at any width.</summary>
+    private void Spark()
+    {
+        if (Series is not { Count: > 1 } points || _spark.ActualWidth <= 0) return;
+        double width = _spark.ActualWidth, height = _spark.Height - 3, min = points.Min(), max = points.Max(), span = Math.Max(1e-9, max - min);
+        Windows.Foundation.Point At(int i) => new(i * width / (points.Count - 1), 1.5 + height * (1 - (points[i] - min) / span));
+        var figure = new PathFigure { StartPoint = At(0), IsFilled = false };
+        for (var i = 1; i < points.Count; i++) figure.Segments.Add(new LineSegment { Point = At(i) });
+        _spark.Data = new PathGeometry { Figures = { figure } };
+    }
 
     public void Show(string title, string value, string caption)
     {
@@ -143,8 +217,12 @@ internal sealed class KpiCard
         _value.Text = value;
         AutomationProperties.SetName(_value, $"{title}: {value}");
         Motion.CountUp(_value, _key);
+        Paint();
     }
 }
+
+/// <summary>What the dashboard studio adds to an indicator: icon, trend arrow, colours by sign, sparkline.</summary>
+internal sealed record KpiDecor(string? Icon = null, bool Trend = false, bool Colorize = false, Brush? Positive = null, Brush? Negative = null, Brush? Neutral = null, bool Spark = false);
 
 /// <summary>Card with a title, a subtitle and a body that fills the rest.</summary>
 internal sealed class SectionCard
@@ -157,7 +235,7 @@ internal sealed class SectionCard
         _title = Parts.Text(title, "FaSectionText", 21);
         _subtitle = Parts.Text(subtitle, "FaLabelText", 12.5);
         _subtitle.TextTrimming = TextTrimming.CharacterEllipsis;
-        var layout = new Grid { RowSpacing = 11 };
+        var layout = Layout = new Grid { RowSpacing = 11 };
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition());
         layout.Children.Add(Parts.Stack(2, _title, _subtitle));
@@ -168,6 +246,14 @@ internal sealed class SectionCard
     }
 
     public Border Element { get; }
+
+    public Grid Layout { get; }
+
+    public TextBlock TitleText => _title;
+    public TextBlock SubtitleText => _subtitle;
+
+    /// <summary>The body on display (the screen replaces it as the data changes).</summary>
+    public UIElement? Content => _body.Children.Count > 0 ? _body.Children[0] : null;
 
     public UIElement Body
     {
@@ -187,6 +273,13 @@ internal sealed class SectionCard
     }
 }
 
+/// <summary>How a table looks in the dashboard studio; nulls keep the design.</summary>
+internal sealed record TableLook(double? RowHeight = null, bool? Stripes = null, Brush? StripeColor = null, bool Separators = false, int MaxRows = 0,
+    IReadOnlySet<int> HiddenColumns = null!, IReadOnlyList<double>? Widths = null)
+{
+    public IReadOnlySet<int> HiddenColumns { get; init; } = HiddenColumns ?? new HashSet<int>();
+}
+
 /// <summary>Table with striped rows. A row with an action opens its detail.</summary>
 internal sealed class DataTable
 {
@@ -196,12 +289,47 @@ internal sealed class DataTable
     public DataTable(params (string Header, double Stars)[] columns)
     {
         _stars = columns.Select(x => x.Stars).ToArray();
-        var header = Cells(columns.Select(x => (UIElement)Parts.Text(x.Header, "FaEyebrowText", 10.5, "FaMutedBrush")));
-        header.Margin = new Thickness(12, 0, 12, 0);
-        Element = Parts.Stack(8, header, _rows);
+        Header = Cells(columns.Select(x => (UIElement)Parts.Text(x.Header, "FaEyebrowText", 10.5, "FaMutedBrush")));
+        Header.Margin = new Thickness(12, 0, 12, 0);
+        Element = Parts.Stack(8, Header, _rows);
+        Element.Tag = this;
     }
 
     public StackPanel Element { get; }
+
+    public Grid Header { get; }
+
+    public IEnumerable<Button> Rows => _rows.Children.OfType<Button>();
+
+    /// <summary>Row height, stripes, separators, visible rows and columns, set by the dashboard studio.</summary>
+    public void Apply(TableLook look)
+    {
+        var index = 0;
+        foreach (var row in Rows)
+        {
+            row.MinHeight = look.RowHeight ?? 34;
+            row.Background = look.Stripes == false ? Parts.Brush("FaTransparentBrush")
+                : index % 2 == 0 ? look.StripeColor ?? Parts.Brush("FaRaisedBrush") : Parts.Brush("FaTransparentBrush");
+            row.BorderBrush = Parts.Brush("FaLineBrush");
+            row.BorderThickness = new Thickness(0, 0, 0, look.Separators ? 1 : 0);
+            row.Visibility = look.MaxRows is > 0 and var max && index >= max ? Visibility.Collapsed : Visibility.Visible;
+            if (row.Content is Grid cells) Columns(cells, look);
+            index++;
+        }
+        Columns(Header, look);
+    }
+
+    private void Columns(Grid cells, TableLook look)
+    {
+        for (var i = 0; i < cells.ColumnDefinitions.Count && i < _stars.Length; i++)
+        {
+            var hidden = look.HiddenColumns.Contains(i);
+            var stars = look.Widths is { } w && i < w.Count && w[i] > 0 ? w[i] : _stars[i];
+            cells.ColumnDefinitions[i].Width = hidden ? new GridLength(0) : new GridLength(stars, GridUnitType.Star);
+            foreach (var child in cells.Children.OfType<FrameworkElement>().Where(x => Grid.GetColumn(x) == i))
+                child.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
 
     public void Clear() => _rows.Children.Clear();
 
