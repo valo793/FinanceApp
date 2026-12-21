@@ -1,0 +1,20 @@
+{
+  "valid-2026-12.json": {
+    "balances_minor": { "acc_nu01": 321830, "acc_bf01": 190000, "acc_cc01": -25000 },
+    "cash_balance_minor": 486830,
+    "income_minor": 500000,
+    "expenses_minor": 73170,
+    "result_minor": 426830,
+    "net_worth_minor": 526830,
+    "coverage_complete": false
+  },
+  "valid-sem-posicoes.json": {
+    "balances_minor": { "acc_bf01": 70000 },
+    "cash_balance_minor": 70000,
+    "income_minor": 0,
+    "expenses_minor": 30000,
+    "result_minor": -30000,
+    "net_worth_minor": null,
+    "coverage_complete": true
+  }
+}

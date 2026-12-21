@@ -1,0 +1,18 @@
+{
+  "forbidden-description.json": "forbidden field description",
+  "forbidden-account-number.json": "forbidden field account_number",
+  "float-amount.json": "schema",
+  "revision-zero.json": "schema",
+  "wrong-schema-version.json": "schema",
+  "expense-positive.json": "sign of expense",
+  "refund-negative.json": "sign of refund",
+  "card-payment-wrong-side.json": "sign of card_payment",
+  "transfer-unbalanced.json": "legs sum",
+  "transfer-id-on-expense.json": "transfer_id on expense",
+  "before-opening.json": "before opening_date",
+  "duplicate-tx-id.json": "duplicate id",
+  "unknown-account.json": "unknown account",
+  "coverage-claims-complete.json": "coverage complete with an unreconciled account",
+  "stale-position-complete.json": "positions_complete with a stale position",
+  "zero-amount.json": "schema"
+}

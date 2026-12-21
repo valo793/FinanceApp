@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/valo793/FinanceApp/docs/finance-sync/contracts/sync-envelope.v1.schema.json",
+  "title": "Finance Sync encrypted envelope v1 (latest.enc)",
+  "description": "AES-256-GCM. AAD = UTF-8 of 'financeapp.sync-envelope|v1|A256GCM|<kid>|<schema_version>|<revision>'. Binary fields are base64url without padding. Semantics: CONVENTIONS.md section 6.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "envelope_version", "alg", "kid", "schema_version", "revision", "nonce", "ciphertext", "tag"],
+  "properties": {
+    "format": { "const": "financeapp.sync-envelope" },
+    "envelope_version": { "const": 1 },
+    "alg": { "const": "A256GCM" },
+    "kid": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
+    "schema_version": { "const": 1 },
+    "revision": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+    "nonce": { "type": "string", "pattern": "^[A-Za-z0-9_-]{16}$", "description": "12 bytes." },
+    "ciphertext": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$", "maxLength": 1398102, "description": "At most 1 MiB once decoded." },
+    "tag": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$", "description": "16 bytes." }
+  }
+}

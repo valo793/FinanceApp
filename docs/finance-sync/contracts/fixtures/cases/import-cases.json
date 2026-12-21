@@ -1,0 +1,107 @@
+{
+  "comment": "Expected results in cents, written by hand from CONVENTIONS.md. Each case starts from an empty database. A = 1111..., B = 2222..., C = 3333... Totals are cumulative over every step and every account.",
+  "cases": [
+    {
+      "id": "C01-base",
+      "description": "One Nubank statement: income, two identical purchases with distinct ids, internal transfer to B, purchase + refund, card bill payment, RDB in/out, boleto. Refund reduces expenses and is not income; card payment, transfer and RDB are not expenses.",
+      "steps": [{ "csv": "nubank/extrato-conta-2026-12.csv", "binding": "nubank-conta-a" }],
+      "expect": {
+        "steps": [{ "status": "imported", "inserted": 10, "skipped": 0, "linked": 0 }],
+        "totals": { "balance_delta_minor": { "11111111-1111-4111-8111-111111111111": 241830, "22222222-2222-4222-8222-222222222222": 120000 }, "income_minor": 500000, "expenses_minor": 18170, "result_minor": 481830, "transfers": 1 }
+      }
+    },
+    {
+      "id": "C02-resend-renamed",
+      "description": "Same bytes under another file name: Bronze recognises the sha256 and nothing is imported.",
+      "steps": [{ "csv": "nubank/extrato-conta-2026-12.csv", "binding": "nubank-conta-a" }, { "csv": "nubank/reenvio-renomeado.csv", "binding": "nubank-conta-a" }],
+      "expect": {
+        "steps": [{ "status": "imported", "inserted": 10, "skipped": 0, "linked": 0 }, { "status": "duplicate_file", "inserted": 0, "skipped": 0, "linked": 0 }],
+        "totals": { "balance_delta_minor": { "11111111-1111-4111-8111-111111111111": 241830, "22222222-2222-4222-8222-222222222222": 120000 }, "transfers": 1 }
+      }
+    },
+    {
+      "id": "C03-replay-after-timeout",
+      "description": "The same batch sent again (unknown result after a timeout): the server answers with the stored result and changes nothing.",
+      "steps": [{ "csv": "nubank/extrato-conta-2026-12.csv", "binding": "nubank-conta-a" }, { "batch": "batches/nubank-conta-a-2026-12.json" }],
+      "expect": {
+        "steps": [{ "status": "imported", "inserted": 10, "skipped": 0, "linked": 0 }, { "status": "imported", "inserted": 10, "skipped": 0, "linked": 0 }],
+        "totals": { "balance_delta_minor": { "11111111-1111-4111-8111-111111111111": 241830, "22222222-2222-4222-8222-222222222222": 120000 }, "income_minor": 500000, "expenses_minor": 18170, "transfers": 1 }
+      }
+    },
+    {
+      "id": "C04-overlap",
+      "description": "Statement overlapping the first one (15/12 to 05/01): only the three new ids are imported.",
+      "steps": [{ "csv": "nubank/extrato-conta-2026-12.csv", "binding": "nubank-conta-a" }, { "csv": "nubank/sobreposto-2026-12-15_2027-01-05.csv", "binding": "nubank-conta-a" }],
+      "expect": {
+        "steps": [{ "status": "imported", "inserted": 10, "skipped": 0, "linked": 0 }, { "status": "imported", "inserted": 3, "skipped": 3, "linked": 0 }],
+        "totals": { "balance_delta_minor": { "11111111-1111-4111-8111-111111111111": 532330, "22222222-2222-4222-8222-222222222222": 120000 }, "income_minor": 800000, "expenses_minor": 27670, "result_minor": 772330, "transfers": 1 }
+      }
+    },
+    {
+      "id": "C05-legit-repeat-without-ids",
+      "description": "No bank ids: two identical coffees on 03/12 (one with a double space) are occurrences 1 and 2. The overlapping file shows a third on 03/12 and a new one on 05/12: only those two are imported.",
+      "steps": [{ "csv": "nubank/sem-identificador-repeticao.csv", "binding": "nubank-conta-a" }, { "csv": "nubank/sem-identificador-sobreposto.csv", "binding": "nubank-conta-a" }],
+      "expect": {
+        "steps": [{ "status": "imported", "inserted": 3, "skipped": 0, "linked": 0 }, { "status": "imported", "inserted": 2, "skipped": 3, "linked": 0 }],
+        "totals": { "balance_delta_minor": { "11111111-1111-4111-8111-111111111111": -6250 }, "income_minor": 0, "expenses_minor": 6250, "result_minor": -6250, "transfers": 0 }
+      }
+    },
+    {
+      "id": "C06-same-operations-two-accounts",
+      "description": "The same purchases in two accounts are not duplicates of each other (fingerprint includes the account).",
+      "steps": [{ "csv": "nubank/sem-identificador-repeticao.csv", "binding": "nubank-conta-a" }, { "csv": "nubank/sem-identificador-sobreposto.csv", "binding": "nubank-conta-c" }],
+      "expect": {
+        "steps": [{ "status": "imported", "inserted": 3, "skipped": 0, "linked": 0 }, { "status": "imported", "inserted": 5, "skipped": 0, "linked": 0 }],
+        "totals": { "balance_delta_minor": { "11111111-1111-4111-8111-111111111111": -3750, "33333333-3333-4333-8333-333333333333": -6250 }, "expenses_minor": 10000, "transfers": 0 }
+      }
+    },
+    {
+      "id": "C07-correction-same-id",
+      "description": "A later file brings bank id ...0005 with another amount: conflict, batch held for review, nothing overwritten.",
+      "steps": [{ "csv": "nubank/extrato-conta-2026-12.csv", "binding": "nubank-conta-a" }, { "csv": "nubank/correcao-mesmo-id.csv", "binding": "nubank-conta-a" }],
+      "expect": {
+        "steps": [{ "status": "imported", "inserted": 10, "skipped": 0, "linked": 0 }, { "status": "pending_review", "inserted": 0, "skipped": 0, "linked": 0 }],
+        "totals": { "balance_delta_minor": { "11111111-1111-4111-8111-111111111111": 241830, "22222222-2222-4222-8222-222222222222": 120000 }, "expenses_minor": 18170 }
+      }
+    },
+    {
+      "id": "C08-internal-transfer-a-then-b",
+      "description": "Both statements show the 1.200,00 transfer A -> B: one domain transfer, B's leg is linked, flows exclude it.",
+      "steps": [{ "csv": "nubank/extrato-conta-2026-12.csv", "binding": "nubank-conta-a" }, { "batch": "batches/banco-ficticio-conta-b-2026-12.json" }],
+      "expect": {
+        "steps": [{ "status": "imported", "inserted": 10, "skipped": 0, "linked": 0 }, { "status": "imported", "inserted": 1, "skipped": 0, "linked": 1 }],
+        "totals": { "balance_delta_minor": { "11111111-1111-4111-8111-111111111111": 241830, "22222222-2222-4222-8222-222222222222": 90000 }, "income_minor": 500000, "expenses_minor": 48170, "result_minor": 451830, "transfers": 1 }
+      }
+    },
+    {
+      "id": "C09-internal-transfer-b-then-a",
+      "description": "Same as C08 in the other order: same balances, still one transfer.",
+      "steps": [{ "batch": "batches/banco-ficticio-conta-b-2026-12.json" }, { "csv": "nubank/extrato-conta-2026-12.csv", "binding": "nubank-conta-a" }],
+      "expect": {
+        "steps": [{ "status": "imported", "inserted": 2, "skipped": 0, "linked": 0 }, { "status": "imported", "inserted": 9, "skipped": 0, "linked": 1 }],
+        "totals": { "balance_delta_minor": { "11111111-1111-4111-8111-111111111111": 241830, "22222222-2222-4222-8222-222222222222": 90000 }, "income_minor": 500000, "expenses_minor": 48170, "result_minor": 451830, "transfers": 1 }
+      }
+    },
+    {
+      "id": "C10-unreconciled",
+      "description": "Opening 1.000,00 + movements 900,00 = 1.900,00 but the statement says 1.950,00: difference 50,00, held for review, nothing confirmed.",
+      "steps": [{ "batch": "batches/banco-ficticio-conta-b-nao-reconciliado.json" }],
+      "expect": {
+        "steps": [{ "status": "pending_review", "inserted": 0, "skipped": 0, "linked": 0 }],
+        "totals": { "balance_delta_minor": {}, "income_minor": 0, "expenses_minor": 0, "transfers": 0 }
+      }
+    },
+    {
+      "id": "C11-malformed-file",
+      "description": "Impossible date and non-numeric amount: the whole file goes to quarantine, no entries.",
+      "steps": [{ "csv": "nubank/malformado.csv", "binding": "nubank-conta-a" }],
+      "expect": { "steps": [{ "status": "quarantined", "inserted": 0, "skipped": 0, "linked": 0 }], "totals": { "balance_delta_minor": {} } }
+    },
+    {
+      "id": "C12-unknown-format",
+      "description": "Header that is not the Nubank account statement: quarantine.",
+      "steps": [{ "csv": "nubank/cabecalho-desconhecido.csv", "binding": "nubank-conta-a" }],
+      "expect": { "steps": [{ "status": "quarantined", "inserted": 0, "skipped": 0, "linked": 0 }], "totals": { "balance_delta_minor": {} } }
+    }
+  ]
+}
