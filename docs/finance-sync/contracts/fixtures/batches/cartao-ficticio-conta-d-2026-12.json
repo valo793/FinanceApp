@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "format": "financeapp.import-batch",
+  "idempotency_key": "61ba06697fa4b106f0f8fd801c167cf333728b1703d7b69d94ef8e2883ec768a",
+  "generated_at": "2026-12-21T21:00:00Z",
+  "owner_user_id": "00000000-0000-4000-8000-0000000000a1",
+  "account_id": "44444444-4444-4444-8444-444444444444",
+  "account_type": "credit_card",
+  "currency": "BRL",
+  "minor_unit_exponent": 2,
+  "timezone": "America/Sao_Paulo",
+  "source": {
+    "institution": "banco_ficticio",
+    "adapter": "synthetic_generic",
+    "adapter_version": "1.0.0",
+    "file_sha256": "4a42d69e2f25d5e00e33c50f6be3a875327b0b0d6b4aa831519d023226dbf4ff",
+    "binding_id": "ficticio-cartao-d",
+    "message_ref": null,
+    "received_at": null
+  },
+  "statement": {
+    "period_start": "2026-12-01",
+    "period_end": "2026-12-31",
+    "period_source": "declared",
+    "opening_balance_minor": -80000,
+    "closing_balance_minor": -25000
+  },
+  "entries": [
+    {
+      "entry_id": "ent_dfcbf32b2245303bf352fe7bb28d1f04",
+      "dedupe_key": "ext:cc-0001",
+      "external_id": "cc-0001",
+      "fingerprint": "1b7742114d5f9a61c8e8443f0d0dfef0e44efb5e38e9006eac9173f4de2df725",
+      "occurrence": 1,
+      "posted_date": "2026-12-12",
+      "value_date": "2026-12-12",
+      "amount_minor": 80000,
+      "kind": "card_payment",
+      "description_raw": "Pagamento recebido",
+      "description_normalized": "pagamento recebido",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "ficticio.card_payment"
+      },
+      "provenance": {
+        "file_sha256": "4a42d69e2f25d5e00e33c50f6be3a875327b0b0d6b4aa831519d023226dbf4ff",
+        "row_number": 1,
+        "row_sha256": "5b520e0aa948adb58688d42b8a828dcf23dfe4b17722fdd39a06238fbf429c09"
+      }
+    },
+    {
+      "entry_id": "ent_6e2aa8c8b59486ee341dc695922df0af",
+      "dedupe_key": "ext:cc-0002",
+      "external_id": "cc-0002",
+      "fingerprint": "cc582d7ec6c859b86949eaa8995a484792b9358cb2a7c8bf6e5bf043a1f7d7d9",
+      "occurrence": 1,
+      "posted_date": "2026-12-14",
+      "value_date": "2026-12-14",
+      "amount_minor": -25000,
+      "kind": "expense",
+      "description_raw": "Compra - LIVRARIA EXEMPLO",
+      "description_normalized": "compra - livraria exemplo",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "ficticio.purchase"
+      },
+      "provenance": {
+        "file_sha256": "4a42d69e2f25d5e00e33c50f6be3a875327b0b0d6b4aa831519d023226dbf4ff",
+        "row_number": 2,
+        "row_sha256": "4b3644c5787ac15d265a6ab91886b253b476e5fecb8eacd5f96600288b5dfb86"
+      }
+    }
+  ],
+  "quality": {
+    "rows_read": 2,
+    "rows_accepted": 2,
+    "rows_rejected": 0
+  },
+  "reconciliation": {
+    "status": "reconciled",
+    "sum_minor": 55000,
+    "computed_closing_minor": -25000,
+    "expected_closing_minor": -25000,
+    "difference_minor": 0
+  },
+  "proposed_status": "ready",
+  "review_reasons": []
+}

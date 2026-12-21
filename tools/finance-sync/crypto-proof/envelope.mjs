@@ -2,6 +2,7 @@
 // Pure JavaScript: no WebCrypto, TextEncoder/TextDecoder, atob or Buffer, so the same checks can run in
 // Scriptable. Mirrors open_envelope in tools/finance-sync/contract/make_vectors.py, in the same order.
 import { gcm } from '@noble/ciphers/aes.js';
+import { snapshotErrors, canonical } from './snapshot.mjs';
 
 export const MAX_CIPHERTEXT = 1024 * 1024;
 const B64U = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -95,5 +96,26 @@ export function openEnvelope(envelope, keyring) {
   }
   const payload = JSON.parse(utf8Decode(plaintext));
   if (payload?.schema_version !== envelope.schema_version || payload.revision !== revision) throw new Rejected('header_payload_mismatch');
+  if (snapshotErrors(payload).length) throw new Rejected('invalid_payload');
   return payload;
+}
+
+/**
+ * Cache update with anti-rollback. `cache` is null or { revision, canonical }; a rejection returns the cache untouched.
+ * Returns { cache, outcome } with outcome 'accepted', 'unchanged' or 'rejected:<reason>'.
+ */
+export function acceptUpdate(cache, envelope, keyring) {
+  let payload;
+  try {
+    payload = openEnvelope(envelope, keyring);
+  } catch (error) {
+    if (!(error instanceof Rejected)) throw error;
+    return { cache, outcome: `rejected:${error.message}` };
+  }
+  const body = canonical(payload);
+  if (cache) {
+    if (payload.revision < cache.revision) return { cache, outcome: 'rejected:rollback' };
+    if (payload.revision === cache.revision) return { cache, outcome: body === cache.canonical ? 'unchanged' : 'rejected:same_revision_conflict' };
+  }
+  return { cache: { revision: payload.revision, canonical: body }, outcome: 'accepted' };
 }

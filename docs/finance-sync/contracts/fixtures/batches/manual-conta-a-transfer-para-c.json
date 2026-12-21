@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "format": "financeapp.import-batch",
+  "idempotency_key": "6059f012637416c96d97ae5cc15ba6220791e6460d00437b3cc06fba9a96a333",
+  "generated_at": "2026-12-21T21:00:00Z",
+  "owner_user_id": "00000000-0000-4000-8000-0000000000a1",
+  "account_id": "11111111-1111-4111-8111-111111111111",
+  "account_type": "checking",
+  "currency": "BRL",
+  "minor_unit_exponent": 2,
+  "timezone": "America/Sao_Paulo",
+  "source": {
+    "institution": "banco_ficticio",
+    "adapter": "synthetic_generic",
+    "adapter_version": "1.0.0",
+    "file_sha256": "7323779c6cbe914562d6aa454bee054a2918f6c8bd6a83793a6b82b554a1c218",
+    "binding_id": "ficticio-conta-a",
+    "message_ref": null,
+    "received_at": null
+  },
+  "statement": {
+    "period_start": "2026-12-01",
+    "period_end": "2026-12-31",
+    "period_source": "declared",
+    "opening_balance_minor": null,
+    "closing_balance_minor": null
+  },
+  "entries": [
+    {
+      "entry_id": "ent_257158a1dc05cb89510818bd04473c23",
+      "dedupe_key": "ext:a-0201",
+      "external_id": "a-0201",
+      "fingerprint": "4b902998f42a6b5903bfd3fefb21ac25a3580f91eee1dfd4edfc002956d8be30",
+      "occurrence": 1,
+      "posted_date": "2026-12-07",
+      "value_date": "2026-12-07",
+      "amount_minor": -10000,
+      "kind": "transfer_internal",
+      "description_raw": "Pix enviado - TITULAR FICTICIO",
+      "description_normalized": "pix enviado - titular ficticio",
+      "counterparty_account_id": "33333333-3333-4333-8333-333333333333",
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "own.c"
+      },
+      "provenance": {
+        "file_sha256": "7323779c6cbe914562d6aa454bee054a2918f6c8bd6a83793a6b82b554a1c218",
+        "row_number": 1,
+        "row_sha256": "fe98ffee8e104ca2d57325d9a95fc7906f858e47f52141793b4122f67360cdac"
+      }
+    }
+  ],
+  "quality": {
+    "rows_read": 1,
+    "rows_accepted": 1,
+    "rows_rejected": 0
+  },
+  "reconciliation": {
+    "status": "not_available",
+    "sum_minor": -10000,
+    "computed_closing_minor": null,
+    "expected_closing_minor": null,
+    "difference_minor": null
+  },
+  "proposed_status": "ready",
+  "review_reasons": []
+}

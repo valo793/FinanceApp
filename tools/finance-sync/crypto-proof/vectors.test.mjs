@@ -12,7 +12,8 @@ const snapshot = JSON.parse(readFileSync(new URL('fixtures/snapshot/valid-2026-1
 for (const name of ['crypto', 'TextEncoder', 'TextDecoder', 'atob', 'btoa', 'Buffer']) {
   Object.defineProperty(globalThis, name, { value: undefined, configurable: true, writable: true });
 }
-const { openEnvelope, fromBase64Url, toBase64Url, aad, Rejected } = await import('./envelope.mjs');
+const { openEnvelope, acceptUpdate, fromBase64Url, toBase64Url, aad, Rejected } = await import('./envelope.mjs');
+const { snapshotErrors } = await import('./snapshot.mjs');
 const { gcm } = await import('@noble/ciphers/aes.js');
 
 const keyring = Object.fromEntries(Object.entries(vectors.keyring).map(([kid, key]) => [kid, fromBase64Url(key)]));
@@ -34,7 +35,7 @@ for (const vector of vectors.cases) {
     }
     assert.equal(outcome, vector.expect);
     if (vector.id === 'V01-valid') assert.deepEqual(payload, snapshot);
-    if (vector.id === 'V02-valid-second-key') assert.deepEqual(payload, { schema_version: 1, revision: 143 });
+    if (vector.id === 'V02-rotated-key-next-revision') assert.deepEqual(payload, { ...snapshot, revision: 143 });
   });
 }
 
@@ -60,4 +61,31 @@ test('a key of the wrong size or a prototype kid is not a key', () => {
   const good = vectors.cases.find((c) => c.id === 'V01-valid').envelope;
   assert.throws(() => openEnvelope({ ...good, kid: '__proto__' }, keyring), (e) => e.message === 'unknown_kid');
   assert.throws(() => openEnvelope(good, { 'k-test-1': keyring['k-test-1'].subarray(0, 16) }), (e) => e.message === 'unknown_kid');
+});
+
+for (const sequence of vectors.sequences) {
+  test(`${sequence.id}: ${sequence.expect.join(' -> ')}`, () => {
+    const envelopes = Object.fromEntries(vectors.cases.map((c) => [c.id, c.envelope]));
+    let cache = null;
+    const outcomes = sequence.steps.map((step) => {
+      const result = acceptUpdate(cache, envelopes[step], keyring);
+      cache = result.cache;
+      return result.outcome;
+    });
+    assert.deepEqual(outcomes, sequence.expect);
+    assert.equal(cache.revision, sequence.final_revision);
+  });
+}
+
+test('the JS payload validation rejects every invalid snapshot fixture and accepts the valid ones', () => {
+  const folder = new URL('fixtures/snapshot/', contracts);
+  const expected = JSON.parse(readFileSync(new URL('invalid/expected-errors.json', folder), 'utf8'));
+  for (const [name, message] of Object.entries(expected)) {
+    const problems = snapshotErrors(JSON.parse(readFileSync(new URL(`invalid/${name}`, folder), 'utf8')));
+    const fromSchema = message === 'schema' && problems.length > 0;
+    assert.ok(fromSchema || problems.some((p) => p.includes(message)), `${name}: ${JSON.stringify(problems)}`);
+  }
+  for (const name of ['valid-2026-12.json', 'valid-sem-posicoes.json']) {
+    assert.deepEqual(snapshotErrors(JSON.parse(readFileSync(new URL(name, folder), 'utf8'))), [], name);
+  }
 });

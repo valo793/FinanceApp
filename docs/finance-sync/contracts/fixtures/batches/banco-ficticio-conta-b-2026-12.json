@@ -5,6 +5,7 @@
   "generated_at": "2026-12-21T21:00:00Z",
   "owner_user_id": "00000000-0000-4000-8000-0000000000a1",
   "account_id": "22222222-2222-4222-8222-222222222222",
+  "account_type": "checking",
   "currency": "BRL",
   "minor_unit_exponent": 2,
   "timezone": "America/Sao_Paulo",
@@ -46,7 +47,7 @@
       "provenance": {
         "file_sha256": "c1046d0601b1f09273b7d73c81eb7288f8253399c2be39ebebe08be322b3b439",
         "row_number": 1,
-        "row_sha256": "a4975d26cde037e08064de55eb9949553b8d441247b0600650ec8e28dbc97d87"
+        "row_sha256": "56469547d191117f816fd2d01938e69aab656876961411b0b9cb37fc9a944462"
       }
     },
     {
@@ -70,7 +71,7 @@
       "provenance": {
         "file_sha256": "c1046d0601b1f09273b7d73c81eb7288f8253399c2be39ebebe08be322b3b439",
         "row_number": 2,
-        "row_sha256": "ed7549dcc1faf12352f8b42820a7d531c06fde4534b8bcacdb6f635b0dea79a6"
+        "row_sha256": "384f35b29d116a4e03bef960856f4ecae2d50bf1e85d08f60de7fca7a515e4c4"
       }
     }
   ],

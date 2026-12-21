@@ -14,5 +14,11 @@
   "unknown-account.json": "unknown account",
   "coverage-claims-complete.json": "coverage complete with an unreconciled account",
   "stale-position-complete.json": "positions_complete with a stale position",
-  "zero-amount.json": "schema"
+  "zero-amount.json": "schema",
+  "coverage-stale-source.json": "source behind data_as_of",
+  "coverage-missing-source.json": "without a source for acc_bf01",
+  "coverage-unknown-card.json": "card payment whose card account is not in the snapshot",
+  "after-data-as-of.json": "after data_as_of",
+  "generated-before-data.json": "generated_at before data_as_of",
+  "source-ahead-of-data.json": "source ahead of data_as_of"
 }

@@ -5,7 +5,7 @@
   "description": "Gold output for one statement file of one account. Semantics: CONVENTIONS.md sections 1-4.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "format", "idempotency_key", "generated_at", "owner_user_id", "account_id", "currency", "minor_unit_exponent", "timezone", "source", "statement", "entries", "reconciliation", "proposed_status", "review_reasons", "quality"],
+  "required": ["schema_version", "format", "idempotency_key", "generated_at", "owner_user_id", "account_id", "account_type", "currency", "minor_unit_exponent", "timezone", "source", "statement", "entries", "reconciliation", "proposed_status", "review_reasons", "quality"],
   "properties": {
     "schema_version": { "const": 1 },
     "format": { "const": "financeapp.import-batch" },
@@ -13,6 +13,7 @@
     "generated_at": { "type": "string", "format": "date-time" },
     "owner_user_id": { "$ref": "#/$defs/uuid" },
     "account_id": { "$ref": "#/$defs/uuid" },
+    "account_type": { "enum": ["checking", "savings", "credit_card", "cash", "investment", "other"], "description": "From the binding; decides the sign of card_payment." },
     "currency": { "const": "BRL" },
     "minor_unit_exponent": { "const": 2 },
     "timezone": { "const": "America/Sao_Paulo" },
@@ -58,7 +59,7 @@
     "proposed_status": { "enum": ["ready", "needs_review"] },
     "review_reasons": {
       "type": "array",
-      "items": { "enum": ["reconciliation_mismatch", "unclassified_entry", "duplicate_conflict", "ambiguous_transfer"] },
+      "items": { "enum": ["reconciliation_mismatch", "unclassified_entry", "duplicate_conflict", "ambiguous_transfer", "rejected_rows"] },
       "uniqueItems": true
     },
     "quality": {

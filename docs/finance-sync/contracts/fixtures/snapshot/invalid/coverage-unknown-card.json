@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "revision": 7,
+  "generated_at": "2026-12-22T21:05:00Z",
+  "data_as_of": "2026-12-22T21:00:00Z",
+  "currency": "BRL",
+  "minor_unit_exponent": 2,
+  "basis": "cash_v1",
+  "period": {
+    "start": "2026-12-01",
+    "end": "2026-12-31"
+  },
+  "accounts": [
+    {
+      "id": "acc_bf01",
+      "type": "checking",
+      "include_in_net_worth": true,
+      "opening_date": "2026-12-01",
+      "opening_balance_minor": 100000,
+      "reconciled": true
+    }
+  ],
+  "transactions": [
+    {
+      "id": "tx_00000012",
+      "account_id": "acc_bf01",
+      "date": "2026-12-15",
+      "kind": "expense",
+      "amount_minor": -30000
+    },
+    {
+      "id": "tx_00000099",
+      "account_id": "acc_bf01",
+      "date": "2026-12-16",
+      "kind": "card_payment",
+      "amount_minor": -5000
+    }
+  ],
+  "positions": [],
+  "positions_complete": false,
+  "goals": [],
+  "coverage": {
+    "complete": true,
+    "sources": [
+      {
+        "account_id": "acc_bf01",
+        "covered_through": "2026-12-22",
+        "status": "reconciled"
+      }
+    ]
+  }
+}

@@ -17,7 +17,8 @@ import json
 import re
 import sys
 import unicodedata
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 import jsonschema
@@ -161,6 +162,7 @@ def parse_nubank(path: Path, binding_id: str, cfg) -> dict:
         "schema_version": 1, "format": "financeapp.import-batch",
         "idempotency_key": idempotency_key(file_sha, ADAPTER, ADAPTER_VERSION, account_id),
         "generated_at": GENERATED_AT, "owner_user_id": binding["owner_user_id"], "account_id": account_id,
+        "account_type": binding["account_type"],
         "currency": "BRL", "minor_unit_exponent": 2, "timezone": "America/Sao_Paulo",
         "source": {"institution": "nubank", "adapter": ADAPTER, "adapter_version": ADAPTER_VERSION,
                    "file_sha256": file_sha, "binding_id": binding_id, "message_ref": None, "received_at": None},
@@ -204,6 +206,8 @@ def finalize(batch: dict) -> dict:
         reasons.append("reconciliation_mismatch")
     if any(e["classification"]["method"] == "default" for e in batch["entries"]):
         reasons.append("unclassified_entry")
+    if batch["quality"]["rows_rejected"] > 0:
+        reasons.append("rejected_rows")
     batch["reconciliation"] = rec
     batch["proposed_status"] = "needs_review" if reasons else "ready"
     batch["review_reasons"] = reasons
@@ -215,6 +219,9 @@ def batch_errors(batch: dict) -> list[str]:
     if errors:
         return errors
     account_id, seen = batch["account_id"], set()
+    quality = batch["quality"]
+    if quality["rows_accepted"] != len(batch["entries"]) or quality["rows_read"] != quality["rows_accepted"] + quality["rows_rejected"]:
+        errors.append("quality counters do not match the entries")
     for e in batch["entries"]:
         where = e["entry_id"]
         fp = fingerprint(account_id, e["posted_date"], e["amount_minor"], batch["currency"], e["description_normalized"])
@@ -231,8 +238,8 @@ def batch_errors(batch: dict) -> list[str]:
         sign = SIGN[e["kind"]]
         if sign and (e["amount_minor"] > 0) != (sign > 0):
             errors.append(f"{where}: sign of {e['kind']}")
-        if e["kind"] == "card_payment" and e["amount_minor"] > 0:
-            errors.append(f"{where}: card_payment on a statement account must be negative")
+        if e["kind"] == "card_payment" and (e["amount_minor"] > 0) != (batch["account_type"] == "credit_card"):
+            errors.append(f"{where}: sign of card_payment on a {batch['account_type']} account")
         if (e["kind"] == "transfer_internal") != (e["counterparty_account_id"] is not None):
             errors.append(f"{where}: counterparty_account_id only and always for transfer_internal")
         if e["counterparty_account_id"] == account_id:
@@ -247,6 +254,18 @@ def batch_errors(batch: dict) -> list[str]:
         if batch[field] != expected[field]:
             errors.append(f"{field}: expected {expected[field]}")
     return errors
+
+
+def accounting_content(e) -> tuple:
+    """Every field with an accounting effect: a stored entry whose key repeats with any of these changed is a conflict."""
+    return (e["posted_date"], e["amount_minor"], e["kind"], e["counterparty_account_id"], e["reverses_entry_id"])
+
+
+def covers_full_day(statement, day) -> bool:
+    """A declared period covers each of its days; rows only prove the days strictly between the first and the last."""
+    if statement["period_source"] == "declared":
+        return statement["period_start"] <= day <= statement["period_end"]
+    return statement["period_start"] < day < statement["period_end"]
 
 
 class ReferenceImporter:
@@ -279,30 +298,40 @@ class ReferenceImporter:
     def _plan_and_apply(self, batch: dict) -> dict:
         account = batch["account_id"]
         if batch["proposed_status"] != "ready":
-            return {"status": "pending_review", "reasons": batch["review_reasons"], "inserted": 0, "skipped": 0, "linked": 0}
-        plan, skipped = [], 0
+            return self._held(batch["review_reasons"])
+        plan, skipped, claims = [], 0, {}
         for e in batch["entries"]:
             stored = self.entries.get((account, e["dedupe_key"]))
-            content = (e["posted_date"], e["amount_minor"], e["kind"])
+            content = accounting_content(e)
             if stored is not None:
-                if stored != content:
-                    return {"status": "pending_review", "reasons": ["duplicate_conflict"], "inserted": 0, "skipped": 0, "linked": 0}
+                if stored["content"] != content:
+                    return self._held(["duplicate_conflict"])
+                # Without a bank id, "the same occurrence" is only provable when both files cover the whole day.
+                if (e["external_id"] is None and stored["file"] != batch["source"]["file_sha256"]
+                        and not (stored["full_day"] and covers_full_day(batch["statement"], e["posted_date"]))):
+                    return self._held(["ambiguous_overlap"])
                 skipped += 1
                 continue
             action = ("insert", None)
             if e["kind"] == "transfer_internal":
-                candidates = [t for t in self.transfers if t["open"] == account
+                candidates = [i for i, t in enumerate(self.transfers) if t["open"] == account
                               and t["legs"].get(e["counterparty_account_id"]) == -e["amount_minor"]
                               and set(t["legs"]) == {account, e["counterparty_account_id"]}
                               and abs((date.fromisoformat(t["date"]) - date.fromisoformat(e["posted_date"])).days) <= 3]
                 if len(candidates) > 1:
-                    return {"status": "pending_review", "reasons": ["ambiguous_transfer"], "inserted": 0, "skipped": 0, "linked": 0}
+                    return self._held(["ambiguous_transfer"])
                 if candidates:
-                    action = ("link", candidates[0])
+                    claims[candidates[0]] = claims.get(candidates[0], 0) + 1
+                    action = ("link", self.transfers[candidates[0]])
             plan.append((e, content, action))
+        # Two legs of this batch may not both settle one pending transfer.
+        if any(count > 1 for count in claims.values()):
+            return self._held(["ambiguous_transfer"])
         inserted = linked = 0
         for e, content, (kind, transfer) in plan:
-            self.entries[(account, e["dedupe_key"])] = content
+            self.entries[(account, e["dedupe_key"])] = {
+                "content": content, "file": batch["source"]["file_sha256"],
+                "full_day": covers_full_day(batch["statement"], e["posted_date"])}
             if kind == "link":
                 transfer["open"] = None
                 linked += 1
@@ -317,6 +346,10 @@ class ReferenceImporter:
             else:
                 self.flows_add(e)
         return {"status": "imported", "inserted": inserted, "skipped": skipped, "linked": linked}
+
+    @staticmethod
+    def _held(reasons) -> dict:
+        return {"status": "pending_review", "reasons": reasons, "inserted": 0, "skipped": 0, "linked": 0}
 
     def _add(self, account, amount):
         self.balances[account] = self.balances.get(account, 0) + amount
@@ -382,11 +415,48 @@ def snapshot_errors(snap) -> list[str]:
     errors += [f"{tid}: legs sum {total}" for tid, total in transfer_sums.items() if total != 0]
     if snap["period"]["start"] > snap["period"]["end"]:
         errors.append("period start after end")
-    if snap["coverage"]["complete"] and not all(a["reconciled"] for a in snap["accounts"]):
-        errors.append("coverage complete with an unreconciled account")
+    as_of = local_date(snap["data_as_of"])
+    if datetime.fromisoformat(snap["generated_at"]) < datetime.fromisoformat(snap["data_as_of"]):
+        errors.append("generated_at before data_as_of")
+    errors += [f"{t['id']}: after data_as_of" for t in snap["transactions"] if t["date"] > as_of]
+    sources = {}
+    for source in snap["coverage"]["sources"]:
+        if source["account_id"] not in accounts or source["account_id"] in sources:
+            errors.append(f"coverage source {source['account_id']}: unknown or repeated account")
+        if source["covered_through"] > as_of:
+            errors.append(f"coverage source {source['account_id']}: source ahead of data_as_of")
+        sources[source["account_id"]] = source
+    if snap["coverage"]["complete"]:
+        errors += coverage_gaps(snap, accounts, sources, as_of)
     if snap["positions_complete"] and any(p["stale"] for p in snap["positions"]):
         errors.append("positions_complete with a stale position")
     return errors
+
+
+def local_date(timestamp: str) -> str:
+    return datetime.fromisoformat(timestamp).astimezone(ZoneInfo("America/Sao_Paulo")).date().isoformat()
+
+
+def coverage_gaps(snap, accounts, sources, as_of) -> list[str]:
+    """coverage.complete is a claim the snapshot must prove: every account covered up to data_as_of, card spending included."""
+    gaps = []
+    for account in snap["accounts"]:
+        source = sources.get(account["id"])
+        if source is None:
+            gaps.append(f"coverage complete without a source for {account['id']}")
+        elif not account["reconciled"] or source["status"] == "unreconciled":
+            gaps.append("coverage complete with an unreconciled account")
+        elif source["covered_through"] < as_of:
+            gaps.append(f"coverage complete with a source behind data_as_of ({account['id']})")
+    legs = {}
+    for t in snap["transactions"]:
+        if "transfer_id" in t:
+            legs.setdefault(t["transfer_id"], []).append(accounts[t["account_id"]]["type"] if t["account_id"] in accounts else None)
+    for t in snap["transactions"]:
+        if (t["kind"] == "card_payment" and accounts.get(t["account_id"], {}).get("type") != "credit_card"
+                and "credit_card" not in legs.get(t.get("transfer_id"), [])):
+            gaps.append(f"{t['id']}: coverage complete with a card payment whose card account is not in the snapshot")
+    return gaps
 
 
 def forbidden_keys(node) -> set[str]:
@@ -443,6 +513,13 @@ def main() -> int:
     failures["nubank csv -> expected batch"] = [] if parsed == load(expected_batch) else ["parsed batch differs from fixture"]
     for path in sorted((FIXTURES / "batches").glob("*.json")):
         failures[f"batch {path.name}"] = batch_errors(load(path))
+    invalid = FIXTURES / "batches" / "invalid"
+    failures["invalid batches rejected"] = [
+        f"{name}: expected an error containing {expected!r}, got {problems}"
+        for name, expected in load(invalid / "expected-errors.json").items()
+        for problems in [batch_errors(load(invalid / name))]
+        if not any(expected in p for p in problems)
+    ]
     failures["import cases"] = run_cases(cfg)
     failures["snapshots"] = check_snapshots()
     envelope_schema = schema("sync-envelope.v1.schema.json")
