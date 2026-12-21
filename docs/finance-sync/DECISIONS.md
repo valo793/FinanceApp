@@ -1,0 +1,23 @@
+# Finance Sync — decisões
+
+Só decisões que mudam contrato ou arquitetura. Mudar um arquivo compartilhado (`contracts/`, `STATUS.md`, `ACCEPTANCE.md`, CI, `.gitattributes`) exige uma entrada aqui antes.
+
+| ID | Data | Decisão | Por quê |
+|---|---|---|---|
+| D-01 | 21/12/2026 | Contrato v1 congelado em `contracts/` (lote, snapshot, envelope + `CONVENTIONS.md`). Mudança não aditiva sobe `schema_version`/`envelope_version`. | Gate FS-00: as frentes partem do mesmo SHA. |
+| D-02 | 21/12/2026 | Valores em centavos inteiros com sinal do ponto de vista da conta; `kind` com sinal obrigatório; base `cash_v1`. Estorno reduz saídas; transferência interna, pagamento de fatura e aplicação/resgate não são entrada nem saída. | Evitar float e dupla contagem (escopo 4.3 e 6.1). |
+| D-03 | 21/12/2026 | Dedupe: `external_id` do banco; sem ele, fingerprint (conta, data, valor, moeda, descrição normalizada) + ordinal no extrato. Mesmo key com conteúdo diferente → `pending_review`. | Distingue reenvio de compra repetida legítima. |
+| D-04 | 21/12/2026 | Transferência interna: uma `Transaction` de domínio; a perna do outro extrato é vinculada (mesmo valor, sinais opostos, ≤ 3 dias). | As duas pontas aparecem em dois extratos. |
+| D-05 | 21/12/2026 | Envelope AES-256-GCM, nonce aleatório de 12 bytes, AAD textual com kid/schema/revision, base64url, ≤ 1 MiB, sem compressão. | Biblioteca madura nos dois lados (`cryptography`/`AesGcm` e `@noble/ciphers`), provado com vetores cruzados. |
+| D-06 | 21/12/2026 | JS de leitura: `@noble/ciphers` 2.5.0 fixado (lockfile com integrity), sem WebCrypto. Validação no Scriptable pendente (bloqueio do FS-04). | Scriptable não garante WebCrypto. |
+| D-07 | 21/12/2026 | Formato Nubank assumido: CSV UTF-8 `Data,Valor,Identificador,Descrição`, data `DD/MM/AAAA`, valor com ponto decimal. Arquivo com qualquer linha inválida vai inteiro para quarentena. | Sem arquivo real no FS-00; confirmar com uma amostra autorizada no FS-01 (pode gerar `adapter_version` 1.1). |
+| D-08 | 21/12/2026 | Outbox por interceptor de `SaveChanges` em `FinanceDbContext` + `sync_state.revision` por usuário (proposta; FS-02 confirma). | Mesma transação para todas as escritas, sem editar cada serviço. |
+
+## Ownership das frentes
+
+| Área | Dono | Branch |
+|---|---|---|
+| `src/FinanceApp.*`, `tests/FinanceApp.*`, pipeline Python (FS-01), publisher (FS-03), `tools/finance-sync/contract/` | Claude | `feat/finance-sync-backend` |
+| `mobile/scriptable/` e testes JS do widget (FS-04), `tools/finance-sync/crypto-proof/` (após FS-00) | Codex | `feat/finance-sync-ios` |
+| Integração, deploy e runbook (FS-05) | Codex, com aceite do usuário | a definir |
+| `docs/finance-sync/contracts/`, `STATUS.md`, `ACCEPTANCE.md`, `DECISIONS.md`, CI, `.gitattributes` | compartilhados: só via entrada aqui + PR curta | — |
