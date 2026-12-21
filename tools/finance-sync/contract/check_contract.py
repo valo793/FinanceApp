@@ -445,6 +445,14 @@ def main() -> int:
         failures[f"batch {path.name}"] = batch_errors(load(path))
     failures["import cases"] = run_cases(cfg)
     failures["snapshots"] = check_snapshots()
+    envelope_schema = schema("sync-envelope.v1.schema.json")
+    failures["envelope schema"] = [
+        f"{case['id']}: schema {'rejects' if valid else 'accepts'} it"
+        for case in load(CONTRACTS / "crypto" / "vectors.v1.json")["cases"]
+        # Structural rejections must already fail the schema; everything else is well-formed.
+        for valid in [envelope_schema.is_valid(case["envelope"])]
+        if valid == (case["expect"] in {"bad_tag", "bad_nonce", "unsupported_alg", "unsupported_envelope"})
+    ]
     for check, problems in failures.items():
         print(("PASS " if not problems else "FAIL ") + check)
         for problem in problems:
