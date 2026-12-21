@@ -3,22 +3,33 @@
 Para retomar: leia `SCOPE.md`, `DECISIONS.md`, este arquivo, `contracts/CONVENTIONS.md` e o diff ativo.
 
 ## FS-00 | PASS (com 2 itens NOT RUN abaixo)
-- Owner / branch / SHA: Claude / `claude/finance-sync-contract-1e3344` / base `f6337c5`; **contrato e vetores congelados em `bf8e1fb`** (schemas, fixtures, vetores, checker); docs de gate depois.
-- Escopo entregue: baseline e mapa de integração (`BASELINE.md`); contrato v1 (lote canônico, snapshot móvel, envelope AES-256-GCM) com convenções de sinal/kind/dedupe/reconciliação; fixtures sintéticas Nubank (base, reenvio renomeado, sobreposto, correção de mesmo id, sem id com repetição legítima, malformado, cabeçalho desconhecido), lotes de um segundo banco fictício (reconciliado e não reconciliado), 12 casos de importação e KPIs de snapshot em centavos, 16 snapshots inválidos; vetores cripto com 14 casos (12 de adulteração/rejeição).
-- Arquivos/contratos alterados: `docs/finance-sync/**`, `tools/finance-sync/**`, `tests/FinanceApp.UnitTests/FinanceSync/EnvelopeVectorTests.cs`, `.gitattributes` (fixtures `-text`: sha256 dos bytes faz parte do contrato). Nada em `src/`, WinUI, deploy ou CI.
+- Owner / branch / SHA: Claude / `claude/finance-sync-contract-1e3344` / base `f6337c5`; **contrato e vetores congelados em `176845f`** (após a auditoria Codex; o congelamento anterior `bf8e1fb` está superado). FS-01 e FS-04 partem daqui.
+- Escopo entregue: baseline e mapa de integração (`BASELINE.md`); contrato v1 (lote canônico, snapshot móvel, envelope AES-256-GCM) com convenções de sinal, kind, dedupe, reconciliação, cobertura e anti-rollback; fixtures sintéticas Nubank e de um banco/cartão fictícios; 16 casos de importação e KPIs de snapshot em centavos; 3 lotes e 22 snapshots inválidos; 17 vetores cripto e 6 sequências de cache.
+- Arquivos/contratos alterados: `docs/finance-sync/**`, `tools/finance-sync/**`, `tests/FinanceApp.UnitTests/FinanceSync/EnvelopeVectorTests.cs`, `.gitattributes` (fixtures `-text`). Nada em `src/`, WinUI, deploy ou CI.
 - Como executar testes:
   - `python -I tools/finance-sync/contract/check_contract.py`
   - `python -I tools/finance-sync/contract/make_vectors.py`
   - `cd tools/finance-sync/crypto-proof; npm ci; npm test`
   - `dotnet test tests/FinanceApp.UnitTests`
-- Evidências e resultados (21/12/2026):
-  - build Api e Worker: 0 erros; unit tests 292/292 (290 do baseline + 2 novos).
-  - checker: 7/7 PASS; alterar uma expectativa (transfers 1→2, net worth +1 centavo) faz reprovar.
-  - Python vectors PASS; JS 18/18 PASS com `crypto`, `TextEncoder/Decoder`, `atob/btoa` e `Buffer` removidos; JS cifra os mesmos bytes do servidor; sem o AAD no decrypt, 3 testes reprovam; .NET `AesGcm` 2/2.
+- Evidências e resultados (21/12/2026, em `176845f`):
+  - build Api e Worker: 0 erros; unit tests 292/292.
+  - checker: 15/15 PASS. Simular as regressões dos achados 2 e 7 reprova C05 e C15; alterar uma expectativa reprova.
+  - Python vectors PASS (17 casos + 6 sequências, rebuild byte a byte); JS 28/28 PASS sem `crypto`, `TextEncoder/Decoder`, `atob/btoa`, `Buffer`; o validador JS rejeita os 22 snapshots inválidos; .NET `AesGcm` 2/2.
+- Auditoria Codex (`/codex:adversarial-review`, uma passada, sem nova rodada): 10 achados, **10 aplicados, 0 recusados** (D-09 a D-12):
+  1. pernas de transferência reservadas; duas pernas para uma pendente → revisão (C13).
+  2. multiplicidade sem id só em dia integral; sobreposição parcial → `ambiguous_overlap` (C05 alterado, C14).
+  3. `rows_rejected > 0` → `needs_review`; contadores conferidos (lotes inválidos).
+  4. `coverage.complete` exige fonte por conta, reconciliada, até `data_as_of`, e cartão presente (3 snapshots inválidos).
+  5. fórmula única de saídas no §2/§5 de `CONVENTIONS.md`.
+  6. corte em `data_as_of`: fixture válida movida para 22/12 (saldos iguais); linhas posteriores inválidas.
+  7. conflito inclui contrapartida e vínculo de estorno (C15).
+  8. `account_type` no lote; perna positiva na conta-cartão válida (C16) e positiva em conta corrente rejeitada.
+  9. anti-rollback com sequências S01–S06, inclusive após rotação de `kid`.
+  10. validação pós-decifragem (`invalid_payload`, V16) com snapshot completo na rotação (V02).
 - Pendências ou riscos:
-  - NOT RUN: auditoria `/codex:adversarial-review`. O plugin Codex 1.0.6 está instalado, mas o comando tem `disable-model-invocation` e não carregou nesta sessão; só o usuário pode rodá-lo. Review Gate não foi ligado nem alterado (padrão `stopReviewGate: false`).
   - NOT RUN, bloqueio do FS-04: decifrar os vetores no Scriptable do iPhone. `@noble/ciphers` é só ESM; o widget precisa de bundle compatível com `importModule`.
   - NOT RUN: testes de integração (sem PostgreSQL no gate).
-  - Formato Nubank presumido (D-07): validar com amostra autorizada no FS-01.
-  - Mapeamento para o domínio de `refund`, `card_payment` sem conta de cartão e aplicação/resgate do extrato: aberto para o FS-02 (`BASELINE.md`), sem mudar o contrato.
-- Próxima ação (única): usuário roda `/codex:adversarial-review --base f6337c5 contrato, sinais/dupla contagem e criptografia` neste branch; correções procedentes entram uma vez, antes de abrir FS-01/FS-04 a partir do SHA resultante.
+  - Formato Nubank presumido (D-07): validar com amostra autorizada no FS-01. Extrato Nubank sem id e sem período declarado cai em `ambiguous_overlap` nos dias de borda.
+  - Mapeamento para o domínio de `refund`, `card_payment` sem conta de cartão e aplicação/resgate: aberto para o FS-02 (`BASELINE.md`).
+  - Review Gate do Codex não foi ligado (`reviewGateEnabled: false` conferido); a revisão duplicada que esta sessão iniciou foi cancelada.
+- Próxima ação (única): abrir FS-01 (Claude) e o preparo do FS-04 (Codex) a partir de `176845f`.
