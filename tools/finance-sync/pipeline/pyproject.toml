@@ -1,0 +1,11 @@
+[project]
+name = "finsync"
+version = "1.0.0"
+description = "Finance Sync ingestion: e-mail -> Bronze -> Silver -> Gold (synthetic data only in this repo)"
+requires-python = ">=3.12"
+dependencies = ["pyspark==4.3.0", "pyarrow>=20", "jsonschema>=4.26"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"

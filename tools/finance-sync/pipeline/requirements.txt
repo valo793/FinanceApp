@@ -1,0 +1,4 @@
+pyspark==4.3.0
+pyarrow==27.0.0
+jsonschema==4.26.0
+pytest
