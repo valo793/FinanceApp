@@ -23,6 +23,8 @@ NOT RUN não é PASS. Resultados FS-00 medidos em `176845f`. Cada linha aponta o
 | FS-05 | Override parseável, sem porta nova, desligado por padrão | PyYAML em `deploy/docker-compose.yml` e `finance-sync.override.yml`; leitura do diff | PASS (nenhum serviço do override com `ports`; flags `false`; pipeline em profile) |
 | FS-05 | Sintaxe dos scripts e fim de linha | `bash -n generate-key.sh run-pipeline.sh`; `file` (LF em `.sh`, units, YAML, Dockerfile) | PASS |
 | FS-05 | Nenhum segredo, IP ou nome do repo privado no diff | grep por IPs, URLs `github.com/…`, tokens, chaves privadas e e-mails | PASS (só placeholders) |
+| FS-05 | Auditoria Codex do checkpoint de deploy | 10 achados (4 altos, 6 médios) | PASS — 10 aplicados em `fb20eec`; depois dele: build do Worker 0 erros, unit 317/317, pytest 20/20, PyYAML sem `ports`, `ast.parse` de `gmail-job.py`, `bash -n` dos dois `.sh`, LF, `git diff --check`, grep de segredos/IPs/repo limpo |
+| FS-05 | Status sanitizado do job | `summarize()` de `gmail-job.py` com resultados sintéticos | PASS 4/4 (ok → 0; sem Gold, quarentena, rejeição → 4; só contagens no texto) |
 | FS-05 | `generate-key.sh` executado | precisa de Linux (`python3`, modo 0700) | NOT RUN (Windows) |
 | FS-05 | Build das imagens e `docker compose config` | `docker build`; `dc config --quiet` | NOT RUN (sem Docker aqui) |
 | FS-05 | Deploy em staging, migration, OAuth, import, publisher, timer | `deploy/finance-sync/RUNBOOK.md` §1–6 | NOT RUN (só o usuário, na VM) |
