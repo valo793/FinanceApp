@@ -2,6 +2,9 @@
 
 Para retomar: leia `SCOPE.md`, `DECISIONS.md`, este arquivo, `contracts/CONVENTIONS.md` e o diff ativo.
 
+## Integração | branch `feat/finance-sync`
+- Junta `claude/finance-sync-backend-ef12a3` (`65dd756`, FS-01 a FS-03 com a auditoria aplicada) e `claude/finance-sync-ios-761c01` (`de74466`, FS-04). Único conflito: este arquivo (seções somadas). Próxima ação: teste ponta a ponta sintético publisher → widget.
+
 ## FS-01..FS-03 correção da auditoria Codex | PASS
 - Owner / branch / SHA: Claude / `claude/finance-sync-backend-ef12a3` / código em `34d6e17` (sobre `b11fa64`). Uma passada, sem nova rodada de revisão.
 - Escopo entregue: os 10 achados conferidos no código, **10 aplicados, 0 recusados** (D-18, D-19); cada um com teste que reprova sem a correção (mutação conferida em 1–2 e 4–10; em 3, o teste exige que nada do remoto vá para o disco, o que o código anterior fazia).
@@ -74,6 +77,23 @@ Para retomar: leia `SCOPE.md`, `DECISIONS.md`, este arquivo, `contracts/CONVENTI
 - Evidências e resultados (21/12/2026, em `51c9b59`): pytest **16/16 PASS**. Gold do `extrato-conta-2026-12.csv` é igual ao `batches/nubank-conta-a-2026-12.json` e passa `batch_errors` do oráculo. Cenários: mesma mensagem duas vezes → nada novo, Gold intacto; mesmo arquivo renomeado em outro e-mail → `duplicate_file`; `malformado.csv` → quarentena `row 1: invalid date`; cabeçalho desconhecido, `.pdf`, remetente sem rota e anexo grande (bytes não guardados) → quarentena; reprocessamento após adicionar a rota → Gold, os demais continuam em quarentena, rodar de novo não muda nada; repetição legítima sem id → ocorrências 1, 2 e 1 com 3 `entry_id` distintos; mensagem atrasada dentro da janela entra, fora dela não. `check_contract.py`: PASS.
 - Pendências ou riscos: e-mail real e Gmail OAuth NOT RUN (sem configuração autorizada). Formato Nubank segue presumido (D-07). Na VM o Spark precisa de Java 17+ e de N/memória medidos (FS-05).
 - Próxima ação (única): FS-02.
+
+## FS-04 | PASS sintético em Node; tudo que exige iPhone está NOT RUN
+- Owner / branch / SHA: Codex implementou (plugin oficial, `codex:rescue` em modo escrita, uma tarefa, sem Review Gate e sem revisão Codex); Claude conduziu, verificou e commitou. Branch `claude/finance-sync-ios-761c01`, base `658134f` (contrato `176845f`). SHA testado: o commit que adiciona esta seção.
+- Escopo entregue (`mobile/scriptable/`): `FinanceSync.js` (widget Small/Medium/Large, refresh manual ao executar no app, parâmetro `hide`), `FinanceSync-Setup.js` (Keychain: `finance-sync.key.<kid>`, `.token`, `.repo`, `.path`; não imprime segredos), `FinanceSync-SelfTest.js` (17 vetores + S01–S06 no aparelho), `FinanceSyncModule.js` (bundle CommonJS para `importModule`, `@noble/ciphers` 2.5.0, gerado por esbuild 0.28.2), `lib/` (envelope, anti-rollback, validação pós-decifragem, cache atômico cifrado, cliente GitHub atrás de interface, KPIs em centavos BigInt, view-model), `test/`, `INSTALL.md` (pt-BR).
+- Arquivos/contratos alterados: só `mobile/scriptable/**` e esta seção. Nenhuma proposta em `DECISIONS.md`; contrato, fixtures, vetores, `tools/finance-sync/**` e `src/` intactos.
+- Como executar testes: `cd mobile/scriptable; npm ci; npm run build; npm test`.
+- Evidências (21/12/2026, Node 26.15.0, conferidas pelo condutor):
+  - `npm ci` limpo: OK, 0 vulnerabilidades (a tentativa offline do Codex falhou com `ENOTCACHED`; refeita com rede).
+  - `npm run build`: os dois bundles saem byte a byte iguais aos commitados (sha256 conferido).
+  - `npm test`: 59/59 PASS, sem rede: 17 vetores pelo bundle, S01–S06 com cache persistido, 22 snapshots inválidos rejeitados, 2 válidos com KPIs exatos de `expected-kpis.json`, promoção interrompida, offline/arquivo corrompido mantém o último estado, chave rotacionada ausente mantém o piso de revisão, respostas fora de ordem, adaptador GitHub com transporte fake, layouts e modo oculto, setup de rotação, self-test do aparelho 23/23 no harness Node.
+  - Cores do tema iguais a `Themes/Tokens.xaml` (`FaInk`, `FaPink`, `FaAmber`); o bundle não usa WebCrypto, `TextEncoder/Decoder`, `atob/btoa` nem `Buffer`.
+- NOT RUN (exige iPhone real): execução no Scriptable e `importModule` do bundle; self-test no aparelho; setup e leitura do Keychain; download privado real do GitHub com token; widget na tela inicial nos três tamanhos e com `hide`; atualização via 5G com o desktop desligado; modo avião/offline com cache; troca de chave (rotação de `kid`); renderização das fontes/cores no iOS.
+- Pendências ou riscos:
+  - O título do widget é o texto `FinanceApp` com as cores dos tokens; a marca "finance." (memória do projeto: integrada sem commit no checkout principal) não está neste branch.
+  - `esbuild` tem script de postinstall que o npm não executou (`allowScripts`); o build funcionou assim mesmo neste Windows.
+  - O cliente lê o arquivo da branch padrão; o caminho e o repositório vêm do publicador (FS-03).
+- Próxima ação (única): o usuário roda os testes no iPhone (`mobile/scriptable/INSTALL.md`) depois que o FS-03 publicar um envelope de staging; até lá, só o self-test sintético.
 
 ## FS-00 | PASS (com 2 itens NOT RUN abaixo)
 - Owner / branch / SHA: Claude / `claude/finance-sync-contract-1e3344` / base `f6337c5`; **contrato e vetores congelados em `176845f`** (após a auditoria Codex; o congelamento anterior `bf8e1fb` está superado). FS-01 e FS-04 partem daqui.
