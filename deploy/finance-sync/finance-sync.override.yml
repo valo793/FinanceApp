@@ -24,7 +24,9 @@ services:
 
   finance-sync-pipeline:
     profiles: [finance-sync]
-    image: "${FINANCE_SYNC_PIPELINE_IMAGE:-finance-sync-pipeline:local}"
+    image: "${FINANCE_SYNC_PIPELINE_IMAGE:?defina a imagem aprovada do pipeline}"
+    environment:
+      FINANCE_SYNC_GOLD_MAX_AGE_HOURS: "${FINANCE_SYNC_GOLD_MAX_AGE_HOURS:-840}"
     pull_policy: never
     init: true
     read_only: true

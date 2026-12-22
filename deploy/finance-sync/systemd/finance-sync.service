@@ -6,6 +6,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+# O status 4 é um aviso operacional e deve marcar a execução como falha.
 UMask=0077
 ExecStart=/srv/apps/financeapp/shared/finance-sync/run-pipeline.sh
 TimeoutStartSec=17min

@@ -3,10 +3,12 @@ import argparse
 import os
 from pathlib import Path
 import sys
+import time
 
 SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 CONFIG = "/run/secrets/finance_sync_pipeline_config"
 TOKEN = "/run/secrets/finance_sync_gmail"
+WARNING = 4
 
 
 def login(client_file, output):
@@ -24,6 +26,21 @@ def login(client_file, output):
     print("finance-sync: autorização gravada")
 
 
+def summarize(result, gold_dir, max_age_hours):
+    gold = sum(item["status"] == "gold" for item in result["processed"])
+    quarantines = sum(item["status"] == "quarantined" for item in result["processed"])
+    rejections = sum(item["outcome"] == "quarantined" for item in result["fetched"])
+    newest_gold = max(
+        (batch.stat().st_mtime for batch in gold_dir.glob("*.json")
+         if not batch.name.endswith(".report.json") and batch.is_file()),
+        default=None,
+    )
+    stale = newest_gold is None or time.time() - newest_gold > max_age_hours * 3600
+    counts = (f"lotes_gold={gold} quarentenas={quarantines} "
+              f"rejeicoes={rejections} gold_atrasado={int(stale)}")
+    return (WARNING if quarantines or rejections or stale else 0), counts
+
+
 def run():
     from finsync.mail import GmailMailSource, MailAuthError
     from finsync.pipeline import Pipeline, load_config
@@ -36,15 +53,18 @@ def run():
     query = config["mail"]["query"].strip()
     if not query or Path(config["root"]) != Path("/state"):
         raise ValueError
-    credential = Credentials.from_authorized_user_file(TOKEN, [SCOPE])
+    max_age_hours = int(os.environ.get("FINANCE_SYNC_GOLD_MAX_AGE_HOURS", "840"))
+    if max_age_hours <= 0:
+        raise ValueError
     try:
+        credential = Credentials.from_authorized_user_file(TOKEN, [SCOPE])
         credential.refresh(Request())
         with build("gmail", "v1", credentials=credential, cache_discovery=False) as service:
             pipeline = Pipeline(config, mail=GmailMailSource(service, query))
-            pipeline.run()
+            result = pipeline.run()
     except (RefreshError, MailAuthError):
-        return 3
-    return 0
+        return 3, ""
+    return summarize(result, Path(config["root"]) / "gold", max_age_hours)
 
 
 def main():
@@ -70,11 +90,17 @@ def main():
             os.dup2(sink.fileno(), 1)
             os.dup2(sink.fileno(), 2)
         try:
-            code = run()
+            code, counts = run()
         except Exception:
-            code = 1
-        message = {0: "concluído", 1: "falha no pipeline", 3: "Gmail exige nova autorização"}
-        print(f"finance-sync: {message[code]}", file=status)
+            code, counts = 1, ""
+        message = {
+            0: "concluído",
+            1: "falha no pipeline",
+            3: "Gmail exige nova autorização",
+            WARNING: "aviso no pipeline",
+        }
+        fields = f" {counts}" if counts else ""
+        print(f"finance-sync: {message[code]}{fields}", file=status)
     return code
 
 
