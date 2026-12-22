@@ -2,6 +2,30 @@
 
 Para retomar: leia `SCOPE.md`, `DECISIONS.md`, este arquivo, `contracts/CONVENTIONS.md` e o diff ativo.
 
+## FS-01..FS-03 correção da auditoria Codex | PASS
+- Owner / branch / SHA: Claude / `claude/finance-sync-backend-ef12a3` / código em `34d6e17` (sobre `b11fa64`). Uma passada, sem nova rodada de revisão.
+- Escopo entregue: os 10 achados conferidos no código, **10 aplicados, 0 recusados** (D-18, D-19); cada um com teste que reprova sem a correção (mutação conferida em 1–2 e 4–10; em 3, o teste exige que nada do remoto vá para o disco, o que o código anterior fazia).
+  1. Rollback = imagem anterior, sem SQL; `rollback.sql` removido; `purge.sql` só com `SET financesync.purge = 'yes'`. Teste roda os scripts: reaplicar a migration mantém replay e revisão seguinte; purge sem opt-in falha sem apagar.
+  2. Arquivo remoto só conta se abre com a chave e o payload repete a revisão do cabeçalho; senão `conflict`, sem marcar nem sobrescrever (tag adulterada; payload com outra revisão).
+  3. Repositório de trabalho bare, publicação por plumbing (`hash-object`/`read-tree`/`commit-tree`), sem checkout; entrada não regular (link) → `conflict`, alvo do link intocado.
+  4. Diretório de trabalho vinculado a URL e usuário; outro → `binding_mismatch` sem fetch nem push.
+  5. `csv.Error` (campo acima do limite, cabeçalho incluído) → quarentena do arquivo; erro inesperado do adaptador quarentena só o job.
+  6. Bronze com entregas por anexo e jobs por (sha256, binding): mesmo arquivo para duas contas → dois lotes; cópia rejeitada não esconde cópia válida.
+  7. Tamanho, extensão e MIME rechecados antes do roteamento, também no reprocessamento.
+  8. Cursor por fonte (Gmail por usuário+consulta, pasta `.eml`, fake), nunca além do relógio; `.eml` usa o `Received` do servidor, não o `Date`.
+  9. `published_revision` e outbox na mesma transação; parada entre os dois não deixa nada pela metade e o ciclo seguinte fecha (`already_published`).
+  10. Auditoria da importação gravada pelo serviço na transação do lote (some no rollback; replay não duplica); controller sem escrita própria.
+  - Fora dos achados: `tools/finance-sync/contract/__pycache__/*.pyc` fora do controle de versão (`tools/finance-sync/.gitignore`).
+- Arquivos/contratos alterados: `tools/finance-sync/pipeline/**`, `src/FinanceApp.Infrastructure/FinanceSync/{GitSyncTarget,SyncPublisher,ImportBatchService}.cs`, `src/FinanceApp.Api/Controllers/SyncController.cs`, `deploy/finance-sync/{purge.sql,LEIA-ME.md}`, testes FinanceSync, `DECISIONS.md` (D-18, D-19). Contrato, schemas e fixtures intactos; nenhum endpoint novo ou alterado na resposta.
+- Como executar testes: os mesmos do FS-01 a FS-03 acima.
+- Evidências e resultados (21/12/2026, em `34d6e17`): pipeline pytest **20/20 PASS** (4 novos); `check_contract.py` **15/15 PASS**; `export_case_batches.py --check` PASS; unit **317/317 PASS**; integração no devdb **88/88 PASS** (5 novos); build Api e Worker 0 erros.
+- Pendências ou riscos:
+  - Estado SQLite do pipeline mudou de forma (blobs/deliveries/jobs, cursores por nome): estados anteriores não são migrados (nada implantado).
+  - Novos status do publisher (`conflict`, `binding_mismatch`) exigem ação de operador; o runbook do FS-05 precisa dizer como limpar o diretório de trabalho ou o remoto.
+  - Rotação de `kid` no publisher: o arquivo remoto sob outra chave vira `conflict` até o publisher ter o novo `kid` (só um `kid` configurado).
+  - Demais riscos do FS-01 a FS-03 seguem.
+- Próxima ação (única): aceite da orquestradora; FS-05 não iniciado.
+
 ## FS-03 | PASS (repo privado real NOT RUN, por escopo)
 - Owner / branch / SHA: Claude / `claude/finance-sync-backend-ef12a3` / código em `0490c49` (sobre `16cfab8`).
 - Escopo entregue: publisher (D-17). `SnapshotBuilder` monta o snapshot v1 do usuário a partir do banco (contas ativas, lançamentos confirmados até `data_as_of`, kinds importados, posições `Quantity*CurrentPrice` com `stale` após 5 dias, cobertura pela regra do contrato); `SnapshotRules` revalida antes de cifrar; `SyncEnvelope` sela em AES-256-GCM com AAD do contrato e nonce novo por arquivo; `GitSyncTarget` publica `latest.enc` num repositório Git de staging (diretório local / bare de teste) com retry; `MarkPublished` avança `published_revision` e marca o outbox. Revisões acumuladas saem num único arquivo (coalescência). `SyncPublishWorker` roda a cada `IntervalSeconds` quando habilitado. Logs só com status e revisão. Nenhum endpoint, contrato, schema ou fixture mudou.
