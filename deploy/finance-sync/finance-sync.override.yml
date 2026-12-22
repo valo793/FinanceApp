@@ -1,0 +1,64 @@
+services:
+  api:
+    environment:
+      FinanceSync__Import__Enabled: "${FINANCE_SYNC_IMPORT_ENABLED:-false}"
+  worker:
+    environment:
+      FinanceSync__Publisher__Enabled: "${FINANCE_SYNC_PUBLISHER_ENABLED:-false}"
+      FinanceSync__Publisher__UserId: "${FINANCE_SYNC_USER_ID:-00000000-0000-0000-0000-000000000000}"
+      FinanceSync__Publisher__RepositoryUrl: "${FINANCE_SYNC_REPOSITORY_URL:-}"
+      FinanceSync__Publisher__Branch: "${FINANCE_SYNC_BRANCH:-main}"
+      FinanceSync__Publisher__FilePath: latest.enc
+      FinanceSync__Publisher__WorkDirectory: /var/lib/finance-sync/repo
+      FinanceSync__Publisher__Kid: "${FINANCE_SYNC_KID:-}"
+      FinanceSync__Publisher__KeyFile: /run/secrets/finance_sync_cipher
+      FinanceSync__Publisher__PseudonymKeyFile: /run/secrets/finance_sync_hmac
+      GIT_SSH_COMMAND: >-
+        ssh -F /dev/null -l git -i /run/secrets/finance_sync_deploy_key
+        -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none
+        -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/run/secrets/finance_sync_known_hosts
+        -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15
+    volumes:
+      - "${FINANCE_SYNC_HOME:-/srv/apps/financeapp/shared/finance-sync}/publisher:/var/lib/finance-sync"
+    secrets: [finance_sync_cipher, finance_sync_hmac, finance_sync_deploy_key, finance_sync_known_hosts]
+
+  finance-sync-pipeline:
+    profiles: [finance-sync]
+    image: "${FINANCE_SYNC_PIPELINE_IMAGE:?defina a imagem aprovada do pipeline}"
+    environment:
+      FINANCE_SYNC_GOLD_MAX_AGE_HOURS: "${FINANCE_SYNC_GOLD_MAX_AGE_HOURS:-840}"
+    pull_policy: never
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 3g
+    cpus: 2.0
+    pids_limit: 256
+    stop_grace_period: 30s
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "5"
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=512m,mode=1777
+    volumes:
+      - "${FINANCE_SYNC_HOME:-/srv/apps/financeapp/shared/finance-sync}/pipeline:/state"
+    secrets: [finance_sync_pipeline_config, finance_sync_gmail]
+    entrypoint: [python, gmail-job.py]
+    command: [run]
+
+secrets:
+  finance_sync_cipher:
+    file: "${FINANCE_SYNC_HOME:-/srv/apps/financeapp/shared/finance-sync}/secrets/cipher.key"
+  finance_sync_hmac:
+    file: "${FINANCE_SYNC_HOME:-/srv/apps/financeapp/shared/finance-sync}/secrets/pseudonym.key"
+  finance_sync_deploy_key:
+    file: "${FINANCE_SYNC_HOME:-/srv/apps/financeapp/shared/finance-sync}/secrets/deploy_ed25519"
+  finance_sync_known_hosts:
+    file: "${FINANCE_SYNC_HOME:-/srv/apps/financeapp/shared/finance-sync}/secrets/known_hosts"
+  finance_sync_pipeline_config:
+    file: "${FINANCE_SYNC_HOME:-/srv/apps/financeapp/shared/finance-sync}/secrets/pipeline.json"
+  finance_sync_gmail:
+    file: "${FINANCE_SYNC_HOME:-/srv/apps/financeapp/shared/finance-sync}/secrets/gmail.json"

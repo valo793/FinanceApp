@@ -17,4 +17,18 @@ NOT RUN não é PASS. Resultados FS-00 medidos em `176845f`. Cada linha aponta o
 | FS-02 | Importação atômica + outbox | `dotnet test tests/FinanceApp.IntegrationTests` (devdb) | PASS 88/88 em `34d6e17` |
 | FS-03 | Publisher → repo privado de staging | `dotnet test tests/FinanceApp.IntegrationTests --filter FinanceSyncPublisher` | PASS em repo bare local; repo privado real NOT RUN |
 | FS-04 | Scriptable + ponta a ponta | `mobile/scriptable`: `npm test`; `FINANCESYNC_E2E_DIR=<dir> node --test mobile/scriptable/test/e2e-staging.test.mjs` | PASS sintético (59/59; ponta a ponta 38/38 em `933f68b`); self-test no iPhone PASS 23/23; download real, Keychain, widget na tela, 5G, offline e rotação NOT RUN |
-| FS-05 | Deploy na VM + operação | — | NOT RUN |
+| FS-05 | Build do Worker | `dotnet build src/FinanceApp.Worker/FinanceApp.Worker.csproj -c Release` | PASS (0 erros) em `5efab79` |
+| FS-05 | Unit sem regressão | `dotnet test tests/FinanceApp.UnitTests` | PASS 317/317 em `5efab79` |
+| FS-05 | Pipeline sem regressão | pytest em `tools/finance-sync/pipeline` (venv do backend, mesmas versões fixadas) | PASS 20/20 em `5efab79` |
+| FS-05 | Override parseável, sem porta nova, desligado por padrão | PyYAML em `deploy/docker-compose.yml` e `finance-sync.override.yml`; leitura do diff | PASS (nenhum serviço do override com `ports`; flags `false`; pipeline em profile) |
+| FS-05 | Sintaxe dos scripts e fim de linha | `bash -n generate-key.sh run-pipeline.sh`; `file` (LF em `.sh`, units, YAML, Dockerfile) | PASS |
+| FS-05 | Nenhum segredo, IP ou nome do repo privado no diff | grep por IPs, URLs `github.com/…`, tokens, chaves privadas e e-mails | PASS (só placeholders) |
+| FS-05 | Auditoria Codex do checkpoint de deploy | 10 achados (4 altos, 6 médios) | PASS — 10 aplicados em `fb20eec`; depois dele: build do Worker 0 erros, unit 317/317, pytest 20/20, PyYAML sem `ports`, `ast.parse` de `gmail-job.py`, `bash -n` dos dois `.sh`, LF, `git diff --check`, grep de segredos/IPs/repo limpo |
+| FS-05 | Status sanitizado do job | `summarize()` de `gmail-job.py` com resultados sintéticos | PASS 4/4 (ok → 0; sem Gold, quarentena, rejeição → 4; só contagens no texto) |
+| FS-05 | `generate-key.sh` executado | precisa de Linux (`python3`, modo 0700) | NOT RUN (Windows) |
+| FS-05 | Build das imagens e `docker compose config` | `docker build`; `dc config --quiet` | NOT RUN (sem Docker aqui) |
+| FS-05 | Deploy em staging, migration, OAuth, import, publisher, timer | `deploy/finance-sync/RUNBOOK.md` §1–6 | NOT RUN (só o usuário, na VM) |
+| FS-05 | Recursos medidos e logs sanitizados | RUNBOOK §6 (`docker stats`, `du`, `dc logs`) | NOT RUN |
+| FS-05 | Retorno ao release anterior e restauração de banco, volume e segredos | RUNBOOK §7–8 | NOT RUN |
+| FS-05 | Testes no iPhone (token read-only, Setup, três tamanhos ± `hide`, 5G com desktop desligado, offline, rotação) | RUNBOOK §10 | NOT RUN |
+| FS-05 | Aceite do usuário para produção | — | NOT RUN |
