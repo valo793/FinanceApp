@@ -1,0 +1,478 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using FinanceApp.Contracts.Accounts;
+using FinanceApp.Contracts.FinanceSync;
+using FinanceApp.Contracts.Transactions;
+using FinanceApp.Domain.Entities;
+using FinanceApp.Infrastructure.FinanceSync;
+using FinanceApp.Infrastructure.Persistence;
+using FinanceApp.Infrastructure.Services;
+using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Xunit;
+
+namespace FinanceApp.IntegrationTests;
+
+/// <summary>
+/// FS-02 gate on PostgreSQL: every contract import case (fixtures/cases/import-cases.json) through the real service,
+/// plus isolation, rollback, replay, dry run, correction/deletion and the outbox revision.
+/// </summary>
+public sealed class FinanceSyncImportTests
+{
+    private static readonly Guid Owner = Guid.Parse("00000000-0000-4000-8000-0000000000a1");
+    private static readonly Guid Intruder = Guid.Parse("00000000-0000-4000-8000-0000000000b2");
+    private static readonly Guid A = Guid.Parse("11111111-1111-4111-8111-111111111111");
+    private static readonly Guid B = Guid.Parse("22222222-2222-4222-8222-222222222222");
+    private static readonly Guid C = Guid.Parse("33333333-3333-4333-8333-333333333333");
+    private static readonly Guid D = Guid.Parse("44444444-4444-4444-8444-444444444444");
+    private static readonly Guid IntruderAccount = Guid.Parse("55555555-5555-4555-8555-555555555555");
+
+    public static TheoryData<string> Cases() => [.. CaseList().Select(x => x["id"]!.GetValue<string>())];
+
+    [PostgresTheory]
+    [MemberData(nameof(Cases))]
+    public async Task Contract_case_gives_the_expected_steps_and_totals(string id)
+    {
+        var testCase = CaseList().Single(x => x["id"]!.GetValue<string>() == id);
+        await using var database = await SeededAsync();
+        var files = new HashSet<string>();
+        var steps = new List<object>();
+        foreach (var step in testCase["steps"]!.AsArray())
+        {
+            var batch = StepBatch(step!);
+            if (batch is null)
+            {
+                steps.Add(new { status = "quarantined", inserted = 0, skipped = 0, linked = 0 }); // FS-01 stops it (tested there)
+                continue;
+            }
+            var duplicateFile = step!["csv"] is not null && !files.Add(batch.Source!.FileSha256!);
+            await using var db = database.CreateContext();
+            var result = await new ImportBatchService(db).SubmitAsync(Owner, batch, "import", default);
+            if (duplicateFile)
+            {
+                // Bronze stops a known file (FS-01); even if it reached the server it would only be a replay.
+                result.Replayed.Should().BeTrue();
+                steps.Add(new { status = "duplicate_file", inserted = 0, skipped = 0, linked = 0 });
+                continue;
+            }
+            steps.Add(new { status = result.Status, inserted = result.Inserted, skipped = result.Skipped, linked = result.Linked });
+        }
+
+        JsonSerializer.SerializeToNode(steps)!.ToJsonString().Should().Be(testCase["expect"]!["steps"]!.ToJsonString());
+        var totals = await TotalsAsync(database);
+        foreach (var (field, expected) in testCase["expect"]!["totals"]!.AsObject())
+        {
+            if (field == "balance_delta_minor")
+                foreach (var account in new[] { A, B, C, D })
+                    totals.Balances[account].Should().Be(expected![account.ToString()]?.GetValue<long>() ?? 0, $"{id} balance of {account}");
+            else
+                totals.Flows[field].Should().Be(expected!.GetValue<long>(), $"{id} {field}");
+        }
+    }
+
+    [PostgresFact]
+    public async Task Imported_kinds_keep_desktop_flows_free_of_refunds_transfers_and_card_payments()
+    {
+        await using var database = await SeededAsync();
+        await using (var db = database.CreateContext())
+            await new ImportBatchService(db).SubmitAsync(Owner, CsvBatch("extrato-conta-2026-12", "nubank-conta-a"), "import", default);
+
+        await using var check = database.CreateContext();
+        var byType = await check.Transactions.GroupBy(x => x.TransactionType).Select(g => new { g.Key, Total = g.Sum(x => x.AmountActual) }).ToDictionaryAsync(x => x.Key, x => x.Total);
+        byType["income"].Should().Be(5000m, "the refund and the RDB redemption are not income");
+        byType["expense"].Should().Be(45.90m + 45.90m + 150m + 89.90m, "bill payment, transfer and RDB are not expenses");
+        byType["transfer"].Should().Be(1200m);
+        byType["adjustment"].Should().Be(150m - 800m - 500m + 100m);
+        (await check.Transactions.AllAsync(x => x.OriginType == "import" && x.Status == "confirmed")).Should().BeTrue();
+    }
+
+    [PostgresFact]
+    public async Task Another_user_can_neither_import_for_the_owner_nor_read_the_owners_batches()
+    {
+        await using var database = await SeededAsync();
+        var batch = CsvBatch("extrato-conta-2026-12", "nubank-conta-a");
+        await using (var db = database.CreateContext())
+        {
+            var asIntruder = () => new ImportBatchService(db).SubmitAsync(Intruder, batch, "import", default);
+            await asIntruder.Should().ThrowAsync<UnauthorizedAccessException>("the batch names another owner");
+        }
+
+        await using (var db = database.CreateContext())
+        {
+            // Owner field rewritten to the intruder, account still the owner's.
+            var forged = WithJson(batch, json => json["owner_user_id"] = Intruder.ToString());
+            var action = () => new ImportBatchService(db).SubmitAsync(Intruder, forged, "import", default);
+            await action.Should().ThrowAsync<UnauthorizedAccessException>("the account belongs to someone else");
+        }
+
+        await using (var db = database.CreateContext())
+            (await new ImportBatchService(db).SubmitAsync(Owner, batch, "import", default)).Status.Should().Be("imported");
+
+        await using (var db = database.CreateContext())
+        {
+            var peek = () => new ImportBatchService(db).StatusAsync(Intruder, batch.IdempotencyKey!, default);
+            await peek.Should().ThrowAsync<KeyNotFoundException>();
+            var replay = () => new ImportBatchService(db).SubmitAsync(Intruder, batch, "replay", default);
+            await replay.Should().ThrowAsync<UnauthorizedAccessException>();
+        }
+
+        await using (var db = database.CreateContext())
+        {
+            // The intruder's own batch may not move money into the owner's account.
+            var own = Retarget(batch, Intruder, IntruderAccount, counterparty: B);
+            var result = await new ImportBatchService(db).SubmitAsync(Intruder, own, "import", default);
+            result.Status.Should().Be("rejected");
+            result.Reasons.Should().Contain(x => x.Contains("is not an account of the owner"));
+        }
+
+        await using var check = database.CreateContext();
+        (await check.Transactions.CountAsync(x => x.UserId == Intruder)).Should().Be(0);
+        (await check.Accounts.SingleAsync(x => x.Id == B)).CurrentBalanceCached.Should().Be(1200m);
+    }
+
+    [PostgresFact]
+    public async Task A_failure_in_the_middle_of_an_import_leaves_nothing_behind()
+    {
+        await using var database = await SeededAsync();
+        var revisionBefore = await RevisionAsync(database);
+        await using (var db = Failing(database, failOnSave: 2))
+        {
+            var action = () => new ImportBatchService(db).SubmitAsync(Owner, CsvBatch("extrato-conta-2026-12", "nubank-conta-a"), "import", default);
+            await action.Should().ThrowAsync<TimeoutException>();
+        }
+
+        await using (var check = database.CreateContext())
+        {
+            (await check.Transactions.CountAsync()).Should().Be(0);
+            (await check.ImportBatches.CountAsync()).Should().Be(0);
+            (await check.ImportEntries.CountAsync()).Should().Be(0);
+            (await check.SyncOutbox.CountAsync()).Should().Be(0);
+            (await RevisionAsync(database)).Should().Be(revisionBefore, "a rolled-back import leaves no revision");
+        }
+
+        // The result was unknown to the caller: sending again imports exactly once.
+        await using (var db = database.CreateContext())
+            (await new ImportBatchService(db).SubmitAsync(Owner, CsvBatch("extrato-conta-2026-12", "nubank-conta-a"), "import", default)).Inserted.Should().Be(10);
+        await using (var db = database.CreateContext())
+        {
+            var again = await new ImportBatchService(db).SubmitAsync(Owner, CsvBatch("extrato-conta-2026-12", "nubank-conta-a"), "import", default);
+            again.Replayed.Should().BeTrue();
+            again.Inserted.Should().Be(10);
+        }
+        (await TotalsAsync(database)).Balances[A].Should().Be(241830);
+    }
+
+    [PostgresFact]
+    public async Task Dry_run_plans_without_writing_and_status_reads_the_stored_result()
+    {
+        await using var database = await SeededAsync();
+        var batch = CsvBatch("extrato-conta-2026-12", "nubank-conta-a");
+        await using (var db = database.CreateContext())
+        {
+            var dry = await new ImportBatchService(db).SubmitAsync(Owner, batch, "dry_run", default);
+            (dry.Status, dry.Inserted, dry.Replayed).Should().Be(("validated", 10, false));
+        }
+        await using (var db = database.CreateContext())
+        {
+            (await db.Transactions.CountAsync()).Should().Be(0);
+            (await db.SyncStates.CountAsync()).Should().Be(0, "a dry run is not a change");
+            var unknown = () => new ImportBatchService(db).SubmitAsync(Owner, batch, "replay", default);
+            await unknown.Should().ThrowAsync<KeyNotFoundException>("replay only answers a stored batch");
+        }
+
+        await using (var db = database.CreateContext())
+            await new ImportBatchService(db).SubmitAsync(Owner, batch, "import", default);
+        await using (var db = database.CreateContext())
+        {
+            var status = await new ImportBatchService(db).StatusAsync(Owner, batch.IdempotencyKey!, default);
+            (status.Status, status.Inserted, status.Replayed).Should().Be(("imported", 10, true));
+            var replay = await new ImportBatchService(db).SubmitAsync(Owner, batch, "replay", default);
+            replay.BatchId.Should().Be(status.BatchId!.Value);
+            var dryAfter = await new ImportBatchService(db).SubmitAsync(Owner, batch, "dry_run", default);
+            dryAfter.Replayed.Should().BeTrue();
+        }
+    }
+
+    [PostgresFact]
+    public async Task A_tampered_batch_is_rejected_and_nothing_is_stored()
+    {
+        await using var database = await SeededAsync();
+        var tampered = WithJson(CsvBatch("extrato-conta-2026-12", "nubank-conta-a"), json => json["entries"]![0]!["amount_minor"] = 600000);
+        await using (var db = database.CreateContext())
+        {
+            var result = await new ImportBatchService(db).SubmitAsync(Owner, tampered, "import", default);
+            result.Status.Should().Be("rejected");
+            result.Reasons.Should().Contain(x => x.EndsWith(": fingerprint"));
+        }
+        await using var check = database.CreateContext();
+        (await check.ImportBatches.CountAsync()).Should().Be(0);
+        (await check.Transactions.CountAsync()).Should().Be(0);
+    }
+
+    [PostgresFact]
+    public async Task Desktop_correction_and_deletion_survive_a_reimport_and_each_change_advances_the_revision()
+    {
+        await using var database = await SeededAsync();
+        await using (var db = database.CreateContext())
+            await new ImportBatchService(db).SubmitAsync(Owner, CsvBatch("extrato-conta-2026-12", "nubank-conta-a"), "import", default);
+        (await RevisionAsync(database)).Should().Be(1, "one import is one revision, however many saves it took");
+
+        Guid boleto, rdb;
+        await using (var db = database.CreateContext())
+        {
+            boleto = await IdOfAsync(db, "Pagamento de boleto efetuado - CONCESSIONARIA EXEMPLO, CONTA 12/2026");
+            rdb = await IdOfAsync(db, "Aplicação RDB");
+            await Transactions(db).DeleteAsync(Owner, boleto, default);
+        }
+        (await RevisionAsync(database)).Should().Be(2);
+
+        await using (var db = database.CreateContext())
+        {
+            var stored = await db.Transactions.AsNoTracking().SingleAsync(x => x.Id == rdb);
+            await Transactions(db).UpdateAsync(Owner, rdb, new UpsertTransactionRequest
+            {
+                TransactionType = "adjustment", Description = "Aplicação RDB (corrigida)", Status = "confirmed",
+                CompetenceDate = stored.CompetenceDate, AmountActual = -450m, AccountId = A, CurrencyCode = "BRL", LockVersion = stored.LockVersion,
+            }, default);
+        }
+        (await RevisionAsync(database)).Should().Be(3);
+
+        // The overlapping statement repeats the deleted boleto and the corrected RDB: both stay as the user left them.
+        await using (var db = database.CreateContext())
+        {
+            var result = await new ImportBatchService(db).SubmitAsync(Owner, CsvBatch("sobreposto-2026-12-15_2027-01-05", "nubank-conta-a"), "import", default);
+            (result.Inserted, result.Skipped).Should().Be((3, 3));
+        }
+        await using (var check = database.CreateContext())
+        {
+            (await check.Transactions.SingleAsync(x => x.Id == boleto)).IsDeleted.Should().BeTrue();
+            (await check.Transactions.SingleAsync(x => x.Id == rdb)).AmountActual.Should().Be(-450m);
+            (await check.Accounts.SingleAsync(x => x.Id == A)).CurrentBalanceCached.Should().Be(2418.30m + 89.90m + 50m + 2905m);
+        }
+        (await RevisionAsync(database)).Should().Be(4);
+        var outbox = await OutboxAsync(database);
+        outbox.Select(x => x.Revision).Should().Equal(1, 2, 3, 4);
+        outbox.Should().OnlyContain(x => x.UserId == Owner && x.PublishedAt == null);
+    }
+
+    [PostgresFact]
+    public async Task Concurrent_writes_get_consecutive_revisions_and_a_failed_write_gets_none()
+    {
+        await using var database = await SeededAsync();
+        var writes = Enumerable.Range(1, 8).Select(async i =>
+        {
+            await using var db = database.CreateContext();
+            await Transactions(db).CreateAsync(Owner, new UpsertTransactionRequest
+            {
+                TransactionType = "expense", Description = $"compra {i}", Status = "confirmed", CompetenceDate = new DateOnly(2026, 12, 1),
+                AmountActual = i, AccountId = A, CurrencyCode = "BRL",
+            }, default);
+        });
+        await Task.WhenAll(writes);
+        (await RevisionAsync(database)).Should().Be(8);
+        (await OutboxAsync(database)).Select(x => x.Revision).Should().Equal(Enumerable.Range(1, 8).Select(x => (long)x));
+
+        // An account edit outside InUserTransactionAsync still gets its revision with the change.
+        await using (var db = database.CreateContext())
+        {
+            var account = await db.Accounts.AsNoTracking().SingleAsync(x => x.Id == C);
+            await new AccountService(db).UpdateAsync(Owner, C, new UpdateAccountRequest
+            {
+                Name = "Conta C", AccountType = "checking", CurrencyCode = "BRL", OpeningBalance = 10m, LockVersion = account.LockVersion,
+            }, default);
+        }
+        (await RevisionAsync(database)).Should().Be(9);
+
+        await using (var db = Failing(database, failOnSave: 1))
+        {
+            var action = () => Transactions(db).CreateAsync(Owner, new UpsertTransactionRequest
+            {
+                TransactionType = "expense", Description = "falha", Status = "confirmed", CompetenceDate = new DateOnly(2026, 12, 2),
+                AmountActual = 1, AccountId = A, CurrencyCode = "BRL",
+            }, default);
+            await action.Should().ThrowAsync<TimeoutException>();
+        }
+        (await RevisionAsync(database)).Should().Be(9);
+        (await OutboxAsync(database)).Should().HaveCount(9);
+
+        // Writes that do not touch money data (preferences, sessions, audit) leave the revision alone.
+        await using (var db = database.CreateContext())
+        {
+            db.AuditLogs.Add(new AuditLog(Owner, "test", "none", null, "success", "info", "test", "{}"));
+            await db.SaveChangesAsync();
+        }
+        (await RevisionAsync(database)).Should().Be(9);
+    }
+
+    [PostgresFact]
+    public async Task Existing_data_survives_the_migration_and_its_rollback()
+    {
+        const string before = "20261217003818_AddReferentialIntegrity";
+        await using var database = await TestDatabase.CreateAsync();
+        await using (var legacy = database.CreateContext())
+        {
+            await legacy.GetService<IMigrator>().MigrateAsync(before);
+            await legacy.Database.ExecuteSqlRawAsync($"""
+                INSERT INTO accounts ("Id","UserId","Name","AccountType","CurrencyCode","OpeningBalance","CurrentBalanceCached","IncludeInNetWorth","IsManual","DisplayOrder","IsActive","CreatedAt","UpdatedAt","LockVersion","IsDeleted")
+                VALUES ('{A}','{Owner}','Conta','checking','BRL',100,90,true,true,0,true,now(),now(),1,false);
+                INSERT INTO transactions ("Id","UserId","TransactionType","Status","Description","Priority","CompetenceDate","AmountActual","CurrencyCode","IsFixed","OriginType","CreatedAt","UpdatedAt","LockVersion","IsDeleted","AccountId")
+                VALUES (gen_random_uuid(),'{Owner}','expense','confirmed','antiga','normal','2026-11-30',10,'BRL',false,'manual',now(),now(),1,false,'{A}');
+                """);
+        }
+
+        await using (var db = database.CreateContext())
+        {
+            await db.Database.MigrateAsync();
+            (await db.Accounts.SingleAsync()).CurrentBalanceCached.Should().Be(90m);
+            (await db.Transactions.SingleAsync()).Description.Should().Be("antiga");
+            (await db.SyncStates.CountAsync()).Should().Be(0, "the migration only adds empty tables");
+        }
+
+        await using (var db = database.CreateContext())
+            (await new ImportBatchService(db).SubmitAsync(Owner, CsvBatch("sem-identificador-repeticao", "nubank-conta-a"), "import", default)).Status.Should().Be("imported");
+
+        await using (var db = database.CreateContext())
+            await db.GetService<IMigrator>().MigrateAsync(before);
+
+        await using var check = database.CreateContext();
+        var rows = await check.Database.SqlQueryRaw<int>("""SELECT count(*)::int AS "Value" FROM transactions""").ToListAsync();
+        rows.Single().Should().Be(4, "rolling back drops only the new tables; imported entries stay as ordinary entries");
+        var tables = await check.Database.SqlQueryRaw<int>("""SELECT count(*)::int AS "Value" FROM information_schema.tables WHERE table_name IN ('import_batches','import_entries','sync_state','sync_outbox')""").ToListAsync();
+        tables.Single().Should().Be(0);
+    }
+
+    // ---- helpers -------------------------------------------------------------------------------------
+
+    private sealed record Totals(Dictionary<Guid, long> Balances, Dictionary<string, long> Flows);
+
+    private static async Task<Totals> TotalsAsync(TestDatabase database)
+    {
+        await using var db = database.CreateContext();
+        var balances = await db.Accounts.ToDictionaryAsync(x => x.Id, x => (long)(x.CurrentBalanceCached * 100m));
+        var lines = await (from e in db.ImportEntries
+                           join t in db.Transactions on e.TransactionId equals t.Id
+                           where !t.IsDeleted && !e.Linked
+                           select new { e.Kind, e.AmountMinor }).ToListAsync();
+        var income = lines.Where(x => x.Kind is "income" or "investment_income").Sum(x => x.AmountMinor);
+        var expenses = -lines.Where(x => x.Kind is "expense" or "refund").Sum(x => x.AmountMinor);
+        var transfers = await db.Transactions.CountAsync(x => x.TransactionType == "transfer" && !x.IsDeleted);
+        return new Totals(balances, new Dictionary<string, long>
+        {
+            ["income_minor"] = income, ["expenses_minor"] = expenses, ["result_minor"] = income - expenses, ["transfers"] = transfers,
+        });
+    }
+
+    private static async Task<TestDatabase> SeededAsync()
+    {
+        var database = await TestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        await db.Database.MigrateAsync();
+        foreach (var (id, user, type) in new[] { (A, Owner, "checking"), (B, Owner, "checking"), (C, Owner, "checking"), (D, Owner, "credit_card"), (IntruderAccount, Intruder, "checking") })
+        {
+            var account = new Account(user, $"Conta {id.ToString()[0]}", type, "BRL", 0m, includeInNetWorth: true, isManual: false);
+            db.Accounts.Add(account);
+            db.Entry(account).Property(x => x.Id).CurrentValue = id;
+        }
+        await db.SaveChangesAsync();
+        // Seeding is not part of any scenario: start every test from revision 0.
+        await db.Database.ExecuteSqlRawAsync("DELETE FROM sync_outbox; DELETE FROM sync_state;");
+        return database;
+    }
+
+    private static async Task<long> RevisionAsync(TestDatabase database)
+    {
+        await using var db = database.CreateContext();
+        return await db.SyncStates.Where(x => x.UserId == Owner).Select(x => x.Revision).FirstOrDefaultAsync();
+    }
+
+    private static async Task<List<SyncOutboxEntry>> OutboxAsync(TestDatabase database)
+    {
+        await using var db = database.CreateContext();
+        return await db.SyncOutbox.OrderBy(x => x.Revision).ToListAsync();
+    }
+
+    private static async Task<Guid> IdOfAsync(FinanceDbContext db, string description) =>
+        await db.Transactions.Where(x => x.Description == description).Select(x => x.Id).SingleAsync();
+
+    private static TransactionService Transactions(FinanceDbContext db) => new(db, new CustodyService(db, AnalyticsServiceTests.Clock));
+
+    private static FinanceDbContext Failing(TestDatabase database, int failOnSave) =>
+        new(new DbContextOptionsBuilder<FinanceDbContext>().UseNpgsql(database.ConnectionString)
+            .AddInterceptors(new FailingSave(failOnSave)).Options);
+
+    /// <summary>Throws on the n-th save, after the earlier ones reached the database inside the open transaction.</summary>
+    private sealed class FailingSave(int failOn) : SaveChangesInterceptor
+    {
+        private int _saves;
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default) =>
+            ++_saves == failOn ? throw new TimeoutException("connection dropped") : base.SavingChangesAsync(eventData, result, cancellationToken);
+    }
+
+    private static List<JsonNode> CaseList() =>
+        [.. JsonNode.Parse(File.ReadAllText(Path.Combine(Repo(), "docs", "finance-sync", "contracts", "fixtures", "cases", "import-cases.json")))!["cases"]!.AsArray()!];
+
+    private static ImportBatchDocument? StepBatch(JsonNode step)
+    {
+        if (step["batch"] is { } batch)
+            return Parse(File.ReadAllText(Path.Combine(Repo(), "docs", "finance-sync", "contracts", "fixtures", batch.GetValue<string>())));
+        var path = BatchPath(Path.GetFileNameWithoutExtension(step["csv"]!.GetValue<string>()), step["binding"]!.GetValue<string>());
+        return File.Exists(path) ? Parse(File.ReadAllText(path)) : null;
+    }
+
+    private static ImportBatchDocument CsvBatch(string csv, string binding) => Parse(File.ReadAllText(BatchPath(csv, binding)));
+
+    private static string BatchPath(string csv, string binding) =>
+        Path.Combine(Repo(), "tests", "FinanceApp.IntegrationTests", "FinanceSync", "batches", $"{csv}__{binding}.json");
+
+    private static ImportBatchDocument Parse(string json) => JsonSerializer.Deserialize<ImportBatchDocument>(json)!;
+
+    private static ImportBatchDocument WithJson(ImportBatchDocument batch, Action<JsonNode> change)
+    {
+        var json = JsonSerializer.SerializeToNode(batch)!;
+        change(json);
+        return json.Deserialize<ImportBatchDocument>()!;
+    }
+
+    /// <summary>The same statement re-identified for another owner and account, with valid identity hashes.</summary>
+    private static ImportBatchDocument Retarget(ImportBatchDocument batch, Guid owner, Guid account, Guid counterparty) => WithJson(batch, json =>
+    {
+        json["owner_user_id"] = owner.ToString();
+        json["account_id"] = account.ToString();
+        var src = json["source"]!;
+        json["idempotency_key"] = BatchRules.IdempotencyKey(src["file_sha256"]!.GetValue<string>(), src["adapter"]!.GetValue<string>(), src["adapter_version"]!.GetValue<string>(), account);
+        foreach (var entry in json["entries"]!.AsArray())
+        {
+            var e = entry!;
+            if (e["counterparty_account_id"] is not null)
+                e["counterparty_account_id"] = counterparty.ToString();
+            var fingerprint = BatchRules.Fingerprint(account, DateOnly.Parse(e["posted_date"]!.GetValue<string>()), e["amount_minor"]!.GetValue<long>(), "BRL", e["description_normalized"]!.GetValue<string>());
+            e["fingerprint"] = fingerprint;
+            var key = e["external_id"] is { } ext ? $"ext:{ext.GetValue<string>()}" : $"fp:{fingerprint}:{e["occurrence"]!.GetValue<int>()}";
+            e["dedupe_key"] = key;
+            e["entry_id"] = BatchRules.EntryId(account, key);
+            e["reverses_entry_id"] = null;
+        }
+    });
+
+    private static string Repo()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "FinanceApp.sln")))
+            root = root.Parent;
+        return root!.FullName;
+    }
+}
+
+/// <summary>Theory that runs only when FINANCEAPP_TEST_PG points to a disposable local server (tools/devdb).</summary>
+public sealed class PostgresTheoryAttribute : TheoryAttribute
+{
+    public PostgresTheoryAttribute()
+    {
+        if (TestDatabase.ServerConnection is null)
+            Skip = "Set FINANCEAPP_TEST_PG, for example: Host=127.0.0.1;Port=55432;Username=postgres";
+    }
+}

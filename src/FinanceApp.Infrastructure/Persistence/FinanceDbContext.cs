@@ -28,11 +28,26 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
     public DbSet<IndexRate> IndexRates => Set<IndexRate>();
     public DbSet<MarketSyncState> MarketSyncStates => Set<MarketSyncState>();
     public DbSet<ProjectionSettings> ProjectionSettings => Set<ProjectionSettings>();
+    public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
+    public DbSet<ImportEntry> ImportEntries => Set<ImportEntry>();
+    public DbSet<SyncState> SyncStates => Set<SyncState>();
+    public DbSet<SyncOutboxEntry> SyncOutbox => Set<SyncOutboxEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(FinanceDbContext).Assembly);
         base.OnModelCreating(modelBuilder);
     }
-}
 
+    // Every save that changes a user's money data also advances that user's sync revision, in the same database
+    // transaction (SyncRevisions). The synchronous overload is not used by the app; it gets the same treatment.
+    public override int SaveChanges(bool acceptAllChangesOnSuccess) =>
+        SyncRevisions.SaveAsync(this, () => Task.FromResult(base.SaveChanges(acceptAllChangesOnSuccess)), CancellationToken.None)
+            .GetAwaiter().GetResult();
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default) =>
+        SyncRevisions.SaveAsync(this, () => base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken), cancellationToken);
+
+    /// <summary>Users whose revision this context already advanced inside the open database transaction.</summary>
+    internal (Guid Transaction, HashSet<Guid> Users) RevisedInTransaction { get; set; }
+}

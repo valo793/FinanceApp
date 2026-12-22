@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "format": "financeapp.import-batch",
+  "idempotency_key": "22fd8c63e5960c135c8a6b15ada594eefbdacbfd07fb5bc06de836516b65a552",
+  "generated_at": "2026-12-21T21:00:00Z",
+  "owner_user_id": "00000000-0000-4000-8000-0000000000a1",
+  "account_id": "11111111-1111-4111-8111-111111111111",
+  "account_type": "checking",
+  "currency": "BRL",
+  "minor_unit_exponent": 2,
+  "timezone": "America/Sao_Paulo",
+  "source": {
+    "institution": "nubank",
+    "adapter": "nubank_account_csv",
+    "adapter_version": "1.0.0",
+    "file_sha256": "95ce1197b4e9a4ff3017fdf0bb23de974225f0dcd8f2ffda1819066f128ba8bd",
+    "binding_id": "nubank-conta-a",
+    "message_ref": null,
+    "received_at": null
+  },
+  "statement": {
+    "period_start": "2026-12-03",
+    "period_end": "2026-12-05",
+    "period_source": "inferred_from_rows",
+    "opening_balance_minor": null,
+    "closing_balance_minor": null
+  },
+  "entries": [
+    {
+      "entry_id": "ent_9e807f3ce23b6e391c7381e52034d178",
+      "dedupe_key": "fp:108a0b8a6bab8a2a12ed978fa8df30b4882b5c6dfd875f7448ef70e314e2edda:1",
+      "external_id": null,
+      "fingerprint": "108a0b8a6bab8a2a12ed978fa8df30b4882b5c6dfd875f7448ef70e314e2edda",
+      "occurrence": 1,
+      "posted_date": "2026-12-03",
+      "value_date": null,
+      "amount_minor": -1250,
+      "kind": "expense",
+      "description_raw": "Compra no débito - CAFÉ EXEMPLO",
+      "description_normalized": "compra no debito - cafe exemplo",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.debit"
+      },
+      "provenance": {
+        "file_sha256": "95ce1197b4e9a4ff3017fdf0bb23de974225f0dcd8f2ffda1819066f128ba8bd",
+        "row_number": 1,
+        "row_sha256": "a85a8b4a820f3c8d50c421e26c6850c880e3a9416a1599edf9b152e310373d18"
+      }
+    },
+    {
+      "entry_id": "ent_156b395d8dd603a6b93f048a45a4366f",
+      "dedupe_key": "fp:108a0b8a6bab8a2a12ed978fa8df30b4882b5c6dfd875f7448ef70e314e2edda:2",
+      "external_id": null,
+      "fingerprint": "108a0b8a6bab8a2a12ed978fa8df30b4882b5c6dfd875f7448ef70e314e2edda",
+      "occurrence": 2,
+      "posted_date": "2026-12-03",
+      "value_date": null,
+      "amount_minor": -1250,
+      "kind": "expense",
+      "description_raw": "Compra no débito - CAFÉ EXEMPLO",
+      "description_normalized": "compra no debito - cafe exemplo",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.debit"
+      },
+      "provenance": {
+        "file_sha256": "95ce1197b4e9a4ff3017fdf0bb23de974225f0dcd8f2ffda1819066f128ba8bd",
+        "row_number": 2,
+        "row_sha256": "a85a8b4a820f3c8d50c421e26c6850c880e3a9416a1599edf9b152e310373d18"
+      }
+    },
+    {
+      "entry_id": "ent_82d8c7823d5a037cd36dc3eb908f4aa4",
+      "dedupe_key": "fp:108a0b8a6bab8a2a12ed978fa8df30b4882b5c6dfd875f7448ef70e314e2edda:3",
+      "external_id": null,
+      "fingerprint": "108a0b8a6bab8a2a12ed978fa8df30b4882b5c6dfd875f7448ef70e314e2edda",
+      "occurrence": 3,
+      "posted_date": "2026-12-03",
+      "value_date": null,
+      "amount_minor": -1250,
+      "kind": "expense",
+      "description_raw": "Compra no débito - CAFÉ EXEMPLO",
+      "description_normalized": "compra no debito - cafe exemplo",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.debit"
+      },
+      "provenance": {
+        "file_sha256": "95ce1197b4e9a4ff3017fdf0bb23de974225f0dcd8f2ffda1819066f128ba8bd",
+        "row_number": 3,
+        "row_sha256": "a85a8b4a820f3c8d50c421e26c6850c880e3a9416a1599edf9b152e310373d18"
+      }
+    },
+    {
+      "entry_id": "ent_909cda61f5f8df4a68c27e4a34caa0c7",
+      "dedupe_key": "fp:b0aecc0e8ca76166df7f49a70d664a1f3d0e72326c6f278b12cbca0f720953ec:1",
+      "external_id": null,
+      "fingerprint": "b0aecc0e8ca76166df7f49a70d664a1f3d0e72326c6f278b12cbca0f720953ec",
+      "occurrence": 1,
+      "posted_date": "2026-12-04",
+      "value_date": null,
+      "amount_minor": -1250,
+      "kind": "expense",
+      "description_raw": "Compra no débito - CAFÉ EXEMPLO",
+      "description_normalized": "compra no debito - cafe exemplo",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.debit"
+      },
+      "provenance": {
+        "file_sha256": "95ce1197b4e9a4ff3017fdf0bb23de974225f0dcd8f2ffda1819066f128ba8bd",
+        "row_number": 4,
+        "row_sha256": "dac38d6511ded1e93f15f38ca94f64e8c11d18f89d20ec60e4799fcb7edec4eb"
+      }
+    },
+    {
+      "entry_id": "ent_c7a56527b57ddcfa023a38bf0cf850ed",
+      "dedupe_key": "fp:203e2761a78e5aab022ae3b365d7346eb3ec9f16f0c4367d7bd1562a51d2a0dd:1",
+      "external_id": null,
+      "fingerprint": "203e2761a78e5aab022ae3b365d7346eb3ec9f16f0c4367d7bd1562a51d2a0dd",
+      "occurrence": 1,
+      "posted_date": "2026-12-05",
+      "value_date": null,
+      "amount_minor": -1250,
+      "kind": "expense",
+      "description_raw": "Compra no débito - CAFÉ EXEMPLO",
+      "description_normalized": "compra no debito - cafe exemplo",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.debit"
+      },
+      "provenance": {
+        "file_sha256": "95ce1197b4e9a4ff3017fdf0bb23de974225f0dcd8f2ffda1819066f128ba8bd",
+        "row_number": 5,
+        "row_sha256": "78da1e974db3f2cff96e1840297c1106a630c2409aafb427fedf3eea61fe8f4b"
+      }
+    }
+  ],
+  "quality": {
+    "rows_read": 5,
+    "rows_accepted": 5,
+    "rows_rejected": 0
+  },
+  "reconciliation": {
+    "status": "not_available",
+    "sum_minor": -6250,
+    "computed_closing_minor": null,
+    "expected_closing_minor": null,
+    "difference_minor": null
+  },
+  "proposed_status": "ready",
+  "review_reasons": []
+}

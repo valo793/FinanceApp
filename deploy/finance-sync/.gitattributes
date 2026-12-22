@@ -1,0 +1,2 @@
+# Piped into psql on Linux.
+*.sql text eol=lf
