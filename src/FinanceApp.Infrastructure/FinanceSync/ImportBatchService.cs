@@ -179,4 +179,12 @@ public static class DomainMapping
             _ => (TransactionTypes.Adjustment, amountMinor / 100m, account, null),
         };
     }
+
+    public static string TypeOf(string kind) => kind switch
+    {
+        "income" or "investment_income" => TransactionTypes.Income,
+        "expense" => TransactionTypes.Expense,
+        "transfer_internal" => TransactionTypes.Transfer,
+        _ => TransactionTypes.Adjustment,
+    };
 }

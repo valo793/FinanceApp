@@ -12,6 +12,8 @@ builder.Services.AddHostedService<RecurringMaterializationWorker>();
 builder.Services.AddHostedService<SnapshotWorker>();
 builder.Services.AddHostedService<AssetPriceSyncWorker>();
 builder.Services.AddHostedService<MarketDataSyncWorker>();
+builder.Services.Configure<FinanceApp.Infrastructure.FinanceSync.PublisherOptions>(builder.Configuration.GetSection("FinanceSync:Publisher"));
+builder.Services.AddHostedService<SyncPublishWorker>();
 
 builder.Services.AddSerilog(config => config.WriteTo.Console());
 

@@ -22,10 +22,10 @@ namespace FinanceApp.IntegrationTests;
 /// </summary>
 public sealed class FinanceSyncImportTests
 {
-    private static readonly Guid Owner = Guid.Parse("00000000-0000-4000-8000-0000000000a1");
+    internal static readonly Guid Owner = Guid.Parse("00000000-0000-4000-8000-0000000000a1");
     private static readonly Guid Intruder = Guid.Parse("00000000-0000-4000-8000-0000000000b2");
-    private static readonly Guid A = Guid.Parse("11111111-1111-4111-8111-111111111111");
-    private static readonly Guid B = Guid.Parse("22222222-2222-4222-8222-222222222222");
+    internal static readonly Guid A = Guid.Parse("11111111-1111-4111-8111-111111111111");
+    internal static readonly Guid B = Guid.Parse("22222222-2222-4222-8222-222222222222");
     private static readonly Guid C = Guid.Parse("33333333-3333-4333-8333-333333333333");
     private static readonly Guid D = Guid.Parse("44444444-4444-4444-8444-444444444444");
     private static readonly Guid IntruderAccount = Guid.Parse("55555555-5555-4555-8555-555555555555");
@@ -365,7 +365,7 @@ public sealed class FinanceSyncImportTests
         });
     }
 
-    private static async Task<TestDatabase> SeededAsync()
+    internal static async Task<TestDatabase> SeededAsync()
     {
         var database = await TestDatabase.CreateAsync();
         await using var db = database.CreateContext();
@@ -397,7 +397,7 @@ public sealed class FinanceSyncImportTests
     private static async Task<Guid> IdOfAsync(FinanceDbContext db, string description) =>
         await db.Transactions.Where(x => x.Description == description).Select(x => x.Id).SingleAsync();
 
-    private static TransactionService Transactions(FinanceDbContext db) => new(db, new CustodyService(db, AnalyticsServiceTests.Clock));
+    internal static TransactionService Transactions(FinanceDbContext db) => new(db, new CustodyService(db, AnalyticsServiceTests.Clock));
 
     private static FinanceDbContext Failing(TestDatabase database, int failOnSave) =>
         new(new DbContextOptionsBuilder<FinanceDbContext>().UseNpgsql(database.ConnectionString)
@@ -423,7 +423,7 @@ public sealed class FinanceSyncImportTests
         return File.Exists(path) ? Parse(File.ReadAllText(path)) : null;
     }
 
-    private static ImportBatchDocument CsvBatch(string csv, string binding) => Parse(File.ReadAllText(BatchPath(csv, binding)));
+    internal static ImportBatchDocument CsvBatch(string csv, string binding) => Parse(File.ReadAllText(BatchPath(csv, binding)));
 
     private static string BatchPath(string csv, string binding) =>
         Path.Combine(Repo(), "tests", "FinanceApp.IntegrationTests", "FinanceSync", "batches", $"{csv}__{binding}.json");
@@ -458,7 +458,7 @@ public sealed class FinanceSyncImportTests
         }
     });
 
-    private static string Repo()
+    internal static string Repo()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "FinanceApp.sln")))
