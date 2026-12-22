@@ -5,7 +5,9 @@ Para retomar: leia `SCOPE.md`, `DECISIONS.md`, este arquivo, `contracts/CONVENTI
 ## Integração | branch `feat/finance-sync`
 - Junta `claude/finance-sync-backend-ef12a3` (`65dd756`, FS-01 a FS-03 com a auditoria aplicada) e `claude/finance-sync-ios-761c01` (`de74466`, FS-04). Único conflito: este arquivo (seções somadas).
 - Ponta a ponta sintético (22/12/2026): 12 repos de staging gerados pelos testes de integração do publisher (`FINANCESYNC_STAGING_OUT`), lidos pelo código do widget e por `consume.py` em `mobile/scriptable/test/e2e-staging.test.mjs` (só roda com `FINANCESYNC_E2E_DIR`). **38/38 PASS**: 8 snapshots aceitos com revisão, lançamentos, entradas, saídas, caixa, patrimônio e cobertura idênticos; 3 recusas com o mesmo motivo nos dois lados (inclui `latest.enc` como link); 1 pasta sem arquivo; 4 rollbacks e 10 chaves erradas recusados. Corrigido: `consume.py` caía com `JSONDecodeError` num envelope ilegível em vez de recusar. Unit 317/317, contrato 15/15, widget 59/59 + 1 pulado.
-- Próxima ação: FS-05 (depende do usuário: repo privado, VM, caixa de e-mail/OAuth, self-test no iPhone).
+- iPhone (22/12/2026, relatado pelo usuário): `FinanceSync-SelfTest` no Scriptable deu 23 pass, 0 fail; o bloqueio de cripto no aparelho do FS-00/FS-04 caiu.
+- Repo privado de sync criado pelo usuário (nome fora deste repo público); a API anônima do GitHub responde 404, como esperado para privado.
+- Próxima ação: FS-05 (falta do usuário: dados da VM, caixa de e-mail/OAuth, amostra sanitizada do Nubank).
 
 ## FS-01..FS-03 correção da auditoria Codex | PASS
 - Owner / branch / SHA: Claude / `claude/finance-sync-backend-ef12a3` / código em `34d6e17` (sobre `b11fa64`). Uma passada, sem nova rodada de revisão.
