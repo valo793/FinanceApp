@@ -1,0 +1,7 @@
+**
+!tools/finance-sync/pipeline/requirements.txt
+!tools/finance-sync/pipeline/pyproject.toml
+!tools/finance-sync/pipeline/finsync/
+!tools/finance-sync/pipeline/finsync/*.py
+!docs/finance-sync/contracts/import-batch.v1.schema.json
+!deploy/finance-sync/gmail-job.py

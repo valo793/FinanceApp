@@ -1,5 +1,7 @@
 # Finance Sync — migration `AddFinanceSync` (FS-02)
 
+Para implantação e operação, veja o [runbook do Finance Sync](RUNBOOK.md).
+
 Só o usuário aplica em produção. Aditiva: cria `import_batches`, `import_entries`, `sync_state` e `sync_outbox`; não altera nenhuma coluna existente.
 
 | Script | Uso |

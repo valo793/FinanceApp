@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the Finance Sync pipeline every 30 minutes
+
+[Timer]
+OnCalendar=*:0/30
+Persistent=true
+RandomizedDelaySec=1min
+
+[Install]
+WantedBy=timers.target
