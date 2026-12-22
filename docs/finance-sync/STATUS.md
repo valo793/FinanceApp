@@ -2,6 +2,15 @@
 
 Para retomar: leia `SCOPE.md`, `DECISIONS.md`, este arquivo, `contracts/CONVENTIONS.md` e o diff ativo.
 
+## FS-01 | PASS (teste real de e-mail NOT RUN, por escopo)
+- Owner / branch / SHA: Claude / `claude/finance-sync-backend-ef12a3` / base `658134f`; código em `51c9b59`.
+- Escopo entregue: pipeline `tools/finance-sync/pipeline/` (D-13, D-14). Bronze: bytes imutáveis por sha256 + manifesto SQLite (mensagens, anexos, arquivos, cursor), janela de recuperação de 72 h, lock contra execução sobreposta, backoff em erro transitório, parada em erro de autenticação; limites de tamanho/extensão/MIME. Roteamento por binding configurado. Silver: PySpark `local[2]` (UI desligada, temp no estado, Spark só sobe quando há arquivo e para em seguida), tudo-ou-nada por arquivo. Gold: lote v1 validado no schema + relatório de qualidade, gravado uma vez por idempotency key. CLI `run --eml-dir`, `drop`, `reprocess`, `status`. `GmailMailSource` mapeia a API sobre um serviço já autorizado; OAuth fica para o FS-05.
+- Arquivos/contratos alterados: `tools/finance-sync/pipeline/**`, `DECISIONS.md` (D-13, D-14). Contrato, schemas e fixtures intactos.
+- Como executar testes: `cd tools/finance-sync/pipeline; python -m venv .venv; .venv\Scripts\python -m pip install -r requirements.txt; .venv\Scripts\python -m pytest -q` (Java 17+).
+- Evidências e resultados (21/12/2026, em `51c9b59`): pytest **16/16 PASS**. Gold do `extrato-conta-2026-12.csv` é igual ao `batches/nubank-conta-a-2026-12.json` e passa `batch_errors` do oráculo. Cenários: mesma mensagem duas vezes → nada novo, Gold intacto; mesmo arquivo renomeado em outro e-mail → `duplicate_file`; `malformado.csv` → quarentena `row 1: invalid date`; cabeçalho desconhecido, `.pdf`, remetente sem rota e anexo grande (bytes não guardados) → quarentena; reprocessamento após adicionar a rota → Gold, os demais continuam em quarentena, rodar de novo não muda nada; repetição legítima sem id → ocorrências 1, 2 e 1 com 3 `entry_id` distintos; mensagem atrasada dentro da janela entra, fora dela não. `check_contract.py`: PASS.
+- Pendências ou riscos: e-mail real e Gmail OAuth NOT RUN (sem configuração autorizada). Formato Nubank segue presumido (D-07). Na VM o Spark precisa de Java 17+ e de N/memória medidos (FS-05).
+- Próxima ação (única): FS-02.
+
 ## FS-00 | PASS (com 2 itens NOT RUN abaixo)
 - Owner / branch / SHA: Claude / `claude/finance-sync-contract-1e3344` / base `f6337c5`; **contrato e vetores congelados em `176845f`** (após a auditoria Codex; o congelamento anterior `bf8e1fb` está superado). FS-01 e FS-04 partem daqui.
 - Escopo entregue: baseline e mapa de integração (`BASELINE.md`); contrato v1 (lote canônico, snapshot móvel, envelope AES-256-GCM) com convenções de sinal, kind, dedupe, reconciliação, cobertura e anti-rollback; fixtures sintéticas Nubank e de um banco/cartão fictícios; 16 casos de importação e KPIs de snapshot em centavos; 3 lotes e 22 snapshots inválidos; 17 vetores cripto e 6 sequências de cache.
