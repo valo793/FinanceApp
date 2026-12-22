@@ -29,7 +29,7 @@ ROW_FIELDS = "row_number INT, row_sha256 STRING, posted_date STRING, amount_mino
              "description_raw STRING, description_normalized STRING"
 PARSED = f"error STRING, rows ARRAY<STRUCT<{ROW_FIELDS}>>"
 SILVER_SCHEMA = pa.schema([
-    ("file_sha256", pa.string()), ("binding_id", pa.string()), ("account_id", pa.string()),
+    ("job_id", pa.string()), ("file_sha256", pa.string()), ("binding_id", pa.string()), ("account_id", pa.string()),
     ("row_number", pa.int32()), ("row_sha256", pa.string()), ("posted_date", pa.date32()),
     ("amount_minor", pa.int64()), ("external_id", pa.string()), ("description_raw", pa.string()),
     ("description_normalized", pa.string()),
@@ -63,68 +63,78 @@ def _parse_udf(adapter_name: str):
             return {"error": None, "rows": adapter.parse(bytes(content))}
         except Quarantine as reason:
             return {"error": str(reason), "rows": None}
+        except Exception as error:  # an adapter bug quarantines its file instead of failing every file of the run
+            return {"error": f"adapter error ({type(error).__name__})", "rows": None}
     return parse
 
 
+def job_id(sha: str, binding_id: str) -> str:
+    """One Silver/Gold unit per file and binding: the same bytes may be a statement for two accounts."""
+    return canonical.sha256_hex(f"{sha}|{binding_id}")[:32]
+
+
+def silver_path(silver_dir: Path, job: dict) -> Path:
+    return silver_dir / f"file_sha256={job['sha256']}" / f"job={job['job_id']}" / "part-0.parquet"
+
+
 def silver(spark, jobs: list[dict], silver_dir: Path) -> dict[str, str | None]:
-    """jobs: {sha256, path, binding}. Returns sha256 -> quarantine reason (None when Silver was written)."""
+    """jobs: {job_id, sha256, path, binding}. Returns job_id -> quarantine reason (None when Silver was written)."""
     from pyspark.sql import functions as F
     if not jobs:
         return {}
-    by_sha = {j["sha256"]: j for j in jobs}
     meta = spark.createDataFrame(
-        [(j["sha256"], j["binding"]["binding_id"], j["binding"]["account_id"], j["binding"]["adapter"]) for j in jobs],
-        "file_sha256 STRING, binding_id STRING, account_id STRING, adapter STRING")
-    raw = (spark.read.format("binaryFile").load([str(j["path"]) for j in jobs])
+        [(j["job_id"], j["sha256"], j["binding"]["binding_id"], j["binding"]["account_id"], j["binding"]["adapter"]) for j in jobs],
+        "job_id STRING, file_sha256 STRING, binding_id STRING, account_id STRING, adapter STRING")
+    raw = (spark.read.format("binaryFile").load(sorted({str(j["path"]) for j in jobs}))
            .select(F.sha2("content", 256).alias("file_sha256"), "content"))
     joined = raw.join(meta, "file_sha256")
     outcome: dict[str, str | None] = {}
     frames = []
     for adapter_name in sorted({j["binding"]["adapter"] for j in jobs}):
         parsed = joined.filter(F.col("adapter") == adapter_name).withColumn("parsed", _parse_udf(adapter_name)("content"))
-        parsed = parsed.select("file_sha256", "binding_id", "account_id", "parsed.*").cache()
-        for row in parsed.filter(F.col("error").isNotNull()).select("file_sha256", "error").collect():
-            outcome[row.file_sha256] = row.error
+        parsed = parsed.select("job_id", "file_sha256", "binding_id", "account_id", "parsed.*").cache()
+        for row in parsed.filter(F.col("error").isNotNull()).select("job_id", "error").collect():
+            outcome[row.job_id] = row.error
         frames.append(parsed.filter(F.col("error").isNull())
-                      .select("file_sha256", "binding_id", "account_id", F.explode("rows").alias("r"))
-                      .select("file_sha256", "binding_id", "account_id", "r.row_number", "r.row_sha256",
+                      .select("job_id", "file_sha256", "binding_id", "account_id", F.explode("rows").alias("r"))
+                      .select("job_id", "file_sha256", "binding_id", "account_id", "r.row_number", "r.row_sha256",
                               F.to_date("r.posted_date").alias("posted_date"), "r.amount_minor", "r.external_id",
                               "r.description_raw", "r.description_normalized"))
     table = frames[0]
     for frame in frames[1:]:
         table = table.unionByName(frame)
     arrow = table.toArrow().cast(SILVER_SCHEMA)
-    for sha in by_sha:
-        if sha in outcome:
+    for job in jobs:
+        if job["job_id"] in outcome:
             continue
-        rows = arrow.filter(pa.compute.equal(arrow["file_sha256"], sha)).sort_by("row_number")
-        target = silver_dir / f"file_sha256={sha}"
-        target.mkdir(parents=True, exist_ok=True)
-        temp = target / "part-0.parquet.tmp"
+        rows = arrow.filter(pa.compute.equal(arrow["job_id"], job["job_id"])).sort_by("row_number")
+        target = silver_path(silver_dir, job)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temp = target.with_suffix(".parquet.tmp")
         pq.write_table(rows, temp)
-        os.replace(temp, target / "part-0.parquet")
-        outcome[sha] = None if rows.num_rows else "no rows"
+        os.replace(temp, target)
+        outcome[job["job_id"]] = None if rows.num_rows else "no rows"
     return outcome
 
 
-def gold_rows(spark, silver_dir: Path, shas: list[str]) -> dict[str, list[dict]]:
-    """Identity columns per Silver row, in file order: sha256 -> rows."""
+def gold_rows(spark, silver_dir: Path, jobs: list[dict]) -> dict[str, list[dict]]:
+    """Identity columns per Silver row, in file order: job_id -> rows."""
     from pyspark.sql import Window, functions as F
-    if not shas:
+    if not jobs:
         return {}
-    df = spark.read.parquet(*[str(silver_dir / f"file_sha256={s}" / "part-0.parquet") for s in shas])
+    df = spark.read.parquet(*[str(silver_path(silver_dir, j)) for j in jobs])
     fp = F.sha2(F.concat_ws("|", F.lit("v1"), "account_id", F.date_format("posted_date", "yyyy-MM-dd"),
                             F.col("amount_minor").cast("string"), F.lit(canonical.CURRENCY), "description_normalized"), 256)
-    occurrence = F.row_number().over(Window.partitionBy("file_sha256", "fingerprint").orderBy("row_number"))
+    occurrence = F.row_number().over(Window.partitionBy("job_id", "fingerprint").orderBy("row_number"))
     key = F.when(F.col("external_id").isNotNull(), F.concat(F.lit("ext:"), "external_id")) \
         .otherwise(F.concat(F.lit("fp:"), "fingerprint", F.lit(":"), F.col("occurrence").cast("string")))
     entry = F.concat(F.lit("ent_"), F.substring(F.sha2(F.concat_ws("|", F.lit("v1"), "account_id", "dedupe_key"), 256), 1, 32))
     rows = (df.withColumn("fingerprint", fp).withColumn("occurrence", occurrence).withColumn("dedupe_key", key)
             .withColumn("entry_id", entry).withColumn("posted_date", F.date_format("posted_date", "yyyy-MM-dd"))
-            .orderBy("file_sha256", "row_number").collect())
-    out: dict[str, list[dict]] = {s: [] for s in shas}
+            .orderBy("job_id", "row_number").collect())
+    out: dict[str, list[dict]] = {j["job_id"]: [] for j in jobs}
     for row in rows:
-        out[row.file_sha256].append(row.asDict())
+        out[row.job_id].append(row.asDict())
     return out
 
 

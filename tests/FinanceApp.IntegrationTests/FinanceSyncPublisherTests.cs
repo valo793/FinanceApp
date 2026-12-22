@@ -146,7 +146,7 @@ public sealed class FinanceSyncPublisherTests : IAsyncLifetime
         await ImportAsync("extrato-conta-2026-12");
         var other = Path.Combine(_root, "other");
         Git(_root, "clone", "-q", Bare, other);
-        var ahead = SyncEnvelope.Seal("{}"u8.ToArray(), "k-staging-1", _key, 1, 99);
+        var ahead = SyncEnvelope.Seal("""{"schema_version":1,"revision":99}"""u8.ToArray(), "k-staging-1", _key, 1, 99);
         await File.WriteAllBytesAsync(Path.Combine(other, "latest.enc"), ahead);
         Git(other, "add", "latest.enc");
         Git(other, "-c", "user.name=x", "-c", "user.email=x@localhost", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "ahead");
@@ -197,8 +197,92 @@ public sealed class FinanceSyncPublisherTests : IAsyncLifetime
 
     [Fact]
     public void A_repository_url_with_credentials_is_refused() =>
-        FluentActions.Invoking(() => new GitSyncTarget("https://user:token@github.example/owner/repo.git", "main", "latest.enc", _root))
+        FluentActions.Invoking(() => new GitSyncTarget("https://user:token@github.example/owner/repo.git", "main", "latest.enc", _root, Owner))
             .Should().Throw<InvalidOperationException>();
+
+    [PostgresFact]
+    public async Task A_remote_file_that_does_not_open_with_the_key_is_a_conflict_and_is_neither_recorded_nor_overwritten()
+    {
+        await ImportAsync("extrato-conta-2026-12");
+        // Readable header at the current revision, but the tag does not authenticate (corrupted or forged).
+        var envelope = JsonSerializer.Deserialize<SyncEnvelope.Envelope>(SyncEnvelope.Seal("""{"schema_version":1,"revision":1}"""u8.ToArray(), "k-staging-1", _key, 1, 1))!;
+        var forged = JsonSerializer.SerializeToUtf8Bytes(envelope with { Tag = SyncEnvelope.ToBase64Url(new byte[16]) });
+        PushFromOtherClone(forged);
+
+        (await PublishAsync()).Should().Be(new PublishResult("conflict", 1, 1));
+        PublishedBytes().Should().Equal(forged);
+        await using (var check = _database.CreateContext())
+            (await check.SyncStates.SingleAsync()).PublishedRevision.Should().Be(0);
+
+        // An authentic envelope whose payload names another revision than its header is refused the same way.
+        PushFromOtherClone(SyncEnvelope.Seal("""{"schema_version":1,"revision":7}"""u8.ToArray(), "k-staging-1", _key, 1, 1));
+        (await PublishAsync()).Status.Should().Be("conflict");
+    }
+
+    [PostgresFact]
+    public async Task Nothing_of_the_remote_is_written_to_disk_and_a_link_in_its_place_is_a_conflict()
+    {
+        await ImportAsync("extrato-conta-2026-12");
+        (await PublishAsync()).Status.Should().Be("published");
+        Directory.EnumerateFiles(_options.WorkDirectory, "latest.enc", SearchOption.AllDirectories).Should().BeEmpty("the work repository is bare");
+
+        // The remote replaces latest.enc with a symbolic link to a file the worker can write.
+        var victim = Path.Combine(_root, "victim.txt");
+        await File.WriteAllTextAsync(victim, "untouched");
+        var other = Path.Combine(_root, "other");
+        Git(_root, "clone", "-q", Bare, other);
+        Git(other, "update-index", "--add", "--cacheinfo", $"120000,{HashText(other, victim)},latest.enc");
+        Git(other, "-c", "user.name=x", "-c", "user.email=x@localhost", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "link");
+        Git(other, "push", "-q", "origin", "HEAD:refs/heads/main");
+
+        await ExpenseAsync("desktop", 1);
+        (await PublishAsync()).Status.Should().Be("conflict");
+        (await File.ReadAllTextAsync(victim)).Should().Be("untouched");
+        Git(_root, "--git-dir", Bare, "ls-tree", "main", "latest.enc").Should().StartWith("120000");
+    }
+
+    [PostgresFact]
+    public async Task A_work_directory_bound_to_another_repository_or_user_publishes_nothing()
+    {
+        await ImportAsync("extrato-conta-2026-12");
+        (await PublishAsync()).Status.Should().Be("published");
+        await ExpenseAsync("desktop", 1);
+
+        var second = Path.Combine(_root, "second.git");
+        Git(_root, "init", "-q", "--bare", "-b", "main", second);
+        var moved = _options.RepositoryUrl;
+        _options.RepositoryUrl = second;
+        (await PublishAsync()).Should().Be(new PublishResult("binding_mismatch", 2, 1));
+        Git(_root, "--git-dir", second, "rev-parse", "--all").Should().BeEmpty("nothing reached the new repository");
+        Commits().Should().Be(1, "nor the old one");
+
+        // Same repository, another user: refused before anything is fetched or pushed.
+        var otherUser = new GitSyncTarget(moved, "main", "latest.enc", _options.WorkDirectory, Guid.NewGuid());
+        await FluentActions.Awaiting(() => otherUser.FetchAsync(default)).Should().ThrowAsync<SyncBindingException>();
+        await FluentActions.Awaiting(() => otherUser.PushAsync([1], 9, default)).Should().ThrowAsync<SyncBindingException>();
+        Commits().Should().Be(1);
+
+        _options.RepositoryUrl = moved;
+        (await PublishAsync()).Should().Be(new PublishResult("published", 2, 1), "the original binding still works");
+    }
+
+    [PostgresFact]
+    public async Task A_stop_while_recording_the_publication_leaves_both_rows_as_they_were()
+    {
+        await ImportAsync("extrato-conta-2026-12");
+        (await PublishAsync(new FailingOutboxUpdate())).Status.Should().Be("failed");
+        await using (var check = _database.CreateContext())
+        {
+            (await check.SyncStates.SingleAsync()).PublishedRevision.Should().Be(0, "the revision is not published without its outbox rows");
+            (await check.SyncOutbox.CountAsync(x => x.PublishedAt == null)).Should().Be(1);
+        }
+
+        (await PublishAsync()).Status.Should().Be("already_published");
+        await using var after = _database.CreateContext();
+        (await after.SyncStates.SingleAsync()).PublishedRevision.Should().Be(1);
+        (await after.SyncOutbox.CountAsync(x => x.PublishedAt == null)).Should().Be(0);
+        Commits().Should().Be(1);
+    }
 
     // ---- helpers -------------------------------------------------------------------------------------
 
@@ -220,10 +304,55 @@ public sealed class FinanceSyncPublisherTests : IAsyncLifetime
         AmountActual = amount, AccountId = A, CurrencyCode = "BRL",
     };
 
-    private async Task<PublishResult> PublishAsync()
+    private async Task<PublishResult> PublishAsync(Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor? interceptor = null)
     {
-        await using var db = _database.CreateContext();
-        return await new SyncPublisher(db, Clock, _options, _log, (_, _) => Task.CompletedTask).PublishAsync(default);
+        var builder = new DbContextOptionsBuilder<FinanceDbContext>().UseNpgsql(_database.ConnectionString);
+        if (interceptor is not null)
+            builder.AddInterceptors(interceptor);
+        await using var db = new FinanceDbContext(builder.Options);
+        try
+        {
+            return await new SyncPublisher(db, Clock, _options, _log, (_, _) => Task.CompletedTask).PublishAsync(default);
+        }
+        catch (InvalidOperationException) when (interceptor is not null)
+        {
+            return new PublishResult("failed", null, 0);
+        }
+    }
+
+    private void PushFromOtherClone(byte[] content)
+    {
+        var other = Path.Combine(_root, $"other-{Guid.NewGuid():N}");
+        Git(_root, "clone", "-q", Bare, other);
+        File.WriteAllBytes(Path.Combine(other, "latest.enc"), content);
+        Git(other, "add", "latest.enc");
+        Git(other, "-c", "user.name=x", "-c", "user.email=x@localhost", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "other");
+        Git(other, "push", "-q", "origin", "HEAD:refs/heads/main");
+    }
+
+    private static string HashText(string repo, string text)
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"link-{Guid.NewGuid():N}");
+        File.WriteAllText(file, text);
+        try
+        {
+            return Git(repo, "hash-object", "-w", file).Trim();
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    /// <summary>Fails the outbox update, as a stop between the two statements would.</summary>
+    private sealed class FailingOutboxUpdate : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> NonQueryExecutingAsync(System.Data.Common.DbCommand command,
+            Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData, Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result,
+            CancellationToken cancellationToken = default) =>
+            command.CommandText.Contains("UPDATE sync_outbox", StringComparison.Ordinal)
+                ? throw new InvalidOperationException("stopped")
+                : base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
     }
 
     private byte[] PublishedBytes() => Encoding.UTF8.GetBytes(Git(_root, "--git-dir", Bare, "show", "main:latest.enc"));

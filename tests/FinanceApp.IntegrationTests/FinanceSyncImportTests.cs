@@ -9,6 +9,7 @@ using FinanceApp.Infrastructure.Persistence;
 using FinanceApp.Infrastructure.Services;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -150,6 +151,7 @@ public sealed class FinanceSyncImportTests
             (await check.ImportBatches.CountAsync()).Should().Be(0);
             (await check.ImportEntries.CountAsync()).Should().Be(0);
             (await check.SyncOutbox.CountAsync()).Should().Be(0);
+            (await check.AuditLogs.CountAsync(x => x.ActionCode == "sync.import")).Should().Be(0, "the audit entry rolls back with the batch");
             (await RevisionAsync(database)).Should().Be(revisionBefore, "a rolled-back import leaves no revision");
         }
 
@@ -161,6 +163,9 @@ public sealed class FinanceSyncImportTests
             var again = await new ImportBatchService(db).SubmitAsync(Owner, CsvBatch("extrato-conta-2026-12", "nubank-conta-a"), "import", default);
             again.Replayed.Should().BeTrue();
             again.Inserted.Should().Be(10);
+            // The batch carries its audit entry from the same transaction, without the controller; a replay adds none.
+            var audit = await db.AuditLogs.Where(x => x.ActionCode == "sync.import").ToListAsync();
+            audit.Select(x => (x.ResourceId, x.Result)).Should().Equal((again.BatchId, "imported"));
         }
         (await TotalsAsync(database)).Balances[A].Should().Be(241830);
     }
@@ -210,6 +215,8 @@ public sealed class FinanceSyncImportTests
         await using var check = database.CreateContext();
         (await check.ImportBatches.CountAsync()).Should().Be(0);
         (await check.Transactions.CountAsync()).Should().Be(0);
+        (await check.AuditLogs.Where(x => x.ActionCode == "sync.import").Select(x => x.Result).ToListAsync()).Should().Equal("rejected");
+        (await check.SyncStates.CountAsync()).Should().Be(0, "an audit entry is not a change to publish");
     }
 
     [PostgresFact]
@@ -342,6 +349,66 @@ public sealed class FinanceSyncImportTests
         rows.Single().Should().Be(4, "rolling back drops only the new tables; imported entries stay as ordinary entries");
         var tables = await check.Database.SqlQueryRaw<int>("""SELECT count(*)::int AS "Value" FROM information_schema.tables WHERE table_name IN ('import_batches','import_entries','sync_state','sync_outbox')""").ToListAsync();
         tables.Single().Should().Be(0);
+    }
+
+    [PostgresFact]
+    public async Task Rollback_keeps_the_import_history_and_the_revision()
+    {
+        // The deploy scripts themselves, as LEIA-ME.md tells the user to run them.
+        await using var database = await TestDatabase.CreateAsync();
+        await using (var legacy = database.CreateContext())
+            await legacy.GetService<IMigrator>().MigrateAsync("20261217003818_AddReferentialIntegrity");
+        await RunScriptAsync(database, "migration.sql");
+        await using (var db = database.CreateContext())
+        {
+            var account = new Account(Owner, "Conta A", "checking", "BRL", 0m, includeInNetWorth: true, isManual: false);
+            db.Accounts.Add(account);
+            db.Entry(account).Property(x => x.Id).CurrentValue = A;
+            await db.SaveChangesAsync();
+        }
+        await using (var db = database.CreateContext())
+            (await new ImportBatchService(db).SubmitAsync(Owner, CsvBatch("sem-identificador-repeticao", "nubank-conta-a"), "import", default)).Inserted.Should().Be(3);
+        var revision = await RevisionAsync(database);
+        revision.Should().Be(2);
+
+        // Rollback = previous image, no SQL; then the new image again, with its migration (a no-op now).
+        File.Exists(Path.Combine(Repo(), "deploy", "finance-sync", "rollback.sql")).Should().BeFalse("no script may drop the history as a rollback");
+        await RunScriptAsync(database, "migration.sql");
+        await using (var db = database.CreateContext())
+        {
+            var again = await new ImportBatchService(db).SubmitAsync(Owner, CsvBatch("sem-identificador-repeticao", "nubank-conta-a"), "import", default);
+            (again.Replayed, again.Inserted).Should().Be((true, 3));
+            (await db.Transactions.CountAsync()).Should().Be(3, "the resend is not inserted twice");
+        }
+        await using (var db = database.CreateContext())
+            await Transactions(db).CreateAsync(Owner, new FinanceApp.Contracts.Transactions.UpsertTransactionRequest
+            {
+                TransactionType = "expense", Description = "depois", Status = "confirmed", CompetenceDate = new DateOnly(2026, 12, 20),
+                AmountActual = 1, AccountId = A, CurrencyCode = "BRL",
+            }, default);
+        (await RevisionAsync(database)).Should().Be(revision + 1, "the counter continues ahead of what was published");
+
+        // purge.sql refuses without the opt-in and leaves everything; with it, it drops the tables, twice safely.
+        var refused = () => RunScriptAsync(database, "purge.sql");
+        await refused.Should().ThrowAsync<PostgresException>().Where(x => x.MessageText.Contains("financesync.purge"));
+        (await FinanceSyncTablesAsync(database)).Should().Be(4);
+        await RunScriptAsync(database, "purge.sql", "SET financesync.purge = 'yes';");
+        await RunScriptAsync(database, "purge.sql", "SET financesync.purge = 'yes';");
+        (await FinanceSyncTablesAsync(database)).Should().Be(0);
+    }
+
+    private static async Task RunScriptAsync(TestDatabase database, string name, string prefix = "")
+    {
+        await using var connection = new NpgsqlConnection(database.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(prefix + await File.ReadAllTextAsync(Path.Combine(Repo(), "deploy", "finance-sync", name)), connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task<int> FinanceSyncTablesAsync(TestDatabase database)
+    {
+        await using var db = database.CreateContext();
+        return (await db.Database.SqlQueryRaw<int>("""SELECT count(*)::int AS "Value" FROM information_schema.tables WHERE table_name IN ('import_batches','import_entries','sync_state','sync_outbox')""").ToListAsync()).Single();
     }
 
     // ---- helpers -------------------------------------------------------------------------------------

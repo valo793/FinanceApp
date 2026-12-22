@@ -32,14 +32,16 @@ public sealed record PublishResult(string Status, long? Revision, int Attempts);
 /// <summary>
 /// Publishes the user's latest committed revision as latest.enc (FS-03). Only after the revision is committed (it
 /// reads sync_state like any reader), only when it is newer than the published one, never over a newer remote
-/// file, retried with backoff; a revision that fails stays unpublished for the next run. Logs carry statuses and
-/// revision numbers only.
+/// file, retried with backoff; a revision that fails stays unpublished for the next run. The remote file counts only
+/// once it opens with the sync key, is a regular file and its payload carries the header's revision: anything else
+/// is a conflict that is neither recorded as published nor overwritten. Logs carry statuses and revision numbers only.
 /// </summary>
 public sealed class SyncPublisher(FinanceDbContext db, IClock clock, PublisherOptions options, ILogger<SyncPublisher> logger,
     Func<TimeSpan, CancellationToken, Task>? delay = null)
 {
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
 
+    /// <summary>no_change, invalid_snapshot, conflict, binding_mismatch, remote_ahead, already_published, published or failed.</summary>
     public async Task<PublishResult> PublishAsync(CancellationToken ct)
     {
         var state = await db.SyncStates.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == options.UserId, ct);
@@ -59,15 +61,23 @@ public sealed class SyncPublisher(FinanceDbContext db, IClock clock, PublisherOp
 
         var envelope = SyncEnvelope.Seal(JsonSerializer.SerializeToUtf8Bytes(snapshot), options.Kid,
             SyncEnvelope.LoadKey(options.KeyFile), snapshot.SchemaVersion, snapshot.Revision);
-        var target = new GitSyncTarget(options.RepositoryUrl, options.Branch, options.FilePath, options.WorkDirectory);
+        var keyring = new Dictionary<string, byte[]> { [options.Kid] = SyncEnvelope.LoadKey(options.KeyFile) };
+        var target = new GitSyncTarget(options.RepositoryUrl, options.Branch, options.FilePath, options.WorkDirectory, options.UserId);
         for (var attempt = 1; attempt <= options.Attempts; attempt++)
         {
             try
             {
-                var remote = await target.FetchAsync(ct) is { } published ? SyncEnvelope.Header(published) : null;
-                if (remote?.Revision > snapshot.Revision)
-                    return Log(new PublishResult("remote_ahead", remote.Value.Revision, attempt));
-                if (remote?.Revision == snapshot.Revision)
+                var published = await target.FetchAsync(ct);
+                long? remote = null;
+                if (published is not null)
+                {
+                    remote = PublishedRevision(published, keyring);
+                    if (remote is null)
+                        return Log(new PublishResult("conflict", snapshot.Revision, attempt));
+                }
+                if (remote > snapshot.Revision)
+                    return Log(new PublishResult("remote_ahead", remote, attempt));
+                if (remote == snapshot.Revision)
                 {
                     // Pushed before, then stopped before recording it. Same revision with other bytes would be refused by the phone.
                     await MarkPublishedAsync(snapshot.Revision, ct);
@@ -80,6 +90,10 @@ public sealed class SyncPublisher(FinanceDbContext db, IClock clock, PublisherOp
                 }
                 logger.LogWarning("Sync push of revision {Revision} refused on attempt {Attempt}", snapshot.Revision, attempt);
             }
+            catch (SyncBindingException)
+            {
+                return Log(new PublishResult("binding_mismatch", snapshot.Revision, attempt));
+            }
             catch (GitUnavailableException error)
             {
                 logger.LogWarning("Sync repository unavailable on attempt {Attempt}: {Reason}", attempt, error.Message);
@@ -90,9 +104,29 @@ public sealed class SyncPublisher(FinanceDbContext db, IClock clock, PublisherOp
         return Log(new PublishResult("failed", snapshot.Revision, options.Attempts));
     }
 
+    /// <summary>The revision of a remote file the phone would accept, or null when it would refuse it.</summary>
+    private static long? PublishedRevision(RemoteFile file, IReadOnlyDictionary<string, byte[]> keyring)
+    {
+        if (!file.IsRegularFile || SyncEnvelope.Header(file.Content) is not { } header)
+            return null;
+        try
+        {
+            using var payload = JsonDocument.Parse(SyncEnvelope.Open(file.Content, keyring));
+            return payload.RootElement.TryGetProperty("revision", out var revision) && revision.TryGetInt64(out var value) && value == header.Revision
+                ? value
+                : null;
+        }
+        catch (Exception error) when (error is CryptographicException or JsonException or FormatException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
     private async Task MarkPublishedAsync(long revision, CancellationToken ct)
     {
+        // Both rows in one transaction: a stop in between must not leave the revision published and the outbox open.
         // Never lowers the published revision, whatever order two publishers finish in.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.Database.ExecuteSqlAsync($"""
             UPDATE sync_state SET "PublishedRevision" = GREATEST("PublishedRevision", {revision}), "PublishedAt" = now()
             WHERE "UserId" = {options.UserId} AND "Revision" >= {revision}
@@ -100,6 +134,7 @@ public sealed class SyncPublisher(FinanceDbContext db, IClock clock, PublisherOp
         await db.Database.ExecuteSqlAsync($"""
             UPDATE sync_outbox SET "PublishedAt" = now() WHERE "UserId" = {options.UserId} AND "Revision" <= {revision} AND "PublishedAt" IS NULL
             """, ct);
+        await transaction.CommitAsync(ct);
     }
 
     private PublishResult Log(PublishResult result)

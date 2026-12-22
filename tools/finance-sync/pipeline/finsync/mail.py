@@ -8,6 +8,7 @@ wiring and is not done here.
 from __future__ import annotations
 
 import base64
+import hashlib
 from dataclasses import dataclass, field
 from email.utils import parseaddr
 from typing import Iterable, Protocol
@@ -33,11 +34,14 @@ class Message:
     message_key: str          # provider id, stable for the mailbox
     message_id_header: str    # RFC 5322 Message-ID (only its hash is kept)
     sender: str               # bare address from From; used for routing, never as proof of origin
-    internal_date_ms: int     # provider receive time, epoch milliseconds
+    internal_date_ms: int     # receive time set by the mail server (never the sender's Date), epoch milliseconds
     attachments: tuple[Attachment, ...] = field(default_factory=tuple)
 
 
 class MailSource(Protocol):
+    cursor_name: str
+    """Identifies provider + mailbox (+ selection): each source keeps its own cursor."""
+
     def list_since(self, since_ms: int) -> Iterable[str]:
         """Provider ids of messages received at or after since_ms, any order."""
 
@@ -49,6 +53,7 @@ class FakeMailSource:
 
     def __init__(self, messages: Iterable[Message] = ()):
         self.messages = {m.message_key: m for m in messages}
+        self.cursor_name = "fake"
         self.fail_next: list[Exception] = []
         self.calls = 0
 
@@ -74,6 +79,7 @@ class GmailMailSource:
 
     def __init__(self, service, query: str = "has:attachment", user_id: str = "me"):
         self.service, self.query, self.user_id = service, query, user_id
+        self.cursor_name = f"gmail:{hashlib.sha256(f'{user_id}|{query}'.encode()).hexdigest()[:16]}"
 
     def _call(self, request):
         try:
@@ -125,9 +131,9 @@ class EmlDirMailSource:
     def __init__(self, folder):
         from pathlib import Path
         self.folder = Path(folder)
+        self.cursor_name = f"eml:{hashlib.sha256(str(self.folder.resolve()).encode()).hexdigest()[:16]}"
 
     def _load(self):
-        import hashlib
         from email import policy
         from email.parser import BytesParser
         from email.utils import parsedate_to_datetime
@@ -136,8 +142,7 @@ class EmlDirMailSource:
             raw = path.read_bytes()
             msg = BytesParser(policy=policy.default).parsebytes(raw)
             key = "eml:" + hashlib.sha256(raw).hexdigest()
-            date = msg["Date"]
-            at = int(parsedate_to_datetime(date).timestamp() * 1000) if date else int(path.stat().st_mtime * 1000)
+            at = _received_ms(msg, parsedate_to_datetime) or int(path.stat().st_mtime * 1000)
             attachments = tuple(Attachment(part.get_filename() or "", part.get_content_type(), part.get_payload(decode=True) or b"")
                                 for part in msg.iter_attachments())
             out[key] = Message(key, msg["Message-ID"] or key, parseaddr(msg["From"] or "")[1].lower(), at, attachments)
@@ -148,3 +153,15 @@ class EmlDirMailSource:
 
     def fetch(self, message_key: str) -> Message:
         return self._load()[message_key]
+
+
+def _received_ms(msg, parsedate) -> int | None:
+    """Time stamped by the receiving server: the date after ';' of the topmost Received header. The Date header is
+    written by the sender and is never used."""
+    received = msg.get_all("Received") or []
+    if not received:
+        return None
+    try:
+        return int(parsedate(str(received[0]).rsplit(";", 1)[1].strip()).timestamp() * 1000)
+    except (IndexError, TypeError, ValueError):
+        return None

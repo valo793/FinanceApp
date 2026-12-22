@@ -61,7 +61,7 @@ def parse(raw: bytes) -> list[dict]:
     if "\x00" in text:
         raise Quarantine("binary content")
     lines = text.splitlines()
-    if not lines or next(csv.reader([lines[0]])) != HEADER:
+    if not lines or _cells(lines[0], "header") != HEADER:
         raise Quarantine("unknown header")
     rows = lines[1:]
     if not rows:
@@ -70,7 +70,7 @@ def parse(raw: bytes) -> list[dict]:
         raise Quarantine("too many rows")
     out = []
     for number, line in enumerate(rows, start=1):
-        cells = next(csv.reader([line]), [])
+        cells = _cells(line, f"row {number}")
         if len(cells) != 4:
             raise Quarantine(f"row {number}: expected 4 cells")
         try:
@@ -85,3 +85,11 @@ def parse(raw: bytes) -> list[dict]:
             "description_raw": cells[3], "description_normalized": normalize(cells[3]),
         })
     return out
+
+
+def _cells(line: str, where: str) -> list[str]:
+    """One CSV line; a line the csv module cannot read (e.g. a field over its size limit) quarantines the file."""
+    try:
+        return next(csv.reader([line]), [])
+    except csv.Error as error:
+        raise Quarantine(f"{where}: unreadable csv ({error})") from error

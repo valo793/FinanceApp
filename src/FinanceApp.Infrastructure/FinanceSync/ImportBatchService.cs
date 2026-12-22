@@ -54,7 +54,16 @@ public sealed class ImportBatchService(FinanceDbContext db) : IImportBatchServic
         if (errors.Count == 0)
             errors.AddRange(await ScopeErrorsAsync(userId, account, batch, ct));
         if (errors.Count > 0)
-            return Rejected(batch, mode, errors); // nothing is stored: the same document is rejected the same way again
+        {
+            // Nothing is stored: the same document is rejected the same way again. Only the audit entry is kept.
+            var rejected = Rejected(batch, mode, errors);
+            if (mode == "import")
+            {
+                Audit(userId, rejected);
+                await db.SaveChangesAsync(ct);
+            }
+            return rejected;
+        }
 
         var plan = await PlanAsync(account.Id, batch, ct);
         if (mode == "dry_run")
@@ -67,11 +76,18 @@ public sealed class ImportBatchService(FinanceDbContext db) : IImportBatchServic
         var stored = Store(userId, batch, plan);
         if (plan.Status == "imported")
             Apply(userId, batch, stored.Id, plan);
+        var result = Result(stored, mode, replayed: false);
+        Audit(userId, result); // same transaction as the batch: a stored batch always has its audit entry
         await db.SaveChangesAsync(ct);
         if (plan.Status == "imported")
             await db.RecalculateBalancesAsync(userId, ct);
-        return Result(stored, mode, replayed: false);
+        return result;
     }
+
+    private void Audit(Guid userId, ImportResultDto result) =>
+        db.AuditLogs.Add(new AuditLog(userId, "sync.import", "import_batch", result.BatchId ?? Guid.Empty, result.Status, "info",
+            Guid.NewGuid().ToString("N"),
+            JsonSerializer.Serialize(new { result.Status, result.Inserted, result.Skipped, result.Linked, Reasons = result.Reasons.Count })));
 
     private async Task<List<string>> ScopeErrorsAsync(Guid userId, Account account, ImportBatchDocument batch, CancellationToken ct)
     {

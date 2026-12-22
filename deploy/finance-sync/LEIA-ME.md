@@ -4,11 +4,12 @@ Só o usuário aplica em produção. Aditiva: cria `import_batches`, `import_ent
 
 | Script | Uso |
 |---|---|
-| `migration.sql` | Idempotente (confere `__EFMigrationsHistory`); o mesmo que o serviço `migrate` aplica. |
-| `rollback.sql` | Idempotente; remove só as quatro tabelas novas. Lançamentos importados continuam como lançamentos comuns (`OriginType = 'import'`). |
+| `migration.sql` | Idempotente (confere `__EFMigrationsHistory`); o mesmo que o serviço `migrate` aplica. Reaplicar não muda nada. |
+| `purge.sql` | **Não é rollback.** Apaga de vez as quatro tabelas: histórico de deduplicação e contador de revisão. Recusa rodar sem `SET financesync.purge = 'yes';` na mesma sessão. |
 
 - Ordem: migration antes da nova imagem da API/worker. Com a imagem nova e o banco ainda sem `sync_state`, as escritas seguem sem revisão; depois de aplicar, a revisão começa a contar.
-- Rollback: volte a imagem anterior **junto** com `rollback.sql`. Imagem nova em banco revertido falha nas escritas (o processo lembra que a tabela existia).
+- Rollback: volte só a imagem anterior; **não rode SQL**. A imagem anterior não lê as tabelas novas, e lançamentos são excluídos só logicamente, então as chaves estrangeiras não atrapalham. Ao voltar para a imagem nova, os registros de importação e a revisão por usuário continuam de onde estavam: reenviar um lote antigo é replay e a próxima revisão fica à frente da publicada. Mudanças feitas durante a imagem anterior não geram revisão; saem na próxima publicação, porque o snapshot é completo.
+- `purge.sql` só para abandonar o Finance Sync. Depois dele, reaplicar a migration recomeça a revisão em 1: antes de publicar de novo, troque o repositório de sync e a chave (`kid`) do telefone, ou ele recusa tudo como rollback; e lotes já importados voltariam a ser inseridos.
 - A importação fica desligada até `FinanceSync__Import__Enabled=true` na API.
-- Ensaio (21/12/2026, PostgreSQL local do `tools/devdb`): banco em `AddReferentialIntegrity` com dados → `migration.sql` 2× → 4 tabelas, dados intactos → `rollback.sql` 2× → 0 tabelas, dados intactos → `migration.sql` de novo. `has-pending-model-changes`: nenhuma.
-- Regenerar: `dotnet ef migrations script 20261217003818_AddReferentialIntegrity 20261222000701_AddFinanceSync --idempotent` (e o inverso para o rollback), com `--project src/FinanceApp.Infrastructure --startup-project src/FinanceApp.Api`.
+- Ensaio automático: `FinanceSyncImportTests.Rollback_keeps_the_import_history_and_the_revision` (banco em `AddReferentialIntegrity` → `migration.sql` → importação → `migration.sql` de novo → replay e revisão seguinte; `purge.sql` sem opt-in falha e não apaga nada; com opt-in apaga e é idempotente).
+- Regenerar `migration.sql`: `dotnet ef migrations script 20261217003818_AddReferentialIntegrity 20261222000701_AddFinanceSync --idempotent --project src/FinanceApp.Infrastructure --startup-project src/FinanceApp.Api`. O `purge.sql` é o script inverso do EF com a guarda acima.

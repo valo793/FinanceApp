@@ -15,8 +15,8 @@ import pytest
 
 from finsync import canonical, nubank
 from finsync.bronze import AlreadyRunning, Bronze, run_lock
-from finsync.mail import Attachment, FakeMailSource, GmailMailSource, MailAuthError, MailUnavailable, Message
-from finsync.pipeline import Pipeline
+from finsync.mail import Attachment, EmlDirMailSource, FakeMailSource, GmailMailSource, MailAuthError, MailUnavailable, Message
+from finsync.pipeline import Pipeline, utc_iso
 
 REPO = Path(__file__).resolve().parents[4]
 FIXTURES = REPO / "docs" / "finance-sync" / "contracts" / "fixtures"
@@ -60,8 +60,8 @@ def by_status(cfg) -> dict[str, list[dict]]:
     bronze = Bronze(Path(cfg["root"]))
     try:
         out: dict[str, list[dict]] = {}
-        for row in bronze.files():
-            out.setdefault(row["status"], []).append(dict(row))
+        for row in bronze.items():
+            out.setdefault(row["status"], []).append(row)
         return out
     finally:
         bronze.close()
@@ -95,6 +95,15 @@ def test_adapter_quarantines_bad_files(name, reason):
         nubank.parse(csv_bytes(name))
 
 
+def test_adapter_quarantines_a_line_the_csv_module_cannot_read():
+    # A field over csv's size limit (131072 chars) but well inside the attachment limit.
+    huge = "x" * 200_000
+    for raw, reason in [(f"Data,Valor,Identificador,Descrição\n01/12/2026,-1.00,,{huge}\n", "row 1: unreadable csv"),
+                        (f"Data,Valor,Identificador,{huge}\n01/12/2026,-1.00,,x\n", "header: unreadable csv")]:
+        with pytest.raises(canonical.Quarantine, match=reason):
+            nubank.parse(raw.encode())
+
+
 def test_adapter_rejects_binary_and_bad_encoding():
     for raw, reason in [(b"\xff\xfe\x00D", "not utf-8"), ("Data,Valor,Identificador,Descrição\n\x00".encode(), "binary")]:
         with pytest.raises(canonical.Quarantine, match=reason):
@@ -113,7 +122,7 @@ def test_manual_drop_gold_equals_contract_fixture(tmp_path):
     expected = json.loads((FIXTURES / "batches" / "nubank-conta-a-2026-12.json").read_text(encoding="utf-8"))
     assert json.loads(text) == expected
     assert oracle.batch_errors(json.loads(text)) == []
-    silver = list((Path(cfg["root"]) / "silver").glob("file_sha256=*/part-0.parquet"))
+    silver = list((Path(cfg["root"]) / "silver").glob("file_sha256=*/job=*/part-0.parquet"))
     assert len(silver) == 1
 
 
@@ -176,7 +185,8 @@ def test_mail_to_gold_idempotent_with_quarantine_and_reprocessing(tmp_path):
     status = {r["sha256"]: r["status"] for r in again["processed"]}
     assert status[canonical.sha256_hex(csv_bytes("sem-identificador-sobreposto.csv"))] == "gold"
     assert status[canonical.sha256_hex(csv_bytes("malformado.csv"))] == "quarantined"
-    assert canonical.sha256_hex(b"%PDF-1.7 synthetic") in status  # retried, still the wrong extension
+    pdf = next(r for r in again["processed"] if r["sha256"] == canonical.sha256_hex(b"%PDF-1.7 synthetic"))
+    assert pdf["reason"] == "unexpected extension '.pdf'"  # checked again, still the wrong extension
     after = by_status(cfg)
     assert len(after["gold"]) == 3 and len(after["quarantined"]) == 3
     batches_after = {n: t for n, t in gold_files(cfg).items() if n in snapshot}
@@ -188,6 +198,43 @@ def test_mail_to_gold_idempotent_with_quarantine_and_reprocessing(tmp_path):
     assert gold_files(cfg) == final
 
 
+def test_deliveries_and_accounts_are_handled_one_by_one(tmp_path):
+    cfg = config(tmp_path)
+    statement = csv_bytes("extrato-conta-2026-12.csv")
+    coffees = csv_bytes("sem-identificador-repeticao.csv")
+    huge = ("Data,Valor,Identificador,Descrição\n01/12/2026,-1.00,,%s\n" % ("x" * 200_000)).encode()
+    mailbox = FakeMailSource([
+        message("m1", "nubank-conta-a-2026-12.csv", statement, mime="application/zip"),  # rejected copy first
+        message("m2", "nubank-conta-a-2026-12.csv", statement, at=T0 + 1),               # then a valid copy
+        message("m3", "nubank-conta-a-grande.csv", huge, at=T0 + 2),                     # csv module limit
+        message("m4", "nubank-conta-a-cafe.csv", coffees, mime="application/zip", at=T0 + 3),
+    ])
+    first = Pipeline(cfg, mail=mailbox, clock=lambda: NOW).run()
+    assert [f["outcome"] for f in first["fetched"]] == ["quarantined", "duplicate_file", "new", "quarantined"]
+    status = {(r["sha256"], r.get("binding_id")): r for r in first["processed"]}
+    assert status[(canonical.sha256_hex(statement), "nubank-conta-a")]["status"] == "gold"
+    assert status[(canonical.sha256_hex(huge), "nubank-conta-a")]["reason"].startswith("row 1: unreadable csv")
+    rejected = {d["filename"]: d["reason"] for d in by_status(cfg)["quarantined"] if d["kind"] == "delivery"}
+    assert rejected == {"nubank-conta-a-2026-12.csv": "unexpected mime type 'application/zip'",
+                        "nubank-conta-a-cafe.csv": "unexpected mime type 'application/zip'"}
+
+    # The same bytes are also a statement for another account: one batch per account.
+    source = tmp_path / "extrato.csv"
+    source.write_bytes(statement)
+    drop = Pipeline(cfg, clock=lambda: NOW).drop(source, "nubank-conta-c")
+    [other] = drop["processed"]
+    assert other["status"] == "gold" and other["binding_id"] == "nubank-conta-c"
+    assert other["idempotency_key"] != status[(canonical.sha256_hex(statement), "nubank-conta-a")]["idempotency_key"]
+    assert len(gold_files(cfg)) == 2
+
+    # Reprocessing checks MIME, extension and size again: the rejected copies stay out.
+    before = gold_files(cfg)
+    again = Pipeline(cfg, clock=lambda: NOW).reprocess()
+    assert {r["filename"]: r["reason"] for r in again["processed"] if "filename" in r} == rejected
+    assert gold_files(cfg) == before
+    assert not any(json.loads(t)["source"]["file_sha256"] == canonical.sha256_hex(coffees) for t in before.values())
+
+
 # ---- mailbox state, no Spark -----------------------------------------------------------------------
 
 def test_transient_errors_back_off_and_auth_errors_stop(tmp_path):
@@ -197,19 +244,19 @@ def test_transient_errors_back_off_and_auth_errors_stop(tmp_path):
     sleeps: list[float] = []
     result = Pipeline(cfg, mail=mailbox, sleep=sleeps.append).run()
     assert sleeps == [2.0, 4.0] and len(result["fetched"]) == 0
-    assert Pipeline(cfg).status()["cursor"] == T0
+    assert Pipeline(cfg).status()["cursors"] == {"fake": T0}
 
     mailbox.add(Message("m2", "<m2@x>", SENDER, T0 + DAY_MS))
     mailbox.fail_next = [MailAuthError("401")]
     with pytest.raises(MailAuthError):
         Pipeline(cfg, mail=mailbox, sleep=sleeps.append).run()
     assert sleeps == [2.0, 4.0]  # no retry on auth
-    assert Pipeline(cfg).status()["cursor"] == T0  # cursor did not move
+    assert Pipeline(cfg).status()["cursors"] == {"fake": T0}  # cursor did not move
 
     mailbox.fail_next = [MailUnavailable("x")] * 3
     with pytest.raises(MailUnavailable):
         Pipeline(cfg, mail=mailbox, sleep=lambda s: None).run()
-    assert Pipeline(cfg).status()["cursor"] == T0
+    assert Pipeline(cfg).status()["cursors"] == {"fake": T0}
 
 
 def test_late_message_inside_recovery_window_is_caught_up(tmp_path):
@@ -222,6 +269,37 @@ def test_late_message_inside_recovery_window_is_caught_up(tmp_path):
     bronze = Bronze(Path(cfg["root"]))
     assert bronze.has_message("late") and not bronze.has_message("ancient")
     bronze.close()
+
+
+def test_a_receive_time_ahead_of_the_clock_does_not_move_the_cursor_past_real_mail(tmp_path):
+    cfg = config(tmp_path)
+    now = T0 + DAY_MS
+    mailbox = FakeMailSource([Message("future", "<f@x>", SENDER, T0 + 400 * DAY_MS)])
+    Pipeline(cfg, mail=mailbox, clock=lambda: utc_iso(now)).run()
+    assert Pipeline(cfg).status()["cursors"] == {"fake": now}
+    mailbox.add(Message("real", "<r@x>", SENDER, T0))  # inside the window of the real time
+    Pipeline(cfg, mail=mailbox, clock=lambda: utc_iso(now)).run()
+    bronze = Bronze(Path(cfg["root"]))
+    assert bronze.has_message("real")
+    bronze.close()
+
+
+def test_eml_receive_time_comes_from_the_server_and_each_source_has_its_cursor(tmp_path):
+    from email.message import EmailMessage
+    folder = tmp_path / "mails"
+    folder.mkdir()
+    msg = EmailMessage()
+    msg["Received"] = "from mx.example.test by caixa.example.test; Mon, 21 Dec 2026 10:00:00 -0300"
+    msg["From"], msg["Message-ID"], msg["Date"] = SENDER, "<e1@x>", "Fri, 01 Jan 2099 00:00:00 +0000"
+    msg.set_content("synthetic")
+    (folder / "1.eml").write_bytes(msg.as_bytes())
+    source = EmlDirMailSource(folder)
+    [key] = source.list_since(0)
+    assert source.fetch(key).internal_date_ms == 1_797_858_000_000  # 21/12/2026 13:00 UTC, not 2099
+    cfg = config(tmp_path)
+    Pipeline(cfg, mail=source, clock=lambda: NOW).run()
+    Pipeline(cfg, mail=FakeMailSource([Message("m1", "<m1@x>", SENDER, T0)]), clock=lambda: NOW).run()
+    assert Pipeline(cfg).status()["cursors"] == {source.cursor_name: 1_797_858_000_000, "fake": T0}
 
 
 def test_overlapping_runs_are_refused(tmp_path):
