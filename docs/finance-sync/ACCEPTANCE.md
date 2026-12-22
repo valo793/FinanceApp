@@ -13,8 +13,8 @@ NOT RUN não é PASS. Resultados FS-00 medidos em `176845f`. Cada linha aponta o
 | FS-00 | Vetores em .NET `AesGcm` | `dotnet test … --filter FullyQualifiedName~FinanceSync` | PASS 2/2 |
 | FS-00 | Decifrar no Scriptable do iPhone | rodar os vetores no aparelho | PASS 22/12/2026 — `FinanceSync-SelfTest` no iPhone do usuário: 23 pass, 0 fail (relatado pelo usuário) |
 | FS-00 | Auditoria Codex (contrato, sinais, cripto) | `/codex:adversarial-review` | PASS — 10 achados, 10 aplicados em `176845f` (DECISIONS D-09…D-12) |
-| FS-01 | E-mail → Bronze → Silver/Gold com fixtures | — | NOT RUN |
-| FS-02 | Importação atômica + outbox | — | NOT RUN |
-| FS-03 | Publisher → repo privado de staging | — | NOT RUN |
+| FS-01 | E-mail → Bronze → Silver/Gold com fixtures | pytest em `tools/finance-sync/pipeline` | PASS sintético 20/20 em `34d6e17`; Gmail/OAuth real NOT RUN |
+| FS-02 | Importação atômica + outbox | `dotnet test tests/FinanceApp.IntegrationTests` (devdb) | PASS 88/88 em `34d6e17` |
+| FS-03 | Publisher → repo privado de staging | `dotnet test tests/FinanceApp.IntegrationTests --filter FinanceSyncPublisher` | PASS em repo bare local; repo privado real NOT RUN |
 | FS-04 | Scriptable + ponta a ponta | `mobile/scriptable`: `npm test`; `FINANCESYNC_E2E_DIR=<dir> node --test mobile/scriptable/test/e2e-staging.test.mjs` | PASS sintético (59/59; ponta a ponta 38/38 em `933f68b`); self-test no iPhone PASS 23/23; download real, Keychain, widget na tela, 5G, offline e rotação NOT RUN |
 | FS-05 | Deploy na VM + operação | — | NOT RUN |
