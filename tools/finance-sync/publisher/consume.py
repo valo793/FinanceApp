@@ -27,7 +27,10 @@ def b64u(text: str) -> bytes:
 
 
 def consume(raw: bytes, keyring: dict, cache: dict) -> tuple[str, dict | None]:
-    envelope = json.loads(raw)
+    try:
+        envelope = json.loads(raw)
+    except ValueError:
+        return "rejected: envelope", None
     if not oracle.schema("sync-envelope.v1.schema.json").is_valid(envelope):
         return "rejected: envelope", None
     key = keyring.get(envelope["kid"])
