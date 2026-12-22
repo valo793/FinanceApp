@@ -2,6 +2,25 @@
 
 Para retomar: leia `SCOPE.md`, `DECISIONS.md`, este arquivo, `contracts/CONVENTIONS.md` e o diff ativo.
 
+## FS-03 | PASS (repo privado real NOT RUN, por escopo)
+- Owner / branch / SHA: Claude / `claude/finance-sync-backend-ef12a3` / código em `0490c49` (sobre `16cfab8`).
+- Escopo entregue: publisher (D-17). `SnapshotBuilder` monta o snapshot v1 do usuário a partir do banco (contas ativas, lançamentos confirmados até `data_as_of`, kinds importados, posições `Quantity*CurrentPrice` com `stale` após 5 dias, cobertura pela regra do contrato); `SnapshotRules` revalida antes de cifrar; `SyncEnvelope` sela em AES-256-GCM com AAD do contrato e nonce novo por arquivo; `GitSyncTarget` publica `latest.enc` num repositório Git de staging (diretório local / bare de teste) com retry; `MarkPublished` avança `published_revision` e marca o outbox. Revisões acumuladas saem num único arquivo (coalescência). `SyncPublishWorker` roda a cada `IntervalSeconds` quando habilitado. Logs só com status e revisão. Nenhum endpoint, contrato, schema ou fixture mudou.
+- Arquivos/contratos alterados: `src/FinanceApp.Infrastructure/FinanceSync/{MobileSnapshot,SnapshotRules,SnapshotBuilder,SyncEnvelope,GitSyncTarget,SyncPublisher}.cs`, `DomainMapping.TypeOf`, `src/FinanceApp.Worker/{SyncPublishWorker,Program}.cs`, `tests/**/FinanceSync*`, `tools/finance-sync/publisher/consume.py`, `DECISIONS.md` (D-17).
+- Como executar testes:
+  - `pwsh tools/devdb/devdb.ps1 start`; `$env:FINANCEAPP_TEST_PG='Host=127.0.0.1;Port=55432;Username=postgres'; dotnet test tests/FinanceApp.IntegrationTests --filter FinanceSyncPublisher` (com `$env:FINANCESYNC_STAGING_OUT=<dir>` guarda o repo e a chave de teste)
+  - `python -I tools/finance-sync/publisher/consume.py --repo <dir>/<id>/staging.git --key <dir>/<id>/sync.key --cache <dir>/cache.json`
+  - `dotnet test tests/FinanceApp.UnitTests`
+- Evidências e resultados (21/12/2026):
+  - Publisher **8/8 PASS** em PostgreSQL: publica e o snapshot decifrado dá entradas 500000, saídas 18170, saldos 241830/120000/0/0; sem mudança → `no_change`; 3 escritas → um arquivo na revisão 4 (saídas 18770); hook `pre-receive` recusa uma vez → retry publica, recusa sempre → `failed` sem marcar, depois recupera; `already_published`; remoto na revisão 99 → `remote_ahead` sem sobrescrever; escrita não commitada / revertida não é publicada; varredura do repo e dos logs sem nomes, descrições, valores ou chaves em claro; URL com credencial recusada.
+  - `consume.py` no repo guardado: aceita a revisão 4 (14 lançamentos, entradas 500000, saídas 18770, caixa 361230, patrimônio 361230, cobertura incompleta); 2ª leitura noop; branch com `main~1` recusado como rollback; chave errada → falha de autenticação.
+  - Unit **317/317 PASS** (3 novos: vetores do contrato abrem com `SyncEnvelope.Open` e os inválidos falham; ida e volta + cabeçalho autenticado; snapshots válidos passam e os inválidos por regra falham em `SnapshotRules`). Integração completa **83/83 PASS**. Build Api e Worker: 0 erros.
+- Pendências ou riscos:
+  - Repo privado real, token/deploy key e agendamento na VM NOT RUN (FS-05). A imagem do Worker precisa do `git`.
+  - Mensagens de `SnapshotRules` não são idênticas às do oráculo em alguns casos inválidos (id duplicado, cobertura); o teste confere só que há erro.
+  - Posições usam `CurrentPrice`/`UpdatedAt`; mudança de preço de mercado não gera revisão (ver FS-02).
+  - O widget (FS-04) deve usar o mesmo cache anti-rollback que `consume.py` simula.
+- Próxima ação (única): auditoria do FS-01..FS-03 pela orquestradora; depois FS-04/FS-05.
+
 ## FS-02 | PASS
 - Owner / branch / SHA: Claude / `claude/finance-sync-backend-ef12a3` / código em `a2f357a` (sobre `27bafbf`).
 - Escopo entregue: `ImportBatchService` (D-15) — revalida o lote v1 (hashes de identidade, sinais, contadores, status derivado), escopo pelo JWT (owner, conta e contrapartidas do mesmo usuário), plano idêntico ao oráculo (skip, `duplicate_conflict`, `ambiguous_overlap`, `ambiguous_transfer`, pareamento ≤ 3 dias) e aplicação atômica em `InUserTransactionAsync`; modos `dry_run`/`import`/`replay` + status por idempotency key; endpoint `api/v1/sync/import-batches` desligado por padrão (`FinanceSync:Import:Enabled`). Outbox (D-16): `SaveChanges` avança `sync_state.revision` e grava `sync_outbox` na mesma transação, uma revisão por usuário por transação. Migration aditiva `AddFinanceSync` + `deploy/finance-sync/{migration,rollback}.sql` idempotentes e `LEIA-ME.md`. Só endpoint novo: nenhum contrato existente mudou.
