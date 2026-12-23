@@ -1,12 +1,17 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using FinanceApp.Application.Abstractions;
 using FinanceApp.Contracts.Transactions;
 using FinanceApp.Infrastructure.FinanceSync;
 using FinanceApp.Infrastructure.Persistence;
+using FinanceApp.Worker;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Xunit;
 using static FinanceApp.IntegrationTests.FinanceSyncImportTests;
 
@@ -58,6 +63,55 @@ public sealed class FinanceSyncPublisherTests : IAsyncLifetime
         foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
             File.SetAttributes(file, FileAttributes.Normal);
         Directory.Delete(_root, recursive: true);
+    }
+
+    [PostgresFact]
+    public async Task A_gold_file_is_imported_replayed_and_published_to_the_local_repository()
+    {
+        var batch = CsvBatch("extrato-conta-2026-12", "nubank-conta-a");
+        var fileName = batch.IdempotencyKey + ".json";
+        var settings = new SyncImportOptions
+        {
+            Enabled = true, UserId = Owner, AllowedAccountIds = [A],
+            GoldDirectory = Path.Combine(_root, "gold"), StateDirectory = Path.Combine(_root, "import"),
+        };
+        Directory.CreateDirectory(settings.GoldDirectory);
+        var goldPath = Path.Combine(settings.GoldDirectory, fileName);
+        await File.WriteAllTextAsync(goldPath, JsonSerializer.Serialize(batch));
+        var statePath = Path.Combine(settings.StateDirectory, Owner.ToString("N"), fileName);
+
+        await using var services = new ServiceCollection()
+            .AddDbContext<FinanceDbContext>(options => options.UseNpgsql(_database.ConnectionString))
+            .AddScoped<IImportBatchService, ImportBatchService>()
+            .BuildServiceProvider();
+        using var worker = new SyncImportWorker(services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(settings), NullLogger<SyncImportWorker>.Instance, TimeProvider.System);
+        await worker.RunCycleAsync(default);
+
+        await using var check = _database.CreateContext();
+        var transactions = check.Transactions.Where(t => t.UserId == Owner && t.OriginType == ImportBatchService.Origin);
+        (await transactions.CountAsync()).Should().Be(10);
+        var revision = await check.SyncStates.Where(s => s.UserId == Owner).Select(s => s.Revision).SingleAsync();
+        revision.Should().Be(1);
+        using (var imported = JsonDocument.Parse(await File.ReadAllTextAsync(statePath)))
+        {
+            imported.RootElement.GetProperty("Status").GetString().Should().Be("imported");
+            imported.RootElement.GetProperty("Revision").GetInt64().Should().Be(revision);
+        }
+
+        // Simulate losing the state write after the database commit.
+        File.Delete(statePath);
+        await worker.RunCycleAsync(default);
+        (await transactions.CountAsync()).Should().Be(10);
+        (await check.ImportBatches.CountAsync()).Should().Be(1);
+        using var replayed = JsonDocument.Parse(await File.ReadAllTextAsync(statePath));
+        replayed.RootElement.GetProperty("Status").GetString().Should().Be("replayed");
+        replayed.RootElement.GetProperty("Revision").GetInt64().Should().Be(revision);
+        File.Exists(goldPath).Should().BeTrue();
+
+        (await PublishAsync()).Should().Be(new PublishResult("published", revision, 1));
+        OpenPublished().Revision.Should().Be(revision);
+        Commits().Should().Be(1);
     }
 
     [PostgresFact]

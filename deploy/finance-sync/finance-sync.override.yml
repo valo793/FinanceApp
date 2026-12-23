@@ -4,6 +4,11 @@ services:
       FinanceSync__Import__Enabled: "${FINANCE_SYNC_IMPORT_ENABLED:-false}"
   worker:
     environment:
+      FinanceSync__Import__Auto__Enabled: "${FINANCE_SYNC_AUTO_IMPORT_ENABLED:-false}"
+      FinanceSync__Import__Auto__UserId: "${FINANCE_SYNC_USER_ID:-00000000-0000-0000-0000-000000000000}"
+      FinanceSync__Import__Auto__AllowedAccountIdsCsv: "${FINANCE_SYNC_ALLOWED_ACCOUNT_IDS:-}"
+      FinanceSync__Import__Auto__GoldDirectory: /var/lib/finance-sync-gold
+      FinanceSync__Import__Auto__StateDirectory: /var/lib/finance-sync/import
       FinanceSync__Publisher__Enabled: "${FINANCE_SYNC_PUBLISHER_ENABLED:-false}"
       FinanceSync__Publisher__UserId: "${FINANCE_SYNC_USER_ID:-00000000-0000-0000-0000-000000000000}"
       FinanceSync__Publisher__RepositoryUrl: "${FINANCE_SYNC_REPOSITORY_URL:-}"
@@ -20,6 +25,7 @@ services:
         -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15
     volumes:
       - "${FINANCE_SYNC_HOME:-/srv/apps/financeapp/shared/finance-sync}/publisher:/var/lib/finance-sync"
+      - "${FINANCE_SYNC_HOME:-/srv/apps/financeapp/shared/finance-sync}/pipeline/gold:/var/lib/finance-sync-gold:ro"
     secrets: [finance_sync_cipher, finance_sync_hmac, finance_sync_deploy_key, finance_sync_known_hosts]
 
   finance-sync-pipeline:

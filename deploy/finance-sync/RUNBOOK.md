@@ -151,12 +151,33 @@ PY=TROQUE_DIRETORIO_PRIVADO/venv/bin/python
   TROQUE_DIRETORIO_PRIVADO/client.json TROQUE_DIRETORIO_PRIVADO/gmail.novo.json
 ~~~
 
-No navegador, confirme conta e escopo. Espere “autorização gravada”. Em Windows, use o Python em venv/Scripts. Transfira gmail.novo.json por canal administrativo privado para o diretório de segredos na VM. Instale sem imprimir o conteúdo. Mantenha client.json e o refresh token em armazenamento privado. Confirme o status do app e a validade do refresh token no console OAuth. Em caso de falha de autorização, renove com este fluxo.
+No navegador, confirme conta e escopo. Espere “autorização gravada”. Em Windows, use o Python em venv/Scripts. Transfira gmail.novo.json por canal administrativo privado para o diretório de segredos na VM. Instale sem imprimir o conteúdo. Mantenha client.json e o refresh token em armazenamento privado. Confirme o status do app no console OAuth (veja a validade logo abaixo). Em caso de falha de autorização, renove com este fluxo.
 
 ~~~bash
 install -m 0600 -o 10001 -g 10001 "$S/gmail.novo.json" "$S/gmail.json"
 rm -- "$S/gmail.novo.json"
 ~~~
+
+### Validade e renovação do refresh token
+
+Política do Google (Cloud Console, “Público-alvo” do app OAuth):
+
+- **App externo em “Teste”:** o refresh token expira em **7 dias**, porque gmail.readonly não é um escopo básico de identidade. Serve só para o ensaio de staging. O job começa a falhar na autorização no 8º dia.
+- **App em “Em produção”:** o token não expira por prazo. Ele deixa de valer se ficar **6 meses sem uso**, se a concessão for revogada, se a senha da conta dedicada mudar (o token tem escopo Gmail) ou se o mesmo cliente passar do limite de tokens vivos por conta. O job roda a cada 30 minutos, então o prazo de inatividade só vence com o timer parado.
+- Tokens emitidos enquanto o app estava em “Teste” continuam com 7 dias depois da publicação. Publique o app e **refaça o login** antes de ligar o timer de produção.
+- Para uso pessoal de uma única conta, publicar não exige verificação: a tela de consentimento mostra o aviso de app não verificado e a própria conta dedicada o aceita. Não adicione outras contas.
+
+Renovação: quando o job registrar falha de autorização (código diferente de 0 e 4 no `systemctl status`), pare o timer, refaça o login desta seção, instale o `gmail.json` novo e só então religue o timer. Os e-mails recebidos enquanto ele estava parado entram no ciclo seguinte, dentro de `recovery_window_hours`. Se a parada passou dessa janela, aumente-a só para um ciclo e volte ao valor anterior. Registre em lugar privado a data do último login. Em produção, revise o app OAuth a cada troca de senha da conta dedicada.
+
+### Encaminhamento seletivo dos extratos
+
+A conta dedicada recebe só os extratos. Na conta pessoal que recebe os e-mails do banco:
+
+1. Em **Configurações → Encaminhamento e POP/IMAP**, adicione o endereço da conta dedicada. O Gmail manda um link de confirmação para ela: abra-o na conta dedicada. Deixe o encaminhamento geral **desativado**.
+2. Pesquise com o remetente exato do banco e o anexo, por exemplo `from:(TROQUE_REMETENTE) has:attachment filename:csv`. Confira que a busca só traz extratos. Em **Criar filtro**, marque apenas **Encaminhar para** a conta dedicada. Filtros só valem para mensagens novas: um extrato antigo exige reenvio manual ou backfill deliberado.
+3. Na conta dedicada, crie o filtro `from:(TROQUE_REMETENTE) has:attachment filename:csv` com **Aplicar o marcador** igual ao `label:` de `mail.query`, **Pular a Caixa de entrada** e **Nunca enviar para spam**. Não crie outros filtros nem encaminhamentos a partir dela.
+4. No primeiro extrato encaminhado, confira na conta dedicada (Mostrar original) que o cabeçalho `From` continua o do banco. O `senders` de `routes` precisa bater com ele, e o `filename_pattern` com o nome real do anexo. Se o banco mudar de remetente ou de nome de arquivo, o lote vai para quarentena e o job sai com código 4: ajuste os dois filtros e a rota juntos.
+5. Se o extrato do banco vier no corpo da mensagem ou como link, não como anexo CSV, ele não entra: a fonte Gmail lê só anexos.
 
 Crie $S/pipeline.json. Use os UUIDs da conta e do usuário de staging no banco. Para o ensaio, importe apenas a fixture sintética e ajuste a rota para a mensagem e o nome do CSV selecionado. A busca Gmail deve filtrar label dedicada e anexo. Use JSON válido.
 
@@ -203,7 +224,23 @@ Espere “finance-sync: concluído” e um lote Gold. A fonte Gmail existente s�
 
 ## 5. Habilitar import e publisher
 
-Edite FINANCE_SYNC_IMPORT_ENABLED=true. Confirme que a API de produção segue acessível apenas pelo caminho privado existente. Recrie a API. Use JWT do usuário dono do binding de staging. Crie o header via entrada silenciosa e remova cópias temporárias ao concluir.
+O job agendado para no Gold; a importação segue em uma de duas formas. A **automática** (padrão para operação) roda dentro do Worker, sem JWT nem HTTP: lê `pipeline/gold` só-leitura, aceita apenas lotes do `FINANCE_SYNC_USER_ID` e de contas listadas em `FINANCE_SYNC_ALLOWED_ACCOUNT_IDS`, faz `dry_run` e só importa lote validado; `pending_review` e rejeitados ficam registrados sem reenvio. O `SyncPublishWorker` publica a revisão nova em seguida. A **manual** pela API, abaixo, serve para o primeiro ensaio e para diagnóstico.
+
+### 5.1 Importação automática
+
+Siga `deploy/finance-sync/IMPORTACAO-AUTOMATICA.md` para as ACLs do Gold (UID 1654 lê o que o 10001 grava) e o diretório `publisher/import`. No env privado de staging, defina `FINANCE_SYNC_USER_ID`, `FINANCE_SYNC_ALLOWED_ACCOUNT_IDS` (UUIDs das contas de staging, separados por vírgula), `FINANCE_SYNC_AUTO_IMPORT_ENABLED=true` e, para publicar, `FINANCE_SYNC_PUBLISHER_ENABLED=true`. O Worker recusa iniciar se a allowlist estiver vazia ou se import e publisher apontarem usuários diferentes.
+
+~~~bash
+dc up -d --no-build --no-deps worker
+dc logs --since 10m --tail 100 worker | grep -E 'Sync (import|publish)'
+ls -l "$FS/publisher/import"/*/
+~~~
+
+Espere, para o lote da fixture, `imported` com inserted maior que zero e, em até cinco minutos, `published` com a revisão nova. Rode o job do pipeline mais uma vez: o lote não deve ser reimportado (nenhuma linha nova de `imported`). O estado por lote fica em `publisher/import/<usuário>/<chave>.json`; `failed` exige ação manual conforme o guia. Os logs mostram só chave abreviada, status e contagens.
+
+### 5.2 Importação manual (ensaio e diagnóstico)
+
+Com a automática ligada, não envie o mesmo lote pela API ao mesmo tempo; a idempotência evita duplicata, mas o estado local ficaria como replay. Edite FINANCE_SYNC_IMPORT_ENABLED=true. Confirme que a API de produção segue acessível apenas pelo caminho privado existente. Recrie a API. Use JWT do usuário dono do binding de staging. Crie o header via entrada silenciosa e remova cópias temporárias ao concluir.
 
 ~~~bash
 dc up -d --no-build --no-deps --wait api
