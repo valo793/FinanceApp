@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# Finance Sync staging: RUNBOOK sections 1 to 3 in two phases, run as root on the VM.
+# Finance Sync staging: RUNBOOK sections 1 to 4 in three phases, run as root on the VM.
 #   preparar RELEASE_JSON OWNER/REPO  -> staging folder, env, pipeline image, keys (sections 1 and 2)
 #   subir    RELEASE_JSON             -> deploy key check, backup, migrations, API and Worker (section 3)
+#   configurar RELEASE_JSON GMAIL_JSON -> Gmail token, staging user and accounts, pipeline.json (section 4)
 # Prints only checks: no secret is written to the terminal. Production (project financeapp) is not touched.
 set -Eeuo pipefail
 umask 077
 
 fail() { echo "FALHA: $*" >&2; exit 1; }
 ok() { echo "OK    $*"; }
-usage() { echo 'Uso: staging-setup.sh preparar RELEASE_JSON OWNER/REPO | subir RELEASE_JSON' >&2; exit 2; }
+usage() { echo 'Uso: staging-setup.sh preparar RELEASE_JSON OWNER/REPO | subir RELEASE_JSON | configurar RELEASE_JSON GMAIL_NOVO_JSON' >&2; exit 2; }
 
 phase=${1:-}
+[[ $phase == preparar || $phase == subir || $phase == configurar ]] || usage
 meta=${2:-}
-[[ $phase == preparar || $phase == subir ]] || usage
 [[ $(id -u) == 0 ]] || fail 'rode com sudo'
 [[ -f $meta ]] || usage
 
@@ -210,7 +211,140 @@ start() {
     echo "Seções 1 a 3 PASS. Para os próximos comandos: source $FS/compose.sh"
 }
 
+api_get() {
+    dc exec -T api curl -sS -H @/tmp/finsync-auth -w '\n%{http_code}' "http://127.0.0.1:8080$1" < /dev/null
+}
+
+# Reads a JSON body on stdin; uses the token header once it exists.
+api_post() {
+    local auth=()
+    [[ ${2:-} == auth ]] && auth=(-H @/tmp/finsync-auth)
+    dc exec -T api curl -sS -X POST -H 'Content-Type: application/json' "${auth[@]}" \
+        --data-binary @- -w '\n%{http_code}' "http://127.0.0.1:8080$1"
+}
+
+status_of() { printf '%s' "${1##*$'\n'}"; }
+body_of() { printf '%s' "${1%$'\n'*}"; }
+json_get() { python3 -c 'import json, sys; print(eval("json.load(sys.stdin)" + sys.argv[1]))' "$1"; }
+problem() { body_of "$1" | python3 -c 'import json, sys
+try: print(json.load(sys.stdin).get("title", ""))
+except Exception: print("")'; }
+
+configure() {
+    local gmail_src=${1:-}
+    [[ -f $FS/release.override.yml && -f $S/cipher.key ]] || fail 'rode as fases preparar e subir antes'
+    [[ ! -e $S/pipeline.json ]] || fail "$S/pipeline.json já existe: confira antes de repetir"
+    command -v python3 >/dev/null || fail 'python3 ausente na VM'
+    dc exec -T api curl -fsS http://127.0.0.1:8080/health >/dev/null || fail 'API de staging fora do ar: rode a fase subir'
+
+    # Gmail token from the first login, checked without printing it.
+    if [[ ! -f $S/gmail.json ]]; then
+        [[ -f $gmail_src ]] || fail "não achei o gmail.novo.json em '$gmail_src'"
+        python3 - "$gmail_src" <<'PY' || fail 'o gmail.novo.json não tem refresh_token, client_id e client_secret'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+sys.exit(0 if all(data.get(key) for key in ("refresh_token", "client_id", "client_secret")) else 1)
+PY
+        install -m 0600 -o 10001 -g 10001 "$gmail_src" "$S/gmail.json"
+        rm -f -- "$gmail_src"
+    fi
+    ok 'token do Gmail instalado para o pipeline (UID 10001, 0600); a cópia temporária foi apagada'
+
+    local email password sender label
+    read -r -p 'E-mail do usuário de teste do staging (pode ser inventado, ex.: teste@staging.local): ' email
+    read -rs -p 'Senha desse usuário (12 ou mais caracteres; não aparece na tela): ' password; echo
+    read -r -p 'Endereço que vai ENVIAR os e-mails sintéticos para a caixa dedicada: ' sender
+    read -r -p 'Marcador (label) do Gmail na caixa dedicada, ex.: finance-sync: ' label
+    [[ $email == *@* && $sender == *@* ]] || fail 'e-mail inválido'
+    (( ${#password} >= 12 )) || fail 'a senha precisa de 12 ou mais caracteres'
+    [[ $label =~ ^[A-Za-z0-9._/-]+$ ]] || fail 'use um marcador sem espaços'
+
+    trap 'dc exec -T api rm -f /tmp/finsync-auth >/dev/null 2>&1 || true' EXIT
+    local body response code
+    body=$(EMAIL=$email PASSWORD=$password python3 -c 'import json, os
+print(json.dumps({"email": os.environ["EMAIL"], "password": os.environ["PASSWORD"], "deviceName": "finance-sync-staging"}))')
+    unset password
+    response=$(printf '%s' "$body" | api_post /api/v1/auth/register)
+    code=$(status_of "$response")
+    if [[ $code == 409 ]]; then
+        response=$(printf '%s' "$body" | api_post /api/v1/auth/login)
+        code=$(status_of "$response")
+        [[ $code == 200 ]] || fail "o usuário já existe e o login foi recusado (HTTP $code): $(problem "$response")"
+        ok 'usuário de teste já existia; login feito'
+    else
+        [[ $code == 200 ]] || fail "cadastro recusado (HTTP $code): $(problem "$response")"
+        ok 'usuário de teste criado no staging'
+    fi
+    unset body
+    local user_id
+    user_id=$(body_of "$response" | json_get '["user"]["id"]')
+    body_of "$response" | json_get '["accessToken"]' | sed 's/^/Authorization: Bearer /' |
+        dc exec -T api sh -ec 'umask 077; cat > /tmp/finsync-auth'
+    unset response
+
+    local accounts checking card
+    accounts=$(api_get /api/v1/accounts)
+    [[ $(status_of "$accounts") == 200 ]] || fail 'não consegui listar as contas'
+    checking=$(body_of "$accounts" | python3 -c 'import json, sys
+rows = [a for a in json.load(sys.stdin) if a["accountType"] == "checking" and a["isActive"]]
+print(rows[0]["id"] if rows else "")')
+    card=$(body_of "$accounts" | python3 -c 'import json, sys
+rows = [a for a in json.load(sys.stdin) if a["accountType"] == "credit_card" and a["name"] == "Cartao sintetico"]
+print(rows[0]["id"] if rows else "")')
+    [[ -n $checking ]] || fail 'o usuário de teste não tem conta corrente'
+    if [[ -z $card ]]; then
+        response=$(printf '%s' '{"name":"Cartao sintetico","accountType":"credit_card","currencyCode":"BRL","openingBalance":0,"includeInNetWorth":true,"isManual":true}' |
+            api_post /api/v1/accounts auth)
+        [[ $(status_of "$response") == 201 ]] || fail "não consegui criar o cartão: $(problem "$response")"
+        card=$(body_of "$response" | json_get '["id"]')
+    fi
+    ok "conta corrente $checking e cartão $card do usuário $user_id"
+
+    local after
+    after=$(date -u -d '7 days ago' +%Y/%m/%d)
+    USER_ID=$user_id CHECKING=$checking CARD=$card SENDER=${sender,,} LABEL=$label AFTER=$after \
+        python3 - "$S/pipeline.json" <<'PY'
+import json, os, sys
+env = os.environ
+config = {
+    "root": "/state",
+    "bindings": [
+        {"binding_id": "staging-conta", "institution": "nubank", "adapter": "nubank_account_csv",
+         "owner_user_id": env["USER_ID"], "account_id": env["CHECKING"], "account_type": "checking"},
+        {"binding_id": "staging-cartao", "institution": "nubank", "adapter": "nubank_card_invoice_pdf",
+         "owner_user_id": env["USER_ID"], "account_id": env["CARD"], "account_type": "credit_card"},
+    ],
+    "own_counterparties": [],
+    "routes": [
+        {"binding_id": "staging-conta", "senders": [env["SENDER"]], "filename_pattern": "extrato-conta-2026-12[.]csv"},
+        {"binding_id": "staging-cartao", "senders": [env["SENDER"]], "filename_pattern": "fatura-sintetica[.]pdf"},
+    ],
+    "mail": {"query": f'label:{env["LABEL"]} has:attachment after:{env["AFTER"]}', "recovery_window_hours": 72},
+    "spark": {"master": "local[2]", "driver_memory": "1g", "shuffle_partitions": 2},
+}
+with open(sys.argv[1], "x", encoding="utf-8") as output:
+    json.dump(config, output, indent=2)
+    output.write("\n")
+PY
+    chown 10001:10001 "$S/pipeline.json"
+    chmod 0600 "$S/pipeline.json"
+    docker run --rm --network none -v "$S/pipeline.json:/config.json:ro" --entrypoint python "$PIPELINE" -c \
+        'from pathlib import Path; from finsync.pipeline import load_config; c = load_config(Path("/config.json")); assert len(c["bindings"]) == 2 and len(c["routes"]) == 2' \
+        || fail 'o pipeline não aceitou o pipeline.json'
+    ok "pipeline.json aceito pelo pipeline; busca: label:$label has:attachment after:$after"
+
+    sed -i '/^FINANCE_SYNC_USER_ID=/d; /^FINANCE_SYNC_ALLOWED_ACCOUNT_IDS=/d' "$ENV"
+    printf 'FINANCE_SYNC_USER_ID=%s\nFINANCE_SYNC_ALLOWED_ACCOUNT_IDS=%s,%s\n' "$user_id" "$checking" "$card" >> "$ENV"
+    ok 'deploy.env com o usuário e as contas de staging; import e publicação continuam desligados'
+    echo
+    echo "Envie de $sender para a caixa dedicada dois e-mails, cada um com um anexo com estes nomes exatos:"
+    echo '  extrato-conta-2026-12.csv   (fixture sintética do repo)'
+    echo '  fatura-sintetica.pdf        (gerado por make_synthetic_invoice.py)'
+    echo "Na caixa dedicada, aplique o marcador $label aos dois."
+}
+
 case $phase in
     preparar) prepare "${3:-}" ;;
     subir) start ;;
+    configurar) configure "${3:-}" ;;
 esac
