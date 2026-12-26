@@ -85,3 +85,17 @@ def test_nubank_layout_with_date_on_its_own_line():
     text = probe.render(report)
     for leaked in ("Mercado", "Restaurante", "Openai", "110", "1234"):
         assert leaked not in text
+
+
+def test_missing_due_date_shows_masked_date_labels():
+    import invoice_probe as probe
+
+    report = probe.Report(text_found=True)
+    lines = ["Fatura anterior R$ 10,00", "Vence em 15 FEV 27", "Fulano Silva", "03 JAN", "**** 1234 Mercado R$ 1,00",
+             "Total de compras R$ 1,00", "Total a pagar R$ 11,00"]
+    probe.analyse(lines, report)
+    text = probe.render(report)
+    assert "Vencimento: não encontrado" in text
+    assert "vence em 99 MMM 99" in text
+    for leaked in ("Fulano", "Silva", "Mercado", "15", "FEV", "1234"):
+        assert leaked not in text

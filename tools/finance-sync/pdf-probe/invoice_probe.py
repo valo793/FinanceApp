@@ -25,6 +25,7 @@ MAX_BYTES = 20 * 1024 * 1024
 @dataclass
 class Report:
     closing_source: str | None = None
+    date_lines: list[str] = field(default_factory=list)
     pages: int = 0
     encrypted: bool = False
     text_found: bool = False
@@ -52,6 +53,38 @@ def shape(line: str) -> str:
     return re.sub(r"[A-Za-z]+|\d+", mask, invoice.norm(line))
 
 
+DATE_WORDS = ("venc", "fecha", "emiss", "vigente", "periodo")
+KEEP = {"data", "de", "do", "da", "dia", "em", "a", "ate", "fatura", "vencimento", "vence", "fechamento", "fecha",
+        "emissao", "envio", "periodo", "vigente", "proxima", "melhor", "compra"}
+
+
+def date_shape(line: str) -> str:
+    """Like shape, but date-label words stay readable and each digit becomes 9, so a year shows its length."""
+    months = set(invoice.MONTHS.split("|"))
+
+    def mask(match: re.Match) -> str:
+        token = match[0]
+        if token.isdigit():
+            return "9" * len(token)
+        if token.upper() in months:
+            return "MMM"
+        return token if token in KEEP else "a"
+
+    return re.sub(r"[a-z]+|\d+", mask, invoice.norm(line))
+
+
+def date_context(lines: list[str]) -> list[str]:
+    """Masked lines around every date label: the label line and its two neighbours, joined by ' / '."""
+    found: list[str] = []
+    for index, line in enumerate(lines):
+        if any(word in invoice.norm(line) for word in DATE_WORDS):
+            around = [date_shape(l) for l in lines[max(0, index - 1):index + 2]]
+            text = " / ".join(around)
+            if text not in found:
+                found.append(text)
+    return found[:15]
+
+
 def analyse(lines: list[str], report: Report) -> None:
     lines = [line.strip() for line in lines if line.strip()]
     report.shapes.update(shape(line) for line in lines)
@@ -71,6 +104,7 @@ def analyse(lines: list[str], report: Report) -> None:
         _, _, report.closing_source = invoice.invoice_dates(lines)
     except ValueError:
         report.closing_source = None
+        report.date_lines = date_context([line.strip() for line in lines if line.strip()])
 
 
 def open_pdf(path: Path, report: Report):
@@ -136,6 +170,9 @@ def render(report: Report, layout: bool = False) -> str:
     if report.text_found:
         out.append(f"Vencimento: encontrado; data de fechamento via: {report.closing_source}" if report.closing_source
                    else "Vencimento: não encontrado (o pipeline poria a fatura em quarentena)")
+    if report.date_lines:
+        out.append("Linhas com rótulo de data (anterior / rótulo / seguinte; a = palavra, 9 = dígito):")
+        out += [f"  {text}" for text in report.date_lines]
     if report.unread:
         out.append("Lançamentos com data e sem valor (formato mascarado), com contagem:")
         out += [f"  {count:>3}x  {text}" for text, count in report.unread.most_common(20)]
