@@ -53,6 +53,7 @@ class Report:
     checks: dict[str, str] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
     shapes: Counter = field(default_factory=Counter)
+    unread: Counter = field(default_factory=Counter)
 
 
 def shape(line: str) -> str:
@@ -93,24 +94,62 @@ def summary_amount(lines: list[str], labels: tuple[str, ...]) -> int | None:
     return None
 
 
-def analyse(lines: list[str], report: Report) -> None:
-    total = purchases = 0
-    for raw in lines:
-        line = raw.strip()
-        if line:
-            report.shapes[shape(line)] += 1
-        match = LINE.match(line)
-        if match is None:
-            if DATED.match(line):
-                report.dated_without_amount += 1
+DATE_PREFIX = re.compile(rf"^\d{{2}}\s+(?:{MONTHS})\b\s*", re.IGNORECASE)
+CARD_PREFIX = re.compile(r"^\W*\d{4}\s+")  # the masked card digits that open each Nubank entry
+BLOCK_LINES = 4
+
+
+def ends_block(line: str) -> bool:
+    text = norm(line)
+    return bool(DATED.match(line)) or text.startswith("total") or any(
+        label in text for labels in SUMMARY.values() for label in labels)
+
+
+def entry_amount(block: list[str]) -> tuple[int, int] | None:
+    """(amount in cents, index of its line) of an entry block; currency-rate lines (with '=') are skipped."""
+    for index, line in enumerate(block):
+        if "=" in line:
             continue
-        amount = cents(match)
-        kind = classify(match["body"], amount)
+        found = list(re.finditer(AMOUNT, line))
+        if found:
+            return cents(found[-1]), index
+    return None
+
+
+def analyse(lines: list[str], report: Report) -> None:
+    """An entry starts at a 'DD MMM' line; its description and amount are on that line or the next few."""
+    total = purchases = 0
+    lines = [line.strip() for line in lines if line.strip()]
+    for line in lines:
+        report.shapes[shape(line)] += 1
+    i = 0
+    while i < len(lines):
+        if not DATED.match(lines[i]):
+            i += 1
+            continue
+        rest = DATE_PREFIX.sub("", lines[i])
+        block = [rest] if rest else []
+        j = i + 1
+        while entry_amount(block) is None and j < len(lines) and j <= i + BLOCK_LINES and not ends_block(lines[j]):
+            block.append(lines[j])
+            j += 1
+        result = entry_amount(block)
+        if result is None:
+            report.dated_without_amount += 1
+            report.unread[" / ".join(shape(line) for line in block) or "(só a data)"] += 1
+            i = j
+            continue
+        amount, at = result
+        body = CARD_PREFIX.sub("", " ".join(block[:at + 1]))
+        kind = classify(body, amount)
+        if kind == "compra" and any("=" in line for line in block):
+            kind = "internacional"
         report.entries += 1
         report.kinds[kind] += 1
         total += amount
         if kind in ("compra", "parcela", "internacional"):
             purchases += amount
+        i = j
 
     found = {name: summary_amount(lines, labels) for name, labels in SUMMARY.items()}
     report.labels = [name for name, value in found.items() if value is not None]
@@ -185,9 +224,12 @@ def render(report: Report, layout: bool = False) -> str:
     out.append("Rótulos de resumo encontrados: " + (", ".join(report.labels) or "nenhum"))
     out += [f"Total: {name}: {result}" for name, result in report.checks.items()]
     out += [f"ERRO: {error}" for error in report.errors]
+    if report.unread:
+        out.append("Lançamentos com data e sem valor (formato mascarado), com contagem:")
+        out += [f"  {count:>3}x  {text}" for text, count in report.unread.most_common(20)]
     if layout and report.shapes:
         out.append("Formato mascarado de todas as linhas (a = palavra, 9 = número, MMM = mês), com contagem:")
-        out += [f"  {count:>3}x  {text}" for text, count in report.shapes.most_common(40)]
+        out += [f"  {count:>3}x  {text}" for text, count in report.shapes.most_common(80)]
     return "\n".join(out)
 
 
