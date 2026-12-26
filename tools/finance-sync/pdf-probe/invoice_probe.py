@@ -158,7 +158,6 @@ def analyse(lines: list[str], report: Report) -> None:
         report.checks[name] = "não encontrado" if ok is None else ("confere" if ok else "não confere")
 
     due, previous = found["total_due"], found["previous"]
-    check("soma dos lançamentos = total a pagar", None if due is None else total == due)
     check("fatura anterior + lançamentos = total a pagar",
           None if due is None or previous is None else previous + total == due)
     check("compras = total de compras", None if found["purchases"] is None else purchases == found["purchases"])

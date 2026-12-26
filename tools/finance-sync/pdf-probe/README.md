@@ -27,7 +27,6 @@ Lançamentos reconhecidos: 10
   internacional: 1
 Linhas com data e sem valor reconhecido: 0
 Rótulos de resumo encontrados: total_due, previous, purchases
-Total: soma dos lançamentos = total a pagar: não confere
 Total: fatura anterior + lançamentos = total a pagar: confere
 Total: compras = total de compras: confere
 ```
