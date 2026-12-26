@@ -95,14 +95,14 @@ def summary_amount(lines: list[str], labels: tuple[str, ...]) -> int | None:
 
 def analyse(lines: list[str], report: Report) -> None:
     total = purchases = 0
-    for index, raw in enumerate(lines):
+    for raw in lines:
         line = raw.strip()
+        if line:
+            report.shapes[shape(line)] += 1
         match = LINE.match(line)
         if match is None:
             if DATED.match(line):
                 report.dated_without_amount += 1
-                following = next((l.strip() for l in lines[index + 1:index + 3] if l.strip()), "")
-                report.shapes[shape(line) + "  |  " + shape(following)] += 1
             continue
         amount = cents(match)
         kind = classify(match["body"], amount)
@@ -186,8 +186,8 @@ def render(report: Report, layout: bool = False) -> str:
     out += [f"Total: {name}: {result}" for name, result in report.checks.items()]
     out += [f"ERRO: {error}" for error in report.errors]
     if layout and report.shapes:
-        out.append("Formato mascarado das linhas com data e sem valor (linha  |  linha seguinte), com contagem:")
-        out += [f"  {count:>3}x  {text}" for text, count in report.shapes.most_common(15)]
+        out.append("Formato mascarado de todas as linhas (a = palavra, 9 = número, MMM = mês), com contagem:")
+        out += [f"  {count:>3}x  {text}" for text, count in report.shapes.most_common(40)]
     return "\n".join(out)
 
 
@@ -195,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("pdf", type=Path)
     parser.add_argument("--formato", action="store_true",
-                        help="mostra o formato mascarado (sem letras nem números) das linhas não reconhecidas")
+                        help="mostra o formato mascarado (sem letras nem números) de todas as linhas")
     args = parser.parse_args(argv)
     report = run(args.pdf)
     print(render(report, args.formato))

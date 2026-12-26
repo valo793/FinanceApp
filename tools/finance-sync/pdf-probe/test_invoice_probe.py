@@ -54,6 +54,6 @@ def test_layout_shapes_carry_no_letters_or_figures():
     report = probe.Report()
     probe.analyse(["12 FEV Mercado Central 3/6", "R$ 1.234,56", "Total a pagar R$ 1.234,56"], report)
     text = probe.render(report, layout=True)
-    assert "9 MMM a a 9/9  |  a$ 9.9,9" in text
+    assert "1x  9 MMM a a 9/9" in text and "a$ 9.9,9" in text
     for leaked in ("Mercado", "Central", "1.234", "234", "12 FEV"):
         assert leaked not in text
