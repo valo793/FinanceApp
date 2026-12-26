@@ -4,6 +4,8 @@
 
 ## 1. Preparar staging
 
+Para staging, `staging-setup.sh` faz as seções 1 a 3 em duas fases, com o `release.json` do artefato release-metadata: `preparar RELEASE_JSON OWNER/REPO` e, depois de cadastrar a deploy key, `subir RELEASE_JSON`. Ele imprime só as conferências, nunca segredos, e não mexe no projeto de produção. Os comandos abaixo continuam valendo para produção e para conferir o que o script faz.
+
 Abra uma sessão com sudo -i. Use o checkout do release que será ensaiado. Pegue os digests de API e Worker no artefato release-metadata. O Worker precisa vir de um release que inclua git e ssh. Ajuste o caminho do checkout candidato se o layout local for diferente. Confirme o SHA completo antes de seguir. Guarde o alvo anterior de current em cada corte, antes de qualquer troca.
 
 ~~~bash
