@@ -13,6 +13,7 @@ import getpass
 import re
 import sys
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -51,6 +52,20 @@ class Report:
     labels: list[str] = field(default_factory=list)
     checks: dict[str, str] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
+    shapes: Counter = field(default_factory=Counter)
+
+
+def shape(line: str) -> str:
+    """Mask a line down to its layout: month -> MMM, letter runs -> a, digit runs -> 9; punctuation stays."""
+    months = set(MONTHS.split("|"))
+
+    def mask(match: re.Match) -> str:
+        token = match[0]
+        if token.isdigit():
+            return "9"
+        return "MMM" if token.upper() in months else "a"
+
+    return re.sub(r"[A-Za-z]+|\d+", mask, norm(line))
 
 
 def classify(body: str, amount: int) -> str:
@@ -80,12 +95,14 @@ def summary_amount(lines: list[str], labels: tuple[str, ...]) -> int | None:
 
 def analyse(lines: list[str], report: Report) -> None:
     total = purchases = 0
-    for raw in lines:
+    for index, raw in enumerate(lines):
         line = raw.strip()
         match = LINE.match(line)
         if match is None:
             if DATED.match(line):
                 report.dated_without_amount += 1
+                following = next((l.strip() for l in lines[index + 1:index + 3] if l.strip()), "")
+                report.shapes[shape(line) + "  |  " + shape(following)] += 1
             continue
         amount = cents(match)
         kind = classify(match["body"], amount)
@@ -156,7 +173,7 @@ def run(path: Path) -> Report:
     return report
 
 
-def render(report: Report) -> str:
+def render(report: Report, layout: bool = False) -> str:
     out = [
         f"Páginas: {report.pages}",
         f"Protegido por senha: {'sim' if report.encrypted else 'não'}",
@@ -168,14 +185,20 @@ def render(report: Report) -> str:
     out.append("Rótulos de resumo encontrados: " + (", ".join(report.labels) or "nenhum"))
     out += [f"Total: {name}: {result}" for name, result in report.checks.items()]
     out += [f"ERRO: {error}" for error in report.errors]
+    if layout and report.shapes:
+        out.append("Formato mascarado das linhas com data e sem valor (linha  |  linha seguinte), com contagem:")
+        out += [f"  {count:>3}x  {text}" for text, count in report.shapes.most_common(15)]
     return "\n".join(out)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("pdf", type=Path)
-    report = run(parser.parse_args(argv).pdf)
-    print(render(report))
+    parser.add_argument("--formato", action="store_true",
+                        help="mostra o formato mascarado (sem letras nem números) das linhas não reconhecidas")
+    args = parser.parse_args(argv)
+    report = run(args.pdf)
+    print(render(report, args.formato))
     if report.errors:
         return 1
     return 0 if "confere" in report.checks.values() else 2

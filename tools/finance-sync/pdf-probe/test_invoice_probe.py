@@ -46,3 +46,14 @@ def test_a_file_that_is_not_a_pdf_is_an_error(tmp_path, capsys):
 
     assert invoice_probe.main([str(target)]) == 1
     assert "ERRO:" in capsys.readouterr().out
+
+
+def test_layout_shapes_carry_no_letters_or_figures():
+    import invoice_probe as probe
+
+    report = probe.Report()
+    probe.analyse(["12 FEV Mercado Central 3/6", "R$ 1.234,56", "Total a pagar R$ 1.234,56"], report)
+    text = probe.render(report, layout=True)
+    assert "9 MMM a a 9/9  |  a$ 9.9,9" in text
+    for leaked in ("Mercado", "Central", "1.234", "234", "12 FEV"):
+        assert leaked not in text
