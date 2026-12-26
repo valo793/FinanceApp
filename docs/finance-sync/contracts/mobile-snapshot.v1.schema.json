@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/valo793/FinanceApp/docs/finance-sync/contracts/mobile-snapshot.v1.schema.json",
+  "title": "Finance Sync mobile snapshot v1 (plaintext inside the envelope)",
+  "description": "Complete, bounded snapshot. Every object is closed: no names, descriptions, documents, account numbers or credentials can be carried. Semantics: CONVENTIONS.md section 5.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "revision", "generated_at", "data_as_of", "currency", "minor_unit_exponent", "basis", "period", "accounts", "transactions", "positions", "positions_complete", "goals", "coverage"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "revision": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "data_as_of": { "type": "string", "format": "date-time" },
+    "currency": { "const": "BRL" },
+    "minor_unit_exponent": { "const": 2 },
+    "basis": { "const": "cash_v1" },
+    "period": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": { "start": { "$ref": "#/$defs/date" }, "end": { "$ref": "#/$defs/date" } }
+    },
+    "accounts": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "type", "include_in_net_worth", "opening_date", "opening_balance_minor", "reconciled"],
+        "properties": {
+          "id": { "$ref": "#/$defs/accId" },
+          "type": { "enum": ["checking", "savings", "credit_card", "cash", "investment", "other"] },
+          "include_in_net_worth": { "type": "boolean" },
+          "opening_date": { "$ref": "#/$defs/date" },
+          "opening_balance_minor": { "$ref": "#/$defs/minor" },
+          "reconciled": { "type": "boolean" }
+        }
+      }
+    },
+    "transactions": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "account_id", "date", "kind", "amount_minor"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^tx_[0-9a-z]{8,32}$" },
+          "account_id": { "$ref": "#/$defs/accId" },
+          "date": { "$ref": "#/$defs/date" },
+          "kind": { "enum": ["income", "expense", "refund", "transfer_internal", "card_payment", "investment_contribution", "investment_withdrawal", "investment_income", "adjustment"] },
+          "amount_minor": { "allOf": [{ "$ref": "#/$defs/minor" }, { "not": { "const": 0 } }] },
+          "transfer_id": { "type": "string", "pattern": "^trf_[0-9a-z]{8,32}$" }
+        }
+      }
+    },
+    "positions": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "class", "value_minor", "as_of", "stale"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^pos_[0-9a-z]{8,32}$" },
+          "class": { "enum": ["fixed_income", "stock", "fund", "crypto", "other"] },
+          "value_minor": { "$ref": "#/$defs/minor" },
+          "as_of": { "$ref": "#/$defs/date" },
+          "stale": { "type": "boolean" }
+        }
+      }
+    },
+    "positions_complete": { "type": "boolean" },
+    "goals": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "metric", "target_minor"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^goal_[0-9a-z]{4,32}$" },
+          "metric": { "enum": ["net_worth", "cash_balance", "monthly_result", "monthly_expenses_cap"] },
+          "target_minor": { "$ref": "#/$defs/minor" }
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["complete", "sources"],
+      "properties": {
+        "complete": { "type": "boolean" },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["account_id", "covered_through", "status"],
+            "properties": {
+              "account_id": { "$ref": "#/$defs/accId" },
+              "covered_through": { "$ref": "#/$defs/date" },
+              "status": { "enum": ["reconciled", "unreconciled", "manual"] }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "format": "date" },
+    "accId": { "type": "string", "pattern": "^acc_[0-9a-z]{2,32}$" },
+    "minor": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 }
+  }
+}

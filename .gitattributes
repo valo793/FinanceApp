@@ -5,3 +5,6 @@
 # Piped into psql on Linux.
 deploy/analytics/*.sql text eol=lf
 deploy/release/*.sql text eol=lf
+# Finance Sync fixtures: sha256 of the exact bytes is part of the contract.
+docs/finance-sync/contracts/fixtures/** -text
+docs/finance-sync/contracts/crypto/** -text

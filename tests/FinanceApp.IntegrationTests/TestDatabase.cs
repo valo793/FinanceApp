@@ -13,7 +13,7 @@ public sealed class PostgresFactAttribute : FactAttribute
     public PostgresFactAttribute()
     {
         if (TestDatabase.ServerConnection is null)
-            Skip = "Set FINANCEAPP_TEST_PG, for example: Host=127.0.0.1;Port=55432;Username=postgres";
+            Skip = "Set FINANCEAPP_TEST_PG or FINANCESYNC_TEST_PG, for example: Host=127.0.0.1;Port=55432;Username=postgres";
     }
 }
 
@@ -49,6 +49,8 @@ public sealed class TestDatabase : IAsyncDisposable
     private static string? LocalServer()
     {
         var value = Environment.GetEnvironmentVariable("FINANCEAPP_TEST_PG");
+        if (string.IsNullOrWhiteSpace(value))
+            value = Environment.GetEnvironmentVariable("FINANCESYNC_TEST_PG");
         if (string.IsNullOrWhiteSpace(value))
             return null;
 

@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "revision": 142,
+  "generated_at": "2026-12-22T21:05:00Z",
+  "data_as_of": "2026-12-22T21:00:00Z",
+  "currency": "BRL",
+  "minor_unit_exponent": 2,
+  "basis": "cash_v1",
+  "period": {
+    "start": "2026-12-01",
+    "end": "2026-12-31"
+  },
+  "accounts": [
+    {
+      "id": "acc_nu01",
+      "type": "checking",
+      "include_in_net_worth": true,
+      "opening_date": "2026-12-01",
+      "opening_balance_minor": 80000,
+      "reconciled": false
+    },
+    {
+      "id": "acc_bf01",
+      "type": "checking",
+      "include_in_net_worth": true,
+      "opening_date": "2026-12-01",
+      "opening_balance_minor": 100000,
+      "reconciled": true
+    },
+    {
+      "id": "acc_cc01",
+      "type": "credit_card",
+      "include_in_net_worth": true,
+      "opening_date": "2026-12-01",
+      "opening_balance_minor": -80000,
+      "reconciled": true
+    }
+  ],
+  "transactions": [
+    {
+      "id": "tx_00000001",
+      "account_id": "acc_nu01",
+      "date": "2026-12-01",
+      "kind": "income",
+      "amount_minor": 500000
+    },
+    {
+      "id": "tx_00000002",
+      "account_id": "acc_nu01",
+      "date": "2026-12-03",
+      "kind": "expense",
+      "amount_minor": -4590,
+      "description": "PADARIA EXEMPLO"
+    },
+    {
+      "id": "tx_00000003",
+      "account_id": "acc_nu01",
+      "date": "2026-12-03",
+      "kind": "expense",
+      "amount_minor": -4590
+    },
+    {
+      "id": "tx_00000004",
+      "account_id": "acc_nu01",
+      "date": "2026-12-05",
+      "kind": "transfer_internal",
+      "amount_minor": -120000,
+      "transfer_id": "trf_00000001"
+    },
+    {
+      "id": "tx_00000005",
+      "account_id": "acc_nu01",
+      "date": "2026-12-08",
+      "kind": "expense",
+      "amount_minor": -15000
+    },
+    {
+      "id": "tx_00000006",
+      "account_id": "acc_nu01",
+      "date": "2026-12-10",
+      "kind": "refund",
+      "amount_minor": 15000
+    },
+    {
+      "id": "tx_00000007",
+      "account_id": "acc_nu01",
+      "date": "2026-12-12",
+      "kind": "card_payment",
+      "amount_minor": -80000,
+      "transfer_id": "trf_00000002"
+    },
+    {
+      "id": "tx_00000008",
+      "account_id": "acc_nu01",
+      "date": "2026-12-15",
+      "kind": "investment_contribution",
+      "amount_minor": -50000
+    },
+    {
+      "id": "tx_00000009",
+      "account_id": "acc_nu01",
+      "date": "2026-12-18",
+      "kind": "investment_withdrawal",
+      "amount_minor": 10000
+    },
+    {
+      "id": "tx_00000010",
+      "account_id": "acc_nu01",
+      "date": "2026-12-22",
+      "kind": "expense",
+      "amount_minor": -8990
+    },
+    {
+      "id": "tx_00000011",
+      "account_id": "acc_bf01",
+      "date": "2026-12-05",
+      "kind": "transfer_internal",
+      "amount_minor": 120000,
+      "transfer_id": "trf_00000001"
+    },
+    {
+      "id": "tx_00000012",
+      "account_id": "acc_bf01",
+      "date": "2026-12-15",
+      "kind": "expense",
+      "amount_minor": -30000
+    },
+    {
+      "id": "tx_00000013",
+      "account_id": "acc_cc01",
+      "date": "2026-12-12",
+      "kind": "card_payment",
+      "amount_minor": 80000,
+      "transfer_id": "trf_00000002"
+    },
+    {
+      "id": "tx_00000014",
+      "account_id": "acc_cc01",
+      "date": "2026-12-14",
+      "kind": "expense",
+      "amount_minor": -25000
+    }
+  ],
+  "positions": [
+    {
+      "id": "pos_rdb00001",
+      "class": "fixed_income",
+      "value_minor": 40000,
+      "as_of": "2026-12-21",
+      "stale": false
+    }
+  ],
+  "positions_complete": true,
+  "goals": [
+    {
+      "id": "goal_res1",
+      "metric": "net_worth",
+      "target_minor": 1000000
+    }
+  ],
+  "coverage": {
+    "complete": false,
+    "sources": [
+      {
+        "account_id": "acc_nu01",
+        "covered_through": "2026-12-22",
+        "status": "unreconciled"
+      },
+      {
+        "account_id": "acc_bf01",
+        "covered_through": "2026-12-22",
+        "status": "reconciled"
+      },
+      {
+        "account_id": "acc_cc01",
+        "covered_through": "2026-12-21",
+        "status": "manual"
+      }
+    ]
+  }
+}

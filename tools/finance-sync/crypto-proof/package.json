@@ -1,0 +1,9 @@
+{
+  "name": "finance-sync-crypto-proof",
+  "private": true,
+  "type": "module",
+  "description": "FS-00 proof: the AES-256-GCM envelope vectors open in pure JavaScript without WebCrypto.",
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=20.19" },
+  "dependencies": { "@noble/ciphers": "2.5.0" }
+}

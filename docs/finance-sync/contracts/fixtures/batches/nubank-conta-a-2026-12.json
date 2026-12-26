@@ -1,0 +1,284 @@
+{
+  "schema_version": 1,
+  "format": "financeapp.import-batch",
+  "idempotency_key": "e004d1a4a56411296cc86c58e13844339ffea2e3fae66b769b8a963dcc2f8e17",
+  "generated_at": "2026-12-21T21:00:00Z",
+  "owner_user_id": "00000000-0000-4000-8000-0000000000a1",
+  "account_id": "11111111-1111-4111-8111-111111111111",
+  "account_type": "checking",
+  "currency": "BRL",
+  "minor_unit_exponent": 2,
+  "timezone": "America/Sao_Paulo",
+  "source": {
+    "institution": "nubank",
+    "adapter": "nubank_account_csv",
+    "adapter_version": "1.0.0",
+    "file_sha256": "15204dd83cdce16a5fd24650e15171dec4ac8c1e8d1d59a2e53d1bd12adcaaad",
+    "binding_id": "nubank-conta-a",
+    "message_ref": null,
+    "received_at": null
+  },
+  "statement": {
+    "period_start": "2026-12-01",
+    "period_end": "2026-12-22",
+    "period_source": "inferred_from_rows",
+    "opening_balance_minor": null,
+    "closing_balance_minor": null
+  },
+  "entries": [
+    {
+      "entry_id": "ent_8ec88c5ca29f31150832346db70bbcd2",
+      "dedupe_key": "ext:aaaaaaaa-0000-4000-8000-000000000001",
+      "external_id": "aaaaaaaa-0000-4000-8000-000000000001",
+      "fingerprint": "5bec96e81ac44b3be1d11da1f773ea4f724f8af0a59a06e3423544c3a07dba25",
+      "occurrence": 1,
+      "posted_date": "2026-12-01",
+      "value_date": null,
+      "amount_minor": 500000,
+      "kind": "income",
+      "description_raw": "Transferência recebida pelo Pix - EMPRESA FICTICIA LTDA",
+      "description_normalized": "transferencia recebida pelo pix - empresa ficticia ltda",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.pix_in"
+      },
+      "provenance": {
+        "file_sha256": "15204dd83cdce16a5fd24650e15171dec4ac8c1e8d1d59a2e53d1bd12adcaaad",
+        "row_number": 1,
+        "row_sha256": "8180188a001e6d76a37a80efa50a357d3e55c7afbe80b51c5970f75bfb7c320e"
+      }
+    },
+    {
+      "entry_id": "ent_4064174a8e7f3b1fcc6b5f01b16f5247",
+      "dedupe_key": "ext:aaaaaaaa-0000-4000-8000-000000000002",
+      "external_id": "aaaaaaaa-0000-4000-8000-000000000002",
+      "fingerprint": "9c00859e3f7cf3c5c802035576daf55c238c106e97ed697ee2bee9522a948d97",
+      "occurrence": 1,
+      "posted_date": "2026-12-03",
+      "value_date": null,
+      "amount_minor": -4590,
+      "kind": "expense",
+      "description_raw": "Compra no débito - PADARIA EXEMPLO",
+      "description_normalized": "compra no debito - padaria exemplo",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.debit"
+      },
+      "provenance": {
+        "file_sha256": "15204dd83cdce16a5fd24650e15171dec4ac8c1e8d1d59a2e53d1bd12adcaaad",
+        "row_number": 2,
+        "row_sha256": "959c12da600344a22cd6d8d64ffe0ce9c84474d40743b6344d168a28541730b2"
+      }
+    },
+    {
+      "entry_id": "ent_46e346b6811ecf9263fc972aecd43d83",
+      "dedupe_key": "ext:aaaaaaaa-0000-4000-8000-000000000003",
+      "external_id": "aaaaaaaa-0000-4000-8000-000000000003",
+      "fingerprint": "9c00859e3f7cf3c5c802035576daf55c238c106e97ed697ee2bee9522a948d97",
+      "occurrence": 2,
+      "posted_date": "2026-12-03",
+      "value_date": null,
+      "amount_minor": -4590,
+      "kind": "expense",
+      "description_raw": "Compra no débito - PADARIA EXEMPLO",
+      "description_normalized": "compra no debito - padaria exemplo",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.debit"
+      },
+      "provenance": {
+        "file_sha256": "15204dd83cdce16a5fd24650e15171dec4ac8c1e8d1d59a2e53d1bd12adcaaad",
+        "row_number": 3,
+        "row_sha256": "67b0a505b68358716255841d36cb9208c656080e9764268eedb251668d588a95"
+      }
+    },
+    {
+      "entry_id": "ent_a229d1e89fcc78ea12e04065287a9ba4",
+      "dedupe_key": "ext:aaaaaaaa-0000-4000-8000-000000000004",
+      "external_id": "aaaaaaaa-0000-4000-8000-000000000004",
+      "fingerprint": "2b392c9b90e8ef94aba4c048b16ba7d5c1daeedff56094ba83994cc33b11b228",
+      "occurrence": 1,
+      "posted_date": "2026-12-05",
+      "value_date": null,
+      "amount_minor": -120000,
+      "kind": "transfer_internal",
+      "description_raw": "Transferência enviada pelo Pix - TITULAR FICTICIO - BANCO FICTICIO",
+      "description_normalized": "transferencia enviada pelo pix - titular ficticio - banco ficticio",
+      "counterparty_account_id": "22222222-2222-4222-8222-222222222222",
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "own.banco_ficticio"
+      },
+      "provenance": {
+        "file_sha256": "15204dd83cdce16a5fd24650e15171dec4ac8c1e8d1d59a2e53d1bd12adcaaad",
+        "row_number": 4,
+        "row_sha256": "278b172285b9319ae2751c0f6aa0f62d75438aeec163dddf60dc80b5d43d6b3a"
+      }
+    },
+    {
+      "entry_id": "ent_fd610e056fe1816d939a8aa9dc6f2d50",
+      "dedupe_key": "ext:aaaaaaaa-0000-4000-8000-000000000005",
+      "external_id": "aaaaaaaa-0000-4000-8000-000000000005",
+      "fingerprint": "4fb1de08bd6cb69c63352a0ed038ac44bbfbff4be262f1fed5966dc6d0e67b5b",
+      "occurrence": 1,
+      "posted_date": "2026-12-08",
+      "value_date": null,
+      "amount_minor": -15000,
+      "kind": "expense",
+      "description_raw": "Compra no débito - LOJA EXEMPLO",
+      "description_normalized": "compra no debito - loja exemplo",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.debit"
+      },
+      "provenance": {
+        "file_sha256": "15204dd83cdce16a5fd24650e15171dec4ac8c1e8d1d59a2e53d1bd12adcaaad",
+        "row_number": 5,
+        "row_sha256": "36f2c797b769f1cc963c4e79f5504f3546460392cfe9fd6b62f99275471185a6"
+      }
+    },
+    {
+      "entry_id": "ent_ae89b939ee4e593b3ff3bcf63cef0992",
+      "dedupe_key": "ext:aaaaaaaa-0000-4000-8000-000000000006",
+      "external_id": "aaaaaaaa-0000-4000-8000-000000000006",
+      "fingerprint": "db05d96b347d2731a3fa4e7178809910725b1f7daf642f2d631b6fa17a8f37fe",
+      "occurrence": 1,
+      "posted_date": "2026-12-10",
+      "value_date": null,
+      "amount_minor": 15000,
+      "kind": "refund",
+      "description_raw": "Estorno - Compra no débito - LOJA EXEMPLO",
+      "description_normalized": "estorno - compra no debito - loja exemplo",
+      "counterparty_account_id": null,
+      "reverses_entry_id": "ent_fd610e056fe1816d939a8aa9dc6f2d50",
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.refund"
+      },
+      "provenance": {
+        "file_sha256": "15204dd83cdce16a5fd24650e15171dec4ac8c1e8d1d59a2e53d1bd12adcaaad",
+        "row_number": 6,
+        "row_sha256": "118c807283d13cc48f449a2d88f65668ad084a76568bcb0f3cfd3378a22222cb"
+      }
+    },
+    {
+      "entry_id": "ent_74dc954e1130993b4b864e742a83d900",
+      "dedupe_key": "ext:aaaaaaaa-0000-4000-8000-000000000007",
+      "external_id": "aaaaaaaa-0000-4000-8000-000000000007",
+      "fingerprint": "9521e047e546d6cb4430f82cabcffb9556eb0c611213e14b5044697c7e227ba4",
+      "occurrence": 1,
+      "posted_date": "2026-12-12",
+      "value_date": null,
+      "amount_minor": -80000,
+      "kind": "card_payment",
+      "description_raw": "Pagamento de fatura",
+      "description_normalized": "pagamento de fatura",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.card_payment"
+      },
+      "provenance": {
+        "file_sha256": "15204dd83cdce16a5fd24650e15171dec4ac8c1e8d1d59a2e53d1bd12adcaaad",
+        "row_number": 7,
+        "row_sha256": "df5a50faf523d9412d8b58e78b0d9d397f9adb04061f7e0e009f9ab26981faaa"
+      }
+    },
+    {
+      "entry_id": "ent_fbc5507e82b151a07a8790dc6f8c0175",
+      "dedupe_key": "ext:aaaaaaaa-0000-4000-8000-000000000008",
+      "external_id": "aaaaaaaa-0000-4000-8000-000000000008",
+      "fingerprint": "4dcb7a7c995e357597520f459444e9382f2aaf4116477e6025ea0e135606d2f6",
+      "occurrence": 1,
+      "posted_date": "2026-12-15",
+      "value_date": null,
+      "amount_minor": -50000,
+      "kind": "investment_contribution",
+      "description_raw": "Aplicação RDB",
+      "description_normalized": "aplicacao rdb",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.rdb_in"
+      },
+      "provenance": {
+        "file_sha256": "15204dd83cdce16a5fd24650e15171dec4ac8c1e8d1d59a2e53d1bd12adcaaad",
+        "row_number": 8,
+        "row_sha256": "c21f57ba5bcb0e62c55ad27b837f910c83c89fb05f1e3ffa3beb415d8251b9bf"
+      }
+    },
+    {
+      "entry_id": "ent_2196fdd5a580e9f840efa83d7d98fd07",
+      "dedupe_key": "ext:aaaaaaaa-0000-4000-8000-000000000009",
+      "external_id": "aaaaaaaa-0000-4000-8000-000000000009",
+      "fingerprint": "67f46d5ff2212ad5e7ae67a96be0ef9a6f2e81e828c8718429bf0ba25b173223",
+      "occurrence": 1,
+      "posted_date": "2026-12-18",
+      "value_date": null,
+      "amount_minor": 10000,
+      "kind": "investment_withdrawal",
+      "description_raw": "Resgate RDB",
+      "description_normalized": "resgate rdb",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.rdb_out"
+      },
+      "provenance": {
+        "file_sha256": "15204dd83cdce16a5fd24650e15171dec4ac8c1e8d1d59a2e53d1bd12adcaaad",
+        "row_number": 9,
+        "row_sha256": "c5e589581833c25df6d7d765531d18d43e9e61d37643286f622d9616483fef0e"
+      }
+    },
+    {
+      "entry_id": "ent_3713f7ed02e7dd420cfddd45372f44ba",
+      "dedupe_key": "ext:aaaaaaaa-0000-4000-8000-000000000010",
+      "external_id": "aaaaaaaa-0000-4000-8000-000000000010",
+      "fingerprint": "0db4c4b07f4181883ebf2a1cb6831bd1f078850352b7445b2d15054d7b0be261",
+      "occurrence": 1,
+      "posted_date": "2026-12-22",
+      "value_date": null,
+      "amount_minor": -8990,
+      "kind": "expense",
+      "description_raw": "Pagamento de boleto efetuado - CONCESSIONARIA EXEMPLO, CONTA 12/2026",
+      "description_normalized": "pagamento de boleto efetuado - concessionaria exemplo, conta 12/2026",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.boleto"
+      },
+      "provenance": {
+        "file_sha256": "15204dd83cdce16a5fd24650e15171dec4ac8c1e8d1d59a2e53d1bd12adcaaad",
+        "row_number": 10,
+        "row_sha256": "f6214a62ec7c573fd4073592055443f9b8d571f394df3a7e6260cf8986525e06"
+      }
+    }
+  ],
+  "quality": {
+    "rows_read": 10,
+    "rows_accepted": 10,
+    "rows_rejected": 0
+  },
+  "reconciliation": {
+    "status": "not_available",
+    "sum_minor": 241830,
+    "computed_closing_minor": null,
+    "expected_closing_minor": null,
+    "difference_minor": null
+  },
+  "proposed_status": "ready",
+  "review_reasons": []
+}

@@ -1,0 +1,16 @@
+{
+  "name": "finance-sync-scriptable",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "build": "esbuild lib/index.mjs --outfile=FinanceSyncModule.js --bundle --platform=browser --format=cjs --target=es2020 --legal-comments=eof && esbuild device-diagnostics.mjs --outfile=FinanceSync-SelfTest.js --bundle --platform=browser --format=iife --target=es2020 --global-name=FinanceSyncSelfTest --footer:js=\"await FinanceSyncSelfTest.run();\"",
+    "test": "node --test --test-isolation=none"
+  },
+  "dependencies": {
+    "@noble/ciphers": "2.5.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

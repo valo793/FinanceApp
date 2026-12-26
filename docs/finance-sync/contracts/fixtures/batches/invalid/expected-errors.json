@@ -1,0 +1,5 @@
+{
+  "card-payment-positivo-em-conta-corrente.json": "sign of card_payment on a checking account",
+  "linhas-rejeitadas-mas-ready.json": "proposed_status: expected needs_review",
+  "contadores-inconsistentes.json": "quality counters do not match the entries"
+}
