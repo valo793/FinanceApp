@@ -131,9 +131,10 @@ services:
   worker:
     image: $WORKER
 EOF
+    # run-pipeline.sh sources this file and uses COMPOSE_SYNC; dc is for interactive sessions.
     cat > "$FS/compose.sh" <<EOF
-# source this file: dc <compose arguments>
-dc() { docker compose -p financeapp-sync-staging --env-file "$ENV" -f "$REL/deploy/docker-compose.yml" -f "$FS/release.override.yml" -f "$REL/deploy/finance-sync/finance-sync.override.yml" "\$@"; }
+COMPOSE_SYNC=(docker compose -p financeapp-sync-staging --env-file $ENV -f $REL/deploy/docker-compose.yml -f $FS/release.override.yml -f $REL/deploy/finance-sync/finance-sync.override.yml)
+dc() { "\${COMPOSE_SYNC[@]}" "\$@"; }
 EOF
     dc config --quiet >/dev/null 2>&1 || fail 'o Compose de staging não valida (rode: source '"$FS"'/compose.sh; dc config --quiet)'
     ok 'Compose de staging válido, sem porta publicada na API'
