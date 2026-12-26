@@ -14,16 +14,16 @@ from pathlib import Path
 
 PREVIOUS = 120000  # cents
 ENTRIES = [  # (day, month, description, cents); purchases positive, payments and credits negative
-    ("03", "NOV", "Pagamento em 03 NOV", -120000),
-    ("04", "NOV", "Mercado Exemplo", 18990),
-    ("06", "NOV", "Farmacia Ficticia", 4550),
-    ("08", "NOV", "Loja Modelo - Parcela 2/6", 25000),
-    ("08", "NOV", "Loja Modelo - Parcela 2/6", 25000),  # legitimate repeat: two items, same parcel
-    ("11", "NOV", "Assinatura Teste USD 9,99", 5490),
-    ("11", "NOV", "IOF de compra internacional", 192),
-    ("15", "NOV", "Estorno Farmacia Ficticia", -4550),
-    ("20", "NOV", "Restaurante Imaginario", 13275),
-    ("27", "NOV", "Posto Hipotetico", 21000),
+    ("03", "DEZ", "Pagamento em 03 DEZ", -120000),
+    ("04", "DEZ", "Mercado Exemplo", 18990),
+    ("06", "DEZ", "Farmacia Ficticia", 4550),
+    ("08", "DEZ", "Loja Modelo - Parcela 2/6", 25000),
+    ("08", "DEZ", "Loja Modelo - Parcela 2/6", 25000),  # legitimate repeat: two items, same parcel
+    ("11", "DEZ", "Assinatura Teste", 5490),
+    ("11", "DEZ", 'IOF de "Assinatura Teste"', 192),
+    ("15", "DEZ", "Estorno - Farmacia Ficticia", -4550),
+    ("20", "DEZ", "Restaurante Imaginario", 13275),
+    ("02", "JAN", "Posto Hipotetico", 21000),
 ]
 
 
@@ -33,7 +33,7 @@ def brl(value: int) -> str:
     return f"{sign}R$ {whole:,}".replace(",", ".") + f",{rest:02d}"
 
 
-def build(target: Path, password: str | None) -> None:
+def build(target: Path, password: str | None, *, total_delta: int = 0, purchases_delta: int = 0) -> None:
     from fpdf import FPDF
 
     total = PREVIOUS + sum(value for *_, value in ENTRIES)
@@ -53,17 +53,35 @@ def build(target: Path, password: str | None) -> None:
 
     row("DOCUMENTO SINTETICO DE TESTE - DADOS FICTICIOS")
     row("Fatura de cartao de credito - titular ficticio")
-    row("Fechamento 28 NOV 2026 - Vencimento 05 DEZ 2026")
+    row("Fechamento: 02 JAN 2027")
+    row("Vencimento: 05 JAN 2027")
     row("")
     row("RESUMO DA FATURA")
     row("Fatura anterior", brl(PREVIOUS))
     row("Pagamento recebido", brl(-120000))
-    row("Total de compras de todos os cartoes", brl(purchases))
-    row("Total a pagar", brl(total))
-    row("")
-    row("TRANSACOES DE 29 OUT A 28 NOV")
+    row("Total de compras de todos os cartoes", brl(purchases + purchases_delta))
+    row("Total a pagar", brl(total + total_delta))
+    pdf.add_page()
+    row("DOCUMENTO SINTETICO DE TESTE - DADOS FICTICIOS")
+    row("TRANSACOES")
     for day, month, description, value in ENTRIES:
-        row(f"{day} {month}  {description}", brl(value))
+        if description.startswith("IOF"):
+            row(f"{day} {month} {description} {brl(value)}")
+            continue
+        row(f"{day} {month}")
+        if description == "Assinatura Teste":
+            row(f"**** 1234 {description}")
+            row("USD 9.99 = BRL 54.90")
+            row("Conversao: USD 1.00 = R$ 5,50")
+            row(brl(value))
+        elif description.startswith("Pagamento"):
+            pdf.cell(pdf.get_string_width(description + " "), 6, description + " ", new_x="RIGHT")
+            pdf.set_font("Symbol", size=10)
+            pdf.cell(pdf.get_string_width("-"), 6, "-", new_x="RIGHT")
+            pdf.set_font("Helvetica", size=10)
+            pdf.cell(0, 6, brl(abs(value)), new_x="LMARGIN", new_y="NEXT")
+        else:
+            row(f"**** 1234 {description} {brl(value)}")
     row("")
     row("DOCUMENTO SINTETICO DE TESTE - DADOS FICTICIOS")
     pdf.output(str(target))

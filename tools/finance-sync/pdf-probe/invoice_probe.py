@@ -1,4 +1,4 @@
-"""Local read-only probe of a credit-card invoice PDF (Finance Sync, before the PDF adapter exists).
+"""Local read-only probe of a credit-card invoice PDF (Finance Sync).
 
 Reads the PDF in memory, asks for its password with hidden input when it has one, and prints only counts, which
 totals add up and errors. It never prints a description, amount, date or card digit, never writes a file, and never
@@ -12,36 +12,19 @@ import argparse
 import getpass
 import re
 import sys
-import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
+from finsync import invoice
+
 MAX_BYTES = 20 * 1024 * 1024
-MONTHS = "JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ"
-AMOUNT = r"(?P<neg>[-\u2212]\s*)?(?:R\$\s*)?(?P<num>\d{1,3}(?:\.\d{3})*,\d{2})"
-LINE = re.compile(rf"^(?P<day>\d{{2}})\s+(?P<mon>{MONTHS})\b\s*(?P<body>.*?)\s+{AMOUNT}\s*$", re.IGNORECASE)
-DATED = re.compile(rf"^\d{{2}}\s+(?:{MONTHS})\b", re.IGNORECASE)
-INSTALLMENT = re.compile(r"\b(?:parcela\s+)?\d{1,2}\s*/\s*\d{1,2}\b")
-# Summary labels, matched on normalised text; the amount is the last one on the line.
-SUMMARY = {
-    "total_due": ("total a pagar", "valor total da fatura", "total desta fatura", "total da fatura"),
-    "previous": ("fatura anterior", "saldo anterior"),
-    "purchases": ("total de compras", "compras e debitos"),
-}
-
-
-def norm(text: str) -> str:
-    return " ".join(unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower().split())
-
-
-def cents(match: re.Match) -> int:
-    value = int(match["num"].replace(".", "").replace(",", ""))
-    return -value if match["neg"] else value
 
 
 @dataclass
 class Report:
+    closing_source: str | None = None
     pages: int = 0
     encrypted: bool = False
     text_found: bool = False
@@ -58,7 +41,7 @@ class Report:
 
 def shape(line: str) -> str:
     """Mask a line down to its layout: month -> MMM, letter runs -> a, digit runs -> 9; punctuation stays."""
-    months = set(MONTHS.split("|"))
+    months = set(invoice.MONTHS.split("|"))
 
     def mask(match: re.Match) -> str:
         token = match[0]
@@ -66,101 +49,28 @@ def shape(line: str) -> str:
             return "9"
         return "MMM" if token.upper() in months else "a"
 
-    return re.sub(r"[A-Za-z]+|\d+", mask, norm(line))
-
-
-def classify(body: str, amount: int) -> str:
-    text = norm(body)
-    if text.startswith("pagamento") or "pagamento recebido" in text:
-        return "pagamento"
-    if text.startswith(("estorno", "credito", "devolucao")) or amount < 0:
-        return "estorno_credito"
-    if any(word in text for word in ("iof", "juros", "multa", "encargo", "anuidade", "mora")):
-        return "encargo_iof"
-    if any(word in text for word in ("usd", "us$", "eur", "conversao", "cotacao")):
-        return "internacional"
-    if INSTALLMENT.search(text):
-        return "parcela"
-    return "compra"
-
-
-def summary_amount(lines: list[str], labels: tuple[str, ...]) -> int | None:
-    for line in lines:
-        text = norm(line)
-        if any(label in text for label in labels):
-            found = list(re.finditer(AMOUNT, line))
-            if found:
-                return cents(found[-1])
-    return None
-
-
-DATE_PREFIX = re.compile(rf"^\d{{2}}\s+(?:{MONTHS})\b\s*", re.IGNORECASE)
-CARD_PREFIX = re.compile(r"^\W*\d{4}\s+")  # the masked card digits that open each Nubank entry
-BLOCK_LINES = 4
-
-
-def ends_block(line: str) -> bool:
-    text = norm(line)
-    return bool(DATED.match(line)) or text.startswith("total") or any(
-        label in text for labels in SUMMARY.values() for label in labels)
-
-
-def entry_amount(block: list[str]) -> tuple[int, int] | None:
-    """(amount in cents, index of its line) of an entry block; currency-rate lines (with '=') are skipped."""
-    for index, line in enumerate(block):
-        if "=" in line:
-            continue
-        found = list(re.finditer(AMOUNT, line))
-        if found:
-            return cents(found[-1]), index
-    return None
+    return re.sub(r"[A-Za-z]+|\d+", mask, invoice.norm(line))
 
 
 def analyse(lines: list[str], report: Report) -> None:
-    """An entry starts at a 'DD MMM' line; its description and amount are on that line or the next few."""
-    total = purchases = 0
     lines = [line.strip() for line in lines if line.strip()]
-    for line in lines:
-        report.shapes[shape(line)] += 1
-    i = 0
-    while i < len(lines):
-        if not DATED.match(lines[i]):
-            i += 1
-            continue
-        rest = DATE_PREFIX.sub("", lines[i])
-        block = [rest] if rest else []
-        j = i + 1
-        while entry_amount(block) is None and j < len(lines) and j <= i + BLOCK_LINES and not ends_block(lines[j]):
-            block.append(lines[j])
-            j += 1
-        result = entry_amount(block)
-        if result is None:
-            report.dated_without_amount += 1
-            report.unread[" / ".join(shape(line) for line in block) or "(só a data)"] += 1
-            i = j
-            continue
-        amount, at = result
-        body = CARD_PREFIX.sub("", " ".join(block[:at + 1]))
-        kind = classify(body, amount)
-        if kind == "compra" and any("=" in line for line in block):
-            kind = "internacional"
-        report.entries += 1
-        report.kinds[kind] += 1
-        total += amount
-        if kind in ("compra", "parcela", "internacional"):
-            purchases += amount
-        i = j
-
-    found = {name: summary_amount(lines, labels) for name, labels in SUMMARY.items()}
-    report.labels = [name for name, value in found.items() if value is not None]
-
-    def check(name: str, ok: bool | None) -> None:
+    report.shapes.update(shape(line) for line in lines)
+    entries, unread = invoice.scan(lines)
+    report.entries = len(entries)
+    report.dated_without_amount = len(unread)
+    for entry in entries:
+        report.kinds[entry.kind] += 1
+    report.unread.update(" ".join(shape(line) for line in block) for block in unread)
+    summary = invoice.read_summary(lines)
+    report.labels = [name for name, value in summary.items() if value is not None]
+    checks = invoice.reconcile(entries, summary)
+    names = ("fatura anterior + lançamentos = total a pagar", "compras = total de compras")
+    for name, ok in zip(names, checks):
         report.checks[name] = "não encontrado" if ok is None else ("confere" if ok else "não confere")
-
-    due, previous = found["total_due"], found["previous"]
-    check("fatura anterior + lançamentos = total a pagar",
-          None if due is None or previous is None else previous + total == due)
-    check("compras = total de compras", None if found["purchases"] is None else purchases == found["purchases"])
+    try:
+        _, _, report.closing_source = invoice.invoice_dates(lines)
+    except ValueError:
+        report.closing_source = None
 
 
 def open_pdf(path: Path, report: Report):
@@ -223,6 +133,9 @@ def render(report: Report, layout: bool = False) -> str:
     out.append("Rótulos de resumo encontrados: " + (", ".join(report.labels) or "nenhum"))
     out += [f"Total: {name}: {result}" for name, result in report.checks.items()]
     out += [f"ERRO: {error}" for error in report.errors]
+    if report.text_found:
+        out.append(f"Vencimento: encontrado; data de fechamento via: {report.closing_source}" if report.closing_source
+                   else "Vencimento: não encontrado (o pipeline poria a fatura em quarentena)")
     if report.unread:
         out.append("Lançamentos com data e sem valor (formato mascarado), com contagem:")
         out += [f"  {count:>3}x  {text}" for text, count in report.unread.most_common(20)]

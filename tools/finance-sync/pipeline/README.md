@@ -5,6 +5,8 @@ E-mail attachment â†’ **Bronze** (immutable bytes by sha256 + SQLite manifest) â
 ```powershell
 cd tools/finance-sync/pipeline
 python -m venv .venv; .venv\Scripts\python -m pip install -r requirements.txt
+$env:PYTHONPATH = (Get-Location).Path   # Spark workers import finsync from here
+.venv\Scripts\python -m pip install -r requirements-test.txt
 .venv\Scripts\python -m pytest -q
 .venv\Scripts\python -m finsync --config <config.json> run --eml-dir <folder of .eml>
 .venv\Scripts\python -m finsync --config <config.json> drop <file.csv> <binding_id>

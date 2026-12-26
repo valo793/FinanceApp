@@ -2,3 +2,5 @@ pyspark==4.3.0
 pyarrow==27.0.0
 jsonschema==4.26.0
 pytest
+pypdf==7.4.2
+cryptography==51.0.1

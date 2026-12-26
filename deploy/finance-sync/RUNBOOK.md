@@ -177,7 +177,7 @@ A conta dedicada recebe só os extratos. Na conta pessoal que recebe os e-mails 
 2. Pesquise com o remetente exato do banco e o anexo, por exemplo `from:(TROQUE_REMETENTE) has:attachment filename:csv`. Confira que a busca só traz extratos. Em **Criar filtro**, marque apenas **Encaminhar para** a conta dedicada. Filtros só valem para mensagens novas: um extrato antigo exige reenvio manual ou backfill deliberado.
 3. Na conta dedicada, crie o filtro `from:(TROQUE_REMETENTE) has:attachment filename:csv` com **Aplicar o marcador** igual ao `label:` de `mail.query`, **Pular a Caixa de entrada** e **Nunca enviar para spam**. Não crie outros filtros nem encaminhamentos a partir dela.
 4. No primeiro extrato encaminhado, confira na conta dedicada (Mostrar original) que o cabeçalho `From` continua o do banco. O `senders` de `routes` precisa bater com ele, e o `filename_pattern` com o nome real do anexo. Se o banco mudar de remetente ou de nome de arquivo, o lote vai para quarentena e o job sai com código 4: ajuste os dois filtros e a rota juntos.
-5. Se o extrato do banco vier no corpo da mensagem ou como link, não como anexo CSV, ele não entra: a fonte Gmail lê só anexos.
+5. A fonte Gmail lê anexos CSV ou PDF conforme o binding. Extratos no corpo da mensagem ou em links ficam fora do pipeline.
 
 Crie $S/pipeline.json. Use os UUIDs da conta e do usuário de staging no banco. Para o ensaio, importe apenas a fixture sintética e ajuste a rota para a mensagem e o nome do CSV selecionado. A busca Gmail deve filtrar label dedicada e anexo. Use JSON válido.
 
@@ -221,6 +221,20 @@ find "$FS/pipeline/gold" -maxdepth 1 -name '*.json' ! -name '*.report.json' -pri
 ~~~
 
 Espere “finance-sync: concluído” e um lote Gold. A fonte Gmail existente só lê partes de anexo com attachmentId. Um CSV entregue apenas no corpo da mensagem pode ficar ausente do Bronze. Repita o job. O total de lotes deve permanecer igual. O resumo mostra lotes Gold do ciclo, quarentenas durante o processamento e rejeições de anexos na entrada. O código 4 marca aviso se alguma dessas duas últimas contagens for positiva ou se não houver Gold recente. A idade usa a data de modificação do lote mais novo em /state/gold, excluindo relatórios. Ajuste FINANCE_SYNC_GOLD_MAX_AGE_HOURS (inteiro positivo, padrão 840) à cadência dos extratos. Inspecione status localmente, em sessão privada, se o total for zero. O adaptador Gmail usa o pipeline existente. O job termina na geração de Gold.
+
+### Binding de fatura de cartão
+
+Configure um binding separado com `institution: nubank`, `adapter: nubank_card_invoice_pdf`,
+`account_type: credit_card`, `binding_id` próprio e os IDs de titular e conta do cartão.
+A rota deve apontar para esse binding e casar com o remetente e o nome do anexo `.pdf`
+(`application/pdf`). Se houver `limits.extensions` ou `limits.mime_types` personalizados,
+inclua também os valores de PDF.
+
+Para faturas cifradas, configure `password_file` no binding com o caminho para um
+arquivo de segredo em UTF-8, modo `0600` e legível pelo usuário do pipeline.
+O caminho pode ser absoluto dentro do contêiner ou relativo ao arquivo de configuração
+principal. Guarde o segredo fora do Git e do diretório de estado e monte-o somente
+para leitura. O pipeline tenta a senha vazia primeiro e lê o arquivo quando necessário.
 
 ## 5. Habilitar import e publisher
 

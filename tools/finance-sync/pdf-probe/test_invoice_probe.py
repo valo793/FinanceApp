@@ -13,8 +13,9 @@ def test_synthetic_invoice_is_read_and_adds_up(tmp_path, capsys):
     assert "encargo_iof: 1" in out and "internacional: 1" in out and "compra: 4" in out
     assert "Total: fatura anterior + lançamentos = total a pagar: confere" in out
     assert "Total: compras = total de compras: confere" in out
+    assert "Vencimento: encontrado; data de fechamento via: fechamento" in out
     # Nothing from the document itself reaches the output.
-    for secret in ("Mercado", "Farmacia", "Loja", "R$", "189,90", "NOV", "titular"):
+    for secret in ("Mercado", "Farmacia", "Loja", "R$", "189,90", "DEZ", "JAN", "1234", "titular"):
         assert secret not in out
 
 

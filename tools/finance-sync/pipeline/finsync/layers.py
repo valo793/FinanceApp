@@ -18,16 +18,16 @@ import jsonschema
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from . import canonical, nubank
+from . import canonical, nubank, nubank_card
 from .canonical import Quarantine
 
 REPO = Path(__file__).resolve().parents[4]
 BATCH_SCHEMA = REPO / "docs" / "finance-sync" / "contracts" / "import-batch.v1.schema.json"
-ADAPTERS = {nubank.ADAPTER: nubank}
+ADAPTERS = {adapter.ADAPTER: adapter for adapter in (nubank, nubank_card)}
 
 ROW_FIELDS = "row_number INT, row_sha256 STRING, posted_date STRING, amount_minor LONG, external_id STRING, " \
              "description_raw STRING, description_normalized STRING"
-PARSED = f"error STRING, rows ARRAY<STRUCT<{ROW_FIELDS}>>"
+PARSED = f"error STRING, opening_balance_minor LONG, closing_balance_minor LONG, rows ARRAY<STRUCT<{ROW_FIELDS}>>"
 SILVER_SCHEMA = pa.schema([
     ("job_id", pa.string()), ("file_sha256", pa.string()), ("binding_id", pa.string()), ("account_id", pa.string()),
     ("row_number", pa.int32()), ("row_sha256", pa.string()), ("posted_date", pa.date32()),
@@ -58,9 +58,11 @@ def _parse_udf(adapter_name: str):
     adapter = ADAPTERS[adapter_name]
 
     @udf(returnType=PARSED)
-    def parse(content):
+    def parse(content, password_file):
         try:
-            return {"error": None, "rows": adapter.parse(bytes(content))}
+            if adapter_name == nubank_card.ADAPTER:
+                return adapter.parse(bytes(content), password_file)
+            return {"rows": adapter.parse(bytes(content))}
         except Quarantine as reason:
             return {"error": str(reason), "rows": None}
         except Exception as error:  # an adapter bug quarantines its file instead of failing every file of the run
@@ -83,18 +85,24 @@ def silver(spark, jobs: list[dict], silver_dir: Path) -> dict[str, str | None]:
     if not jobs:
         return {}
     meta = spark.createDataFrame(
-        [(j["job_id"], j["sha256"], j["binding"]["binding_id"], j["binding"]["account_id"], j["binding"]["adapter"]) for j in jobs],
-        "job_id STRING, file_sha256 STRING, binding_id STRING, account_id STRING, adapter STRING")
+        [(j["job_id"], j["sha256"], j["binding"]["binding_id"], j["binding"]["account_id"],
+          j["binding"]["adapter"], j["binding"].get("password_file")) for j in jobs],
+        "job_id STRING, file_sha256 STRING, binding_id STRING, account_id STRING, adapter STRING, password_file STRING")
     raw = (spark.read.format("binaryFile").load(sorted({str(j["path"]) for j in jobs}))
            .select(F.sha2("content", 256).alias("file_sha256"), "content"))
     joined = raw.join(meta, "file_sha256")
     outcome: dict[str, str | None] = {}
+    jobs_by_id = {job["job_id"]: job for job in jobs}
     frames = []
     for adapter_name in sorted({j["binding"]["adapter"] for j in jobs}):
-        parsed = joined.filter(F.col("adapter") == adapter_name).withColumn("parsed", _parse_udf(adapter_name)("content"))
+        parsed = joined.filter(F.col("adapter") == adapter_name).withColumn(
+            "parsed", _parse_udf(adapter_name)("content", "password_file"))
         parsed = parsed.select("job_id", "file_sha256", "binding_id", "account_id", "parsed.*").cache()
-        for row in parsed.filter(F.col("error").isNotNull()).select("job_id", "error").collect():
-            outcome[row.job_id] = row.error
+        for row in parsed.select("job_id", "error", "opening_balance_minor", "closing_balance_minor").collect():
+            if row.error is not None:
+                outcome[row.job_id] = row.error
+            if row.opening_balance_minor is not None:
+                jobs_by_id[row.job_id]["balances"] = (row.opening_balance_minor, row.closing_balance_minor)
         frames.append(parsed.filter(F.col("error").isNull())
                       .select("job_id", "file_sha256", "binding_id", "account_id", F.explode("rows").alias("r"))
                       .select("job_id", "file_sha256", "binding_id", "account_id", "r.row_number", "r.row_sha256",
@@ -139,14 +147,16 @@ def gold_rows(spark, silver_dir: Path, jobs: list[dict]) -> dict[str, list[dict]
 
 
 def build_batch(rows: list[dict], binding: dict, rules: dict, file_sha: str, generated_at: str,
-                message_ref: str | None, received_at: str | None) -> dict:
+                message_ref: str | None, received_at: str | None,
+                balances: tuple[int | None, int | None] = (None, None)) -> dict:
     adapter = ADAPTERS[binding["adapter"]]
     account_id = binding["account_id"]
+    own_counterparties = [] if adapter is nubank_card else rules["own_counterparties"]
     entries = []
     for r in rows:
         kind, counterparty, classification = canonical.classify(
             r["description_normalized"], r["amount_minor"], account_id,
-            {"own_counterparties": rules["own_counterparties"], "institution": adapter.RULES})
+            {"own_counterparties": own_counterparties, "institution": adapter.RULES})
         entries.append({
             "entry_id": r["entry_id"], "dedupe_key": r["dedupe_key"], "external_id": r["external_id"],
             "fingerprint": r["fingerprint"], "occurrence": r["occurrence"], "posted_date": r["posted_date"],
@@ -170,7 +180,7 @@ def build_batch(rows: list[dict], binding: dict, rules: dict, file_sha: str, gen
                    "file_sha256": file_sha, "binding_id": binding["binding_id"], "message_ref": message_ref,
                    "received_at": received_at},
         "statement": {"period_start": dates[0], "period_end": dates[-1], "period_source": "inferred_from_rows",
-                      "opening_balance_minor": None, "closing_balance_minor": None},
+                      "opening_balance_minor": balances[0], "closing_balance_minor": balances[1]},
         "entries": entries,
         "quality": {"rows_read": len(rows), "rows_accepted": len(entries), "rows_rejected": 0},
     })

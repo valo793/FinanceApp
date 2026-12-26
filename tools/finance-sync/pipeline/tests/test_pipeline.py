@@ -149,7 +149,7 @@ def test_mail_to_gold_idempotent_with_quarantine_and_reprocessing(tmp_path):
     assert reasons == {
         "nubank-conta-a-malformado.csv": "row 1: invalid date '31/02/2026'",   # format error, whole file
         "nubank-conta-a-outro.csv": "unknown header",
-        "nubank-conta-a-2026-12.pdf": "unexpected extension '.pdf'",          # stopped at Bronze
+        "nubank-conta-a-2026-12.pdf": "no binding for sender and file name",
         "nubank-conta-c-cafe.csv": "no binding for sender and file name",     # sender not configured
     }
     gold = {json.loads(t)["source"]["file_sha256"]: json.loads(t) for n, t in gold_files(cfg).items() if not n.endswith(".report.json")}
@@ -186,7 +186,7 @@ def test_mail_to_gold_idempotent_with_quarantine_and_reprocessing(tmp_path):
     assert status[canonical.sha256_hex(csv_bytes("sem-identificador-sobreposto.csv"))] == "gold"
     assert status[canonical.sha256_hex(csv_bytes("malformado.csv"))] == "quarantined"
     pdf = next(r for r in again["processed"] if r["sha256"] == canonical.sha256_hex(b"%PDF-1.7 synthetic"))
-    assert pdf["reason"] == "unexpected extension '.pdf'"  # checked again, still the wrong extension
+    assert pdf["reason"] == "no binding for sender and file name"
     after = by_status(cfg)
     assert len(after["gold"]) == 3 and len(after["quarantined"]) == 3
     batches_after = {n: t for n, t in gold_files(cfg).items() if n in snapshot}

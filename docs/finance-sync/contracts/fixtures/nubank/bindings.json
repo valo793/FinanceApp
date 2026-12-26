@@ -2,7 +2,8 @@
   "comment": "Synthetic account bindings and adapter rules. Real bindings live outside Git, in the server config.",
   "bindings": [
     { "binding_id": "nubank-conta-a", "institution": "nubank", "adapter": "nubank_account_csv", "owner_user_id": "00000000-0000-4000-8000-0000000000a1", "account_id": "11111111-1111-4111-8111-111111111111", "account_type": "checking" },
-    { "binding_id": "nubank-conta-c", "institution": "nubank", "adapter": "nubank_account_csv", "owner_user_id": "00000000-0000-4000-8000-0000000000a1", "account_id": "33333333-3333-4333-8333-333333333333", "account_type": "checking" }
+    { "binding_id": "nubank-conta-c", "institution": "nubank", "adapter": "nubank_account_csv", "owner_user_id": "00000000-0000-4000-8000-0000000000a1", "account_id": "33333333-3333-4333-8333-333333333333", "account_type": "checking" },
+    { "binding_id": "nubank-cartao-sintetico", "institution": "nubank", "adapter": "nubank_card_invoice_pdf", "owner_user_id": "00000000-0000-4000-8000-0000000000a1", "account_id": "55555555-5555-4555-8555-555555555555", "account_type": "credit_card" }
   ],
   "own_counterparties": [
     { "rule_id": "own.banco_ficticio", "prefix": "transferencia enviada pelo pix - titular ficticio - banco ficticio", "account_id": "22222222-2222-4222-8222-222222222222" },

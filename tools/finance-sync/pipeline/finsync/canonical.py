@@ -52,7 +52,8 @@ def classify(desc_norm: str, amount_minor: int, account_id: str, rules: dict) ->
         if desc_norm.startswith(rule["prefix"]) and rule["account_id"] != account_id:
             return "transfer_internal", rule["account_id"], {"method": "rule", "rule_id": rule["rule_id"]}
     for rule in rules["institution"]:
-        if desc_norm.startswith(rule["prefix"]) and sign == rule["sign"]:
+        matches = rule["contains"] in desc_norm if "contains" in rule else desc_norm.startswith(rule["prefix"])
+        if matches and sign == rule["sign"]:
             return rule["kind"], None, {"method": "rule", "rule_id": rule["rule_id"]}
     return ("income" if sign > 0 else "expense"), None, {"method": "default", "rule_id": None}
 

@@ -20,15 +20,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from . import layers
+from . import layers, nubank, nubank_card
 from .bronze import Bronze, run_lock
 from .canonical import Quarantine, sha256_hex
 from .mail import Attachment, MailAuthError, MailSource, MailUnavailable, Message
 
 DEFAULT_LIMITS = {
     "max_bytes": 5 * 1024 * 1024,
-    "extensions": [".csv"],
-    "mime_types": ["text/csv", "text/plain", "application/csv", "application/vnd.ms-excel", "application/octet-stream"],
+    "extensions": [".csv", ".pdf"],
+    "mime_types": ["text/csv", "text/plain", "application/csv", "application/vnd.ms-excel", "application/octet-stream",
+                   "application/pdf"],
 }
 
 
@@ -39,6 +40,9 @@ def load_config(path: Path) -> dict:
         cfg.setdefault("bindings", rules["bindings"])
         cfg.setdefault("own_counterparties", rules["own_counterparties"])
     cfg["root"] = str((path.parent / cfg.get("root", "state")).resolve())
+    for binding in cfg["bindings"]:
+        if binding.get("password_file"):
+            binding["password_file"] = str((path.parent / binding["password_file"]).absolute())
     return cfg
 
 
@@ -89,7 +93,8 @@ class Pipeline:
             raise KeyError(binding_id)
         content = path.read_bytes()
         key = f"drop:{sha256_hex(f'{sha256_hex(content)}|{binding_id}')}"
-        message = Message(key, "", "", 0, (Attachment(path.name, "text/csv", content),))
+        mime = "application/pdf" if path.suffix.lower() == ".pdf" else "text/csv"
+        message = Message(key, "", "", 0, (Attachment(path.name, mime, content),))
         with run_lock(self.root):
             bronze = Bronze(self.root)
             try:
@@ -149,9 +154,11 @@ class Pipeline:
             return f"too large ({size} bytes)"
         if not size:
             return "empty attachment"
-        if os.path.splitext(filename.lower())[1] not in self.limits["extensions"]:
+        extension = os.path.splitext(filename.lower())[1]
+        if extension not in self.limits["extensions"]:
             return f"unexpected extension {os.path.splitext(filename)[1]!r}"
-        if mime_type.split(";")[0].strip().lower() not in self.limits["mime_types"]:
+        mime = mime_type.split(";")[0].strip().lower()
+        if mime not in self.limits["mime_types"] or (extension == ".pdf") != (mime == "application/pdf"):
             return f"unexpected mime type {mime_type!r}"
         return None
 
@@ -178,6 +185,7 @@ class Pipeline:
                            else self._route(delivery["sender"], delivery["filename"]))
                 if binding is None:
                     raise Quarantine(f"unknown binding {delivery['binding_id']}")
+                self._check_binding(binding, delivery["filename"])
             except Quarantine as reason:
                 bronze.set_delivery(delivery, status="quarantined", reason=str(reason))
                 results.append({"sha256": delivery["sha256"], "filename": delivery["filename"],
@@ -186,14 +194,30 @@ class Pipeline:
             bronze.route(delivery, binding["binding_id"])
         return results
 
+    @staticmethod
+    def _check_binding(binding: dict, filename: str) -> None:
+        extension = Path(filename).suffix.lower()
+        if binding["adapter"] == nubank_card.ADAPTER:
+            if extension != ".pdf":
+                raise Quarantine("PDF binding requires .pdf")
+            if binding["account_type"] != "credit_card":
+                raise Quarantine("PDF binding requires credit_card")
+        elif binding["adapter"] == nubank.ADAPTER and extension == ".pdf":
+            raise Quarantine("CSV binding requires CSV")
+
     def _process(self, bronze: Bronze) -> list[dict]:
         results = self._route_pending(bronze)
         jobs = []
         for row in bronze.jobs("pending"):
             binding = self.bindings.get(row["binding_id"])
-            reason = (f"unknown binding {row['binding_id']}" if binding is None
-                      else f"no adapter {binding['adapter']}" if binding["adapter"] not in layers.ADAPTERS else None)
-            if reason:
+            try:
+                if binding is None:
+                    raise Quarantine(f"unknown binding {row['binding_id']}")
+                if binding["adapter"] not in layers.ADAPTERS:
+                    raise Quarantine(f"no adapter {binding['adapter']}")
+                self._check_binding(binding, row["filename"])
+            except Quarantine as error:
+                reason = str(error)
                 bronze.set_job(row["sha256"], row["binding_id"], status="quarantined", reason=reason)
                 results.append({"sha256": row["sha256"], "binding_id": row["binding_id"], "status": "quarantined", "reason": reason})
                 continue
@@ -233,7 +257,8 @@ class Pipeline:
         batch = layers.build_batch(
             rows, job["binding"], self.cfg, job["sha256"], self.clock(),
             message["message_ref"] if from_mail else None,
-            utc_iso(message["internal_date_ms"]) if from_mail else None)
+            utc_iso(message["internal_date_ms"]) if from_mail else None,
+            job.get("balances", (None, None)))
         target = gold_dir / f"{batch['idempotency_key']}.json"
         if target.exists():
             return json.loads(target.read_text(encoding="utf-8"))  # written once; a rerun never changes it
