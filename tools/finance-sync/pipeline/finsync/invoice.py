@@ -162,14 +162,16 @@ def invoice_dates(lines: list[str]) -> tuple[date, date, str]:
         rf"\bperiodo vigente\s*:?\s*(?:de\s+)?\d{{2}}\s+(?:{MONTHS})\b(?:\s+\d{{4}})?"
         rf"\s+(?:a|ate)\s+{short_date.pattern}", re.IGNORECASE,
     )
+    # This invoice's closing date. "Fechamento da próxima fatura" is the next one and is never used; a candidate
+    # after the due date is skipped, not fatal.
+    current = [line for line in normalized if "proxima fatura" not in line]
     for source, match in (
-        ("fechamento", labeled_date(normalized, "fechamento", short_date)),
-        ("período vigente", period_end.search(" ".join(normalized))),
-        ("emissão", labeled_date(normalized, "emissao", short_date)),
+        ("período vigente", period_end.search(" ".join(current))),
+        ("fechamento", labeled_date(current, "fechamento", short_date)),
+        ("emissão", labeled_date(current, "emissao", short_date)),
     ):
         if match:
             closing = as_date(match, int(match["year"])) if match["year"] else on_or_before(match, due)
-            if closing > due:
-                raise ValueError("invalid closing date")
-            return due, closing, source
+            if closing <= due:
+                return due, closing, source
     return due, due, "vencimento"

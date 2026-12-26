@@ -137,3 +137,16 @@ def test_closing_date_sources(label, expected_date, source):
     assert due.isoformat() == "2027-01-05"
     assert closing.isoformat() == expected_date
     assert closing_source == source
+
+
+def test_real_layout_ignores_next_invoice_closing():
+    from finsync import invoice
+
+    lines = [
+        "FATURA 02 JAN 2027 EMISSÃO E ENVIO 02 JAN 2027",
+        "Data de vencimento: 09 JAN 2027",
+        "Período vigente: 02 DEZ a 02 JAN",
+        "Fechamento da próxima fatura 02 FEV 2027",
+    ]
+    due, closing, source = invoice.invoice_dates(lines)
+    assert (due.isoformat(), closing.isoformat(), source) == ("2027-01-09", "2027-01-02", "período vigente")
