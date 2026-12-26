@@ -9,7 +9,9 @@ RUN dotnet restore src/FinanceApp.Worker/FinanceApp.Worker.csproj \
 
 FROM ${RUNTIME_IMAGE} AS runtime
 USER root
-RUN tdnf install -y git openssh-clients \
+# The base image can lag behind Azure Linux security fixes; the release scan fails on any fixable CVE.
+RUN tdnf upgrade -y \
+    && tdnf install -y git openssh-clients \
     && tdnf clean all
 WORKDIR /app
 COPY --from=build /out .
