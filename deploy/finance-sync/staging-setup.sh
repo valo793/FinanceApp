@@ -63,6 +63,12 @@ prepare() {
     printf '%s\n' "$previous" > "$FS/current.anterior"
     install -d -m 0700 -o "$APP_UID" -g "$APP_UID" "$FS/publisher"
     install -d -m 0700 -o 10001 -g 10001 "$FS/pipeline"
+    # The Worker mounts pipeline/gold: create it first, or Docker makes it as root and the pipeline
+    # cannot write. Read access for the Worker follows IMPORTACAO-AUTOMATICA.md.
+    command -v setfacl >/dev/null || fail 'setfacl ausente na VM (pacote acl)'
+    install -d -m 0700 -o 10001 -g 10001 "$FS/pipeline/gold"
+    setfacl -m "u:$APP_UID:r-x,o::---" "$FS/pipeline/gold"
+    setfacl -m "d:u::rwx,d:u:$APP_UID:r--,d:g::---,d:m::r--,d:o::---" "$FS/pipeline/gold"
     docker pull -q "$API" >/dev/null
     docker pull -q "$WORKER" >/dev/null
     [[ $(docker run --rm --entrypoint id "$WORKER" -u) == "$APP_UID" ]] || fail "o Worker não roda com UID $APP_UID"
