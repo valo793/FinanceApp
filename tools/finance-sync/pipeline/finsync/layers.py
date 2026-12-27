@@ -119,7 +119,8 @@ def silver(spark, jobs: list[dict], silver_dir: Path) -> dict[str, str | None]:
         target = silver_path(silver_dir, job)
         target.parent.mkdir(parents=True, exist_ok=True)
         temp = target.with_suffix(".parquet.tmp")
-        pq.write_table(rows, temp)
+        # Uncompressed: Spark's Snappy reader loads a native library from /tmp, which is noexec in the container.
+        pq.write_table(rows, temp, compression="none")
         os.replace(temp, target)
         outcome[job["job_id"]] = None if rows.num_rows else "no rows"
     return outcome

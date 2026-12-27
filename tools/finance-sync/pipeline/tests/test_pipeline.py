@@ -124,6 +124,9 @@ def test_manual_drop_gold_equals_contract_fixture(tmp_path):
     assert oracle.batch_errors(json.loads(text)) == []
     silver = list((Path(cfg["root"]) / "silver").glob("file_sha256=*/job=*/part-0.parquet"))
     assert len(silver) == 1
+    import pyarrow.parquet as pq
+    # Snappy makes Spark load a native library from /tmp, which is noexec in the container.
+    assert pq.ParquetFile(silver[0]).metadata.row_group(0).column(0).compression == "UNCOMPRESSED"
 
 
 # ---- Spark: the e-mail scenarios of the gate ------------------------------------------------------
