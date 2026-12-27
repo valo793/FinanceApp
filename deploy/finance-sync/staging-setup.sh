@@ -4,7 +4,7 @@
 #   subir    RELEASE_JSON             -> deploy key check, backup, migrations, API and Worker (section 3)
 #   configurar RELEASE_JSON GMAIL_JSON -> Gmail token, staging user and accounts, pipeline.json (section 4)
 #   backup   RELEASE_JSON             -> full copy as in "Backup recorrente" (section 6)
-#   ensaiar  RELEASE_JSON [BACKUP]    -> restore that copy into an isolated project and check it (section 8, no prompts)
+#   ensaiar  RELEASE_JSON [BACKUP]    -> restore that copy into an isolated project and check it (section 8)
 # Prints only checks: no secret is written to the terminal. Production (project financeapp) is not touched.
 set -Eeuo pipefail
 umask 077
@@ -512,14 +512,16 @@ SQL
 
     rc up -d --no-build --no-deps --wait api >/dev/null 2>&1 || fail 'a API do ensaio não subiu'
     rc exec -T api curl -fsS http://127.0.0.1:8080/health >/dev/null || fail 'health da API do ensaio'
-    # A throwaway user that exists only in the rehearsal database (RUNBOOK: recreate a user locally).
-    local body response before after
-    body=$(python3 -c 'import json, secrets
-print(json.dumps({"email": f"ensaio-{secrets.token_hex(4)}@staging.local", "password": secrets.token_urlsafe(24), "deviceName": "finance-sync-restore"}))')
+    local email password body response before after
+    read -r -p 'E-mail do usuário de teste do staging: ' email
+    read -rs -p 'Senha dele (não aparece na tela): ' password; echo
+    body=$(EMAIL=$email PASSWORD=$password python3 -c 'import json, os
+print(json.dumps({"email": os.environ["EMAIL"], "password": os.environ["PASSWORD"], "deviceName": "finance-sync-restore"}))')
+    unset password
     CF=rc
-    response=$(printf '%s' "$body" | api_post /api/v1/auth/register)
+    response=$(printf '%s' "$body" | api_post /api/v1/auth/login)
     unset body
-    [[ $(status_of "$response") == 200 ]] || fail "cadastro na API restaurada recusado (HTTP $(status_of "$response")): $(problem "$response")"
+    [[ $(status_of "$response") == 200 ]] || fail "login na API restaurada recusado (HTTP $(status_of "$response")): $(problem "$response")"
     body_of "$response" | json_get '["accessToken"]' | sed 's/^/Authorization: Bearer /' |
         rc exec -T api sh -ec 'umask 077; cat > /tmp/finsync-auth'
     unset response
@@ -531,7 +533,7 @@ print(json.dumps({"email": f"ensaio-{secrets.token_hex(4)}@staging.local", "pass
     [[ $(status_of "$response") == 201 ]] || fail "escrita no banco restaurado recusada: $(problem "$response")"
     after=$(body_of "$(api_get /api/v1/accounts)" | python3 -c 'import json, sys; print(len(json.load(sys.stdin)))')
     (( after == before + 1 )) || fail 'a escrita não apareceu na leitura seguinte'
-    ok "API restaurada: health, usuário temporário com token assinado pela chave JWT restaurada, leitura ($before conta) e uma escrita no banco do ensaio"
+    ok "API restaurada: health, login com o JWT restaurado, leitura ($before contas) e uma escrita no banco do ensaio"
     echo
     echo 'Seção 8 PASS com a cópia de staging.'
 }
