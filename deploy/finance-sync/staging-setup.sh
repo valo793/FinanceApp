@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
-# Finance Sync staging: RUNBOOK sections 1 to 4 in three phases, run as root on the VM.
+# Finance Sync staging: RUNBOOK sections 1 to 4 and the backup rehearsal, run as root on the VM.
 #   preparar RELEASE_JSON OWNER/REPO  -> staging folder, env, pipeline image, keys (sections 1 and 2)
 #   subir    RELEASE_JSON             -> deploy key check, backup, migrations, API and Worker (section 3)
 #   configurar RELEASE_JSON GMAIL_JSON -> Gmail token, staging user and accounts, pipeline.json (section 4)
+#   backup   RELEASE_JSON             -> full copy as in "Backup recorrente" (section 6)
+#   ensaiar  RELEASE_JSON [BACKUP]    -> restore that copy into an isolated project and check it (section 8)
 # Prints only checks: no secret is written to the terminal. Production (project financeapp) is not touched.
 set -Eeuo pipefail
 umask 077
 
 fail() { echo "FALHA: $*" >&2; exit 1; }
 ok() { echo "OK    $*"; }
-usage() { echo 'Uso: staging-setup.sh preparar RELEASE_JSON OWNER/REPO | subir RELEASE_JSON | configurar RELEASE_JSON GMAIL_NOVO_JSON' >&2; exit 2; }
+usage() { echo 'Uso: staging-setup.sh preparar RELEASE_JSON OWNER/REPO | subir RELEASE_JSON | configurar RELEASE_JSON GMAIL_NOVO_JSON | backup RELEASE_JSON | ensaiar RELEASE_JSON [BACKUP]' >&2; exit 2; }
 
 phase=${1:-}
-[[ $phase == preparar || $phase == subir || $phase == configurar ]] || usage
+[[ $phase =~ ^(preparar|subir|configurar|backup|ensaiar)$ ]] || usage
 meta=${2:-}
 [[ $(id -u) == 0 ]] || fail 'rode com sudo'
 [[ -f $meta ]] || usage
@@ -217,15 +219,16 @@ start() {
     echo "Seções 1 a 3 PASS. Para os próximos comandos: source $FS/compose.sh"
 }
 
+# CF picks the Compose function: dc for staging, rc for the restore rehearsal.
 api_get() {
-    dc exec -T api curl -sS -H @/tmp/finsync-auth -w '\n%{http_code}' "http://127.0.0.1:8080$1" < /dev/null
+    "${CF:-dc}" exec -T api curl -sS -H @/tmp/finsync-auth -w '\n%{http_code}' "http://127.0.0.1:8080$1" < /dev/null
 }
 
 # Reads a JSON body on stdin; uses the token header once it exists.
 api_post() {
     local auth=()
     [[ ${2:-} == auth ]] && auth=(-H @/tmp/finsync-auth)
-    dc exec -T api curl -sS -X POST -H 'Content-Type: application/json' "${auth[@]}" \
+    "${CF:-dc}" exec -T api curl -sS -X POST -H 'Content-Type: application/json' "${auth[@]}" \
         --data-binary @- -w '\n%{http_code}' "http://127.0.0.1:8080$1"
 }
 
@@ -349,8 +352,196 @@ PY
     echo "Na caixa dedicada, aplique o marcador $label aos dois."
 }
 
+# Section 6, "Backup recorrente", for the staging folder (staging has no timer to pause).
+backup() {
+    [[ -f $FS/compose.sh && -s $FS/pipeline/state.sqlite ]] || fail 'staging incompleto: rode as fases anteriores e o pipeline'
+    # shellcheck source=/dev/null
+    source "$FS/compose.sh"
+    exec 9>"$FS/job.lock"
+    flock 9
+    ok 'lock do pipeline obtido: nenhum job roda durante a cópia'
+    "${COMPOSE_SYNC[@]}" stop api worker >/dev/null 2>&1 || fail 'não consegui parar API e Worker'
+    bundle=  # global: the EXIT trap runs after this function returns
+    trap '[[ -n $bundle ]] && rm -rf -- "$bundle"; "${COMPOSE_SYNC[@]}" up -d --no-build --no-deps --wait api worker >/dev/null 2>&1 && echo "OK    API e Worker de volta" || echo "FALHA: suba API e Worker com: dc up -d --no-build --no-deps --wait api worker" >&2' EXIT
+    ok 'API e Worker parados: nenhuma escrita no banco durante a cópia'
+
+    local backup
+    backup="$SHARED/backups/finance-sync/$(basename "$FS")/$(date -u +%Y%m%dT%H%M%SZ)"
+    install -d -m 0700 "$(dirname "$backup")"
+    mkdir -m 0700 "$backup"
+    bundle=$(mktemp -d)
+    install -d -m 0700 "$bundle/base-secrets" "$bundle/compose-files"
+    cp -pL -- "$ENV" "$bundle/deploy.env"
+    cp -p -- "$FS/pipeline-image.id" "$FS/current.anterior" "$bundle/"
+    declare -p COMPOSE_SYNC > "$bundle/compose.sh"
+    git -c safe.directory="$REL" -C "$REL" rev-parse HEAD > "$bundle/release.sha"
+    local i n=0 file number
+    for ((i = 0; i < ${#COMPOSE_SYNC[@]}; i++)); do
+        if [[ ${COMPOSE_SYNC[i]} == -f ]]; then
+            file=${COMPOSE_SYNC[i + 1]}
+            printf '%s\n' "$file" >> "$bundle/compose-files/origens.txt"
+            printf -v number '%03d' "$((++n))"
+            cp -pL -- "$file" "$bundle/compose-files/$number.yml"
+        fi
+    done
+    (( n == 3 )) || fail "esperava 3 arquivos Compose no COMPOSE_SYNC, achei $n"
+
+    "${COMPOSE_SYNC[@]}" config --format json | python3 -c 'import json, sys; secrets = json.load(sys.stdin)["secrets"]
+for name in ("db_connection", "jwt_signing_key", "postgres_password"):
+    print(secrets[name]["file"])' > "$bundle/base-secrets/origens.txt"
+    local base_paths base_names=(db_connection jwt_signing_key postgres_password)
+    mapfile -t base_paths < "$bundle/base-secrets/origens.txt"
+    (( ${#base_paths[@]} == 3 )) || fail 'não achei os três segredos base no Compose'
+    for i in "${!base_names[@]}"; do
+        cp -pL -- "${base_paths[i]}" "$bundle/base-secrets/${base_names[i]}"
+    done
+
+    local kid secret
+    kid=$(sed -n 's/^FINANCE_SYNC_KID=//p' "$bundle/deploy.env")
+    [[ $kid =~ ^cipher-[0-9a-f]{16}$ ]] || fail 'FINANCE_SYNC_KID ausente ou inválido no deploy.env'
+    cmp -s "$S/$kid.key" "$S/cipher.key" || fail 'cipher.key não é a chave do kid ativo'
+    for secret in pipeline.json gmail.json pseudonym.key deploy_ed25519 known_hosts; do
+        [[ -s $S/$secret ]] || fail "falta $secret em secrets"
+    done
+    ok "pacote privado montado: env, Compose (3 arquivos), segredos base, kid $kid"
+
+    "${COMPOSE_SYNC[@]}" exec -T postgres sh -ec 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$backup/db.dump"
+    [[ -s $backup/db.dump ]] || fail 'dump vazio'
+    "${COMPOSE_SYNC[@]}" exec -T postgres pg_restore -l < "$backup/db.dump" > "$backup/db.toc"
+    "${COMPOSE_SYNC[@]}" exec -T postgres sh -ec 'psql -XAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "$POSTGRES_DB"' \
+        > "$backup/db.check" <<'SQL'
+SELECT count(*) FROM import_batches;
+SELECT count(*) FROM import_entries;
+SELECT "UserId", "Revision", "PublishedRevision" FROM sync_state ORDER BY "UserId";
+SQL
+    tar --numeric-owner -cpf "$backup/private.tar" -C "$bundle" . -C "$FS" secrets pipeline publisher
+    (cd "$backup" && sha256sum db.dump db.check private.tar > SHA256SUMS)
+    ok "banco: $(sed -n 1p "$backup/db.check") lotes, $(sed -n 2p "$backup/db.check") lançamentos importados; revisão $(sed -n 3p "$backup/db.check" | cut -d'|' -f2-3 | tr '|' '/') (atual/publicada)"
+    ok "backup completo em $backup"
+    echo
+    echo "Próximo: sudo bash $0 ensaiar $meta $backup"
+}
+
+# Section 8 with the staging copy: new Compose project, empty database, throwaway folder; flags off, no Worker.
+rehearse() {
+    local backup=${1:-}
+    [[ -n $backup ]] || backup=$(ls -1d "$SHARED/backups/finance-sync/$(basename "$FS")"/*/ 2>/dev/null | tail -n 1)
+    backup=${backup%/}
+    [[ -f $backup/SHA256SUMS && -f $backup/private.tar ]] || fail 'não achei um backup completo: rode a fase backup'
+    (cd "$backup" && sha256sum --quiet -c SHA256SUMS) || fail 'o manifesto SHA256SUMS não confere'
+    ok "manifesto do backup confere ($(basename "$backup"))"
+
+    RESTORE=$(mktemp -d "$SHARED/finance-sync-restore.XXXXXXXX")
+    PROJECT=$(basename "$RESTORE" | tr '[:upper:].' '[:lower:]-')
+    rc() { docker compose -p "$PROJECT" --env-file "$RESTORE/deploy.env" -f "$REL/deploy/docker-compose.yml" \
+        -f "$RESTORE/compose-files/002.yml" -f "$RESTORE/compose-files/003.yml" -f "$RESTORE/isolamento.override.yml" "$@"; }
+    trap 'rc exec -T api rm -f /tmp/finsync-auth >/dev/null 2>&1; rc down -v --remove-orphans >/dev/null 2>&1; rm -rf -- "$RESTORE"; echo "OK    ensaio desmontado: projeto, volume e pasta temporária apagados (o backup fica)"' EXIT
+
+    local toc=$RESTORE/private.toc entry
+    tar -tf "$backup/private.tar" > "$toc"
+    ! grep -Eq '^/|(^|/)\.\.(/|$)' "$toc" || fail 'o arquivo tem caminho absoluto ou ..'
+    for entry in ./deploy.env ./compose.sh ./release.sha ./compose-files/origens.txt ./compose-files/001.yml \
+        ./compose-files/002.yml ./compose-files/003.yml ./base-secrets/db_connection ./base-secrets/jwt_signing_key \
+        ./base-secrets/postgres_password secrets/cipher.key pipeline/state.sqlite publisher/; do
+        grep -qxF -- "$entry" "$toc" || fail "falta $entry na cópia"
+    done
+    ok 'cópia com env, compose.sh, release.sha, 3 Compose em ordem, 3 segredos base, secrets, pipeline e publisher'
+
+    tar --numeric-owner -C "$RESTORE" -xpf "$backup/private.tar" || fail 'extração'
+    tar --numeric-owner -C "$RESTORE" -dpf "$backup/private.tar" >/dev/null || fail 'os arquivos extraídos diferem da cópia'
+    local kid
+    kid=$(sed -n 's/^FINANCE_SYNC_KID=//p' "$RESTORE/deploy.env")
+    [[ $kid =~ ^cipher-[0-9a-f]{16}$ ]] || fail 'kid inválido no env restaurado'
+    cmp -s "$RESTORE/secrets/$kid.key" "$RESTORE/secrets/cipher.key" || fail 'o par kid/cipher.key não confere'
+    python3 - "$RESTORE/pipeline/state.sqlite" <<'PY' || fail 'state.sqlite restaurado não está íntegro'
+import sqlite3, sys
+from pathlib import Path
+with sqlite3.connect(Path(sys.argv[1]).as_uri() + "?mode=ro", uri=True) as db:
+    sys.exit(0 if db.execute("PRAGMA integrity_check").fetchall() == [("ok",)] else 1)
+PY
+    [[ $(stat -c %u "$RESTORE/secrets/cipher.key") == "$APP_UID" && $(stat -c %u "$RESTORE/pipeline") == 10001 ]] \
+        || fail 'donos não preservados na extração'
+    ok 'extração idêntica à cópia, donos e modos preservados, par do kid íntegro, SQLite íntegro'
+
+    [[ $(cat "$RESTORE/release.sha") == "$SHA" ]] || fail "o backup é do release $(cut -c1-7 "$RESTORE/release.sha"): use o release.json dele"
+    cmp -s "$RESTORE/compose-files/001.yml" "$REL/deploy/docker-compose.yml" || fail 'o Compose base difere do checkout do release'
+    cmp -s "$RESTORE/compose-files/003.yml" "$REL/deploy/finance-sync/finance-sync.override.yml" || fail 'o override do Finance Sync difere do checkout'
+    cat > "$RESTORE/isolamento.override.yml" <<'YAML'
+services:
+  api:
+    ports: !reset []
+  postgres:
+    ports: !reset []
+YAML
+    # Everything points at the throwaway copy. Automatic import is off too (the RUNBOOK block predates it).
+    export FINANCE_SYNC_HOME=$RESTORE
+    export FINANCE_SYNC_IMPORT_ENABLED=false FINANCE_SYNC_AUTO_IMPORT_ENABLED=false FINANCE_SYNC_PUBLISHER_ENABLED=false
+    export DB_CONNECTION_SECRET_FILE=$RESTORE/base-secrets/db_connection
+    export JWT_SIGNING_KEY_SECRET_FILE=$RESTORE/base-secrets/jwt_signing_key
+    export POSTGRES_PASSWORD_SECRET_FILE=$RESTORE/base-secrets/postgres_password
+    rc config --format json 2>/dev/null | RESTORE=$RESTORE PROJECT=$PROJECT python3 -c '
+import json, os, sys
+cfg, root, project = json.load(sys.stdin), os.environ["RESTORE"], os.environ["PROJECT"]
+bad = []
+for name, svc in cfg["services"].items():
+    if svc.get("ports"): bad.append(f"porta publicada em {name}")
+    for vol in svc.get("volumes", []):
+        if vol.get("type") == "bind" and not vol["source"].startswith(root): bad.append(f"mount fora do ensaio em {name}")
+for name, sec in cfg.get("secrets", {}).items():
+    if not sec.get("file", "").startswith(root): bad.append(f"segredo {name} fora do ensaio")
+for name, vol in cfg.get("volumes", {}).items():
+    if not vol.get("name", "").startswith(project + "_"): bad.append(f"volume {name} compartilhado")
+env = {k: v for s in ("api", "worker") for k, v in cfg["services"][s]["environment"].items()}
+for flag in ("FinanceSync__Import__Enabled", "FinanceSync__Import__Auto__Enabled", "FinanceSync__Publisher__Enabled"):
+    if env.get(flag) != "false": bad.append(f"{flag} ligado")
+print("\n".join(bad)); sys.exit(1 if bad else 0)' || fail 'o Compose do ensaio não está isolado (veja as linhas acima)'
+    ok "projeto $PROJECT isolado: volumes, mounts e segredos só da cópia, sem portas, import, auto import e publicação desligados"
+
+    rc up -d --wait postgres >/dev/null 2>&1 || fail 'o PostgreSQL do ensaio não subiu'
+    rc exec -T postgres sh -ec \
+        'pg_restore --exit-on-error --single-transaction --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+        < "$backup/db.dump" || fail 'pg_restore'
+    rc exec -T postgres sh -ec 'psql -XAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "$POSTGRES_DB"' \
+        > "$RESTORE/db.check" <<'SQL'
+SELECT count(*) FROM import_batches;
+SELECT count(*) FROM import_entries;
+SELECT "UserId", "Revision", "PublishedRevision" FROM sync_state ORDER BY "UserId";
+SQL
+    cmp -s "$backup/db.check" "$RESTORE/db.check" || fail 'totais e revisões restaurados diferem da cópia'
+    ok 'banco restaurado num volume novo: mesmos totais de lotes e lançamentos e mesmas revisões'
+
+    rc up -d --no-build --no-deps --wait api >/dev/null 2>&1 || fail 'a API do ensaio não subiu'
+    rc exec -T api curl -fsS http://127.0.0.1:8080/health >/dev/null || fail 'health da API do ensaio'
+    local email password body response before after
+    read -r -p 'E-mail do usuário de teste do staging: ' email
+    read -rs -p 'Senha dele (não aparece na tela): ' password; echo
+    body=$(EMAIL=$email PASSWORD=$password python3 -c 'import json, os
+print(json.dumps({"email": os.environ["EMAIL"], "password": os.environ["PASSWORD"], "deviceName": "finance-sync-restore"}))')
+    unset password
+    CF=rc
+    response=$(printf '%s' "$body" | api_post /api/v1/auth/login)
+    unset body
+    [[ $(status_of "$response") == 200 ]] || fail "login na API restaurada recusado (HTTP $(status_of "$response")): $(problem "$response")"
+    body_of "$response" | json_get '["accessToken"]' | sed 's/^/Authorization: Bearer /' |
+        rc exec -T api sh -ec 'umask 077; cat > /tmp/finsync-auth'
+    unset response
+    response=$(api_get /api/v1/accounts)
+    [[ $(status_of "$response") == 200 ]] || fail 'leitura autenticada das contas'
+    before=$(body_of "$response" | python3 -c 'import json, sys; print(len(json.load(sys.stdin)))')
+    response=$(printf '%s' '{"name":"Ensaio restauracao","accountType":"checking","currencyCode":"BRL","openingBalance":0,"includeInNetWorth":false,"isManual":true}' |
+        api_post /api/v1/accounts auth)
+    [[ $(status_of "$response") == 201 ]] || fail "escrita no banco restaurado recusada: $(problem "$response")"
+    after=$(body_of "$(api_get /api/v1/accounts)" | python3 -c 'import json, sys; print(len(json.load(sys.stdin)))')
+    (( after == before + 1 )) || fail 'a escrita não apareceu na leitura seguinte'
+    ok "API restaurada: health, login com o JWT restaurado, leitura ($before contas) e uma escrita no banco do ensaio"
+    echo
+    echo 'Seção 8 PASS com a cópia de staging.'
+}
+
 case $phase in
     preparar) prepare "${3:-}" ;;
     subir) start ;;
     configurar) configure "${3:-}" ;;
+    backup) backup ;;
+    ensaiar) rehearse "${3:-}" ;;
 esac

@@ -423,7 +423,7 @@ done
 exec 9>"$fs/job.lock"
 flock 9
 source "$fs/compose.anterior.sh"
-export FINANCE_SYNC_IMPORT_ENABLED=false FINANCE_SYNC_PUBLISHER_ENABLED=false
+export FINANCE_SYNC_IMPORT_ENABLED=false FINANCE_SYNC_AUTO_IMPORT_ENABLED=false FINANCE_SYNC_PUBLISHER_ENABLED=false
 "${COMPOSE_SYNC[@]}" config --quiet
 "${COMPOSE_SYNC[@]}" pull api worker
 "${COMPOSE_SYNC[@]}" up -d --no-build --no-deps --wait api worker
@@ -480,7 +480,7 @@ Monte o Compose de restauração. Confirme o checkout de release.sha e use o Com
 REL=TROQUE_CHECKOUT_DO_SHA_DO_BACKUP
 test "$(git -C "$REL" rev-parse HEAD)" = "$(cat "$RESTORE/release.sha")" || exit 1
 export FINANCE_SYNC_HOME="$RESTORE"
-export FINANCE_SYNC_IMPORT_ENABLED=false FINANCE_SYNC_PUBLISHER_ENABLED=false
+export FINANCE_SYNC_IMPORT_ENABLED=false FINANCE_SYNC_AUTO_IMPORT_ENABLED=false FINANCE_SYNC_PUBLISHER_ENABLED=false
 export DB_CONNECTION_SECRET_FILE="$RESTORE/base-secrets/db_connection"
 export JWT_SIGNING_KEY_SECRET_FILE="$RESTORE/base-secrets/jwt_signing_key"
 export POSTGRES_PASSWORD_SECRET_FILE="$RESTORE/base-secrets/postgres_password"
