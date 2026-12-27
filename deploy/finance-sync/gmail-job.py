@@ -67,6 +67,15 @@ def run():
     return summarize(result, Path(config["root"]) / "gold", max_age_hours)
 
 
+def failure_site(error):
+    """Exception class and the last frame in our own code: no message, no values."""
+    import traceback
+    ours = [f for f in traceback.extract_tb(error.__traceback__)
+            if "/finsync/" in f.filename or f.filename.endswith("gmail-job.py")]
+    site = f"@{Path(ours[-1].filename).name}:{ours[-1].lineno}" if ours else ""
+    return f"erro={type(error).__name__}{site}"
+
+
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
@@ -91,8 +100,8 @@ def main():
             os.dup2(sink.fileno(), 2)
         try:
             code, counts = run()
-        except Exception:
-            code, counts = 1, ""
+        except Exception as error:
+            code, counts = 1, failure_site(error)
         message = {
             0: "concluído",
             1: "falha no pipeline",
@@ -101,7 +110,9 @@ def main():
         }
         fields = f" {counts}" if counts else ""
         print(f"finance-sync: {message[code]}{fields}", file=status)
-    return code
+        status.flush()
+    # Spark threads can keep the interpreter alive after a failure; leave without waiting for them.
+    os._exit(code)
 
 
 if __name__ == "__main__":
