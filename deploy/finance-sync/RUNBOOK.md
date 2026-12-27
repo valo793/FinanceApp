@@ -4,6 +4,8 @@
 
 ## 1. Preparar staging
 
+Para staging, `staging-setup.sh` faz as seções 1 a 3 em duas fases, com o `release.json` do artefato release-metadata: `preparar RELEASE_JSON OWNER/REPO` e, depois de cadastrar a deploy key, `subir RELEASE_JSON`. Ele imprime só as conferências, nunca segredos, e não mexe no projeto de produção. Os comandos abaixo continuam valendo para produção e para conferir o que o script faz.
+
 Abra uma sessão com sudo -i. Use o checkout do release que será ensaiado. Pegue os digests de API e Worker no artefato release-metadata. O Worker precisa vir de um release que inclua git e ssh. Ajuste o caminho do checkout candidato se o layout local for diferente. Confirme o SHA completo antes de seguir. Guarde o alvo anterior de current em cada corte, antes de qualquer troca.
 
 ~~~bash
@@ -421,7 +423,7 @@ done
 exec 9>"$fs/job.lock"
 flock 9
 source "$fs/compose.anterior.sh"
-export FINANCE_SYNC_IMPORT_ENABLED=false FINANCE_SYNC_PUBLISHER_ENABLED=false
+export FINANCE_SYNC_IMPORT_ENABLED=false FINANCE_SYNC_AUTO_IMPORT_ENABLED=false FINANCE_SYNC_PUBLISHER_ENABLED=false
 "${COMPOSE_SYNC[@]}" config --quiet
 "${COMPOSE_SYNC[@]}" pull api worker
 "${COMPOSE_SYNC[@]}" up -d --no-build --no-deps --wait api worker
@@ -478,7 +480,7 @@ Monte o Compose de restauração. Confirme o checkout de release.sha e use o Com
 REL=TROQUE_CHECKOUT_DO_SHA_DO_BACKUP
 test "$(git -C "$REL" rev-parse HEAD)" = "$(cat "$RESTORE/release.sha")" || exit 1
 export FINANCE_SYNC_HOME="$RESTORE"
-export FINANCE_SYNC_IMPORT_ENABLED=false FINANCE_SYNC_PUBLISHER_ENABLED=false
+export FINANCE_SYNC_IMPORT_ENABLED=false FINANCE_SYNC_AUTO_IMPORT_ENABLED=false FINANCE_SYNC_PUBLISHER_ENABLED=false
 export DB_CONNECTION_SECRET_FILE="$RESTORE/base-secrets/db_connection"
 export JWT_SIGNING_KEY_SECRET_FILE="$RESTORE/base-secrets/jwt_signing_key"
 export POSTGRES_PASSWORD_SECRET_FILE="$RESTORE/base-secrets/postgres_password"
