@@ -92,7 +92,9 @@ class GmailMailSource:
 
     def list_since(self, since_ms: int) -> list[str]:
         messages = self.service.users().messages()
-        query, ids, token = f"{self.query} after:{since_ms // 1000}", [], None
+        # Gmail matches nothing for "after:0", so a fresh cursor lists by the configured query alone.
+        since_s = since_ms // 1000
+        query, ids, token = (f"{self.query} after:{since_s}" if since_s > 0 else self.query), [], None
         while True:
             page = self._call(messages.list(userId=self.user_id, q=query, pageToken=token))
             ids += [m["id"] for m in page.get("messages", [])]
@@ -107,10 +109,13 @@ class GmailMailSource:
         attachments = []
         for part in _walk(raw["payload"]):
             body = part.get("body", {})
-            if not part.get("filename") or "attachmentId" not in body:
+            if not part.get("filename"):
                 continue
-            data = self._call(messages.attachments().get(userId=self.user_id, messageId=message_key, id=body["attachmentId"]))
-            attachments.append(Attachment(part["filename"], part.get("mimeType", ""), _b64url(data["data"])))
+            if "attachmentId" in body:  # small attachments come inline in body.data instead
+                body = self._call(messages.attachments().get(userId=self.user_id, messageId=message_key, id=body["attachmentId"]))
+            elif "data" not in body:
+                continue
+            attachments.append(Attachment(part["filename"], part.get("mimeType", ""), _b64url(body["data"])))
         return Message(message_key, headers.get("message-id", message_key), parseaddr(headers.get("from", ""))[1].lower(),
                        int(raw["internalDate"]), tuple(attachments))
 

@@ -377,6 +377,15 @@ def test_gmail_adapter_maps_pages_headers_and_attachments():
     msg = gmail.fetch("a")
     assert (msg.sender, msg.message_id_header, msg.internal_date_ms) == ("extratos@example.test", "<a@x>", T0)
     assert msg.attachments == (Attachment("nubank-conta-a.csv", "text/csv", csv_bytes("extrato-conta-2026-12.csv")),)
+    fresh = _FakeGmail(pages={None: {"messages": [{"id": "a"}]}}, messages={}, attachments={})
+    assert GmailMailSource(fresh, query="label:x has:attachment").list_since(0) == ["a"]
+    assert fresh.queries == ["label:x has:attachment"]  # Gmail returns nothing for after:0
+    inline = _FakeGmail(pages={}, messages={"c": {"internalDate": str(T0), "payload": {
+        "headers": [{"name": "From", "value": "extratos@example.test"}],
+        "parts": [{"filename": "nubank-conta-c.csv", "mimeType": "text/csv", "body": {"data": data}},
+                  {"filename": "vazio.csv", "mimeType": "text/csv", "body": {"size": 0}}]}}}, attachments={})
+    assert GmailMailSource(inline, query="q").fetch("c").attachments == (
+        Attachment("nubank-conta-c.csv", "text/csv", csv_bytes("extrato-conta-2026-12.csv")),)
     with pytest.raises(MailAuthError):
         GmailMailSource(_FakeGmail({}, {}, {}, error=_HttpError(401))).list_since(0)
     with pytest.raises(MailUnavailable):
