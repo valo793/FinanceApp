@@ -7,11 +7,13 @@ from pathlib import Path
 from . import invoice
 from .canonical import Quarantine, normalize, sha256_hex
 
-INSTITUTION, ADAPTER, ADAPTER_VERSION = "nubank", "nubank_card_invoice_pdf", "1.0.0"
+INSTITUTION, ADAPTER, ADAPTER_VERSION = "nubank", "nubank_card_invoice_pdf", "1.1.0"
 RULES = [
     {"prefix": "pagamento", "sign": 1, "kind": "card_payment", "rule_id": "nubank.card_payment"},
     {"contains": "pagamento recebido", "sign": 1, "kind": "card_payment", "rule_id": "nubank.card_payment"},
     {"prefix": "", "sign": 1, "kind": "refund", "rule_id": "nubank.card_refund"},
+    # parse() already refused any negative line that is not a purchase, installment or charge of the invoice.
+    {"prefix": "", "sign": -1, "kind": "expense", "rule_id": "nubank.card_purchase"},
 ]
 
 

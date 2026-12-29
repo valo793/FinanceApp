@@ -91,6 +91,40 @@ public sealed class FinanceSyncImportTests
     }
 
     [PostgresFact]
+    public async Task A_card_invoice_is_imported_without_review_and_its_purchases_are_expenses()
+    {
+        await using var database = await SeededAsync();
+        var batch = CsvBatch("fatura-sintetica", "nubank-cartao-sintetico");
+        await using (var db = database.CreateContext())
+        {
+            // The same PDF read by adapter 1.0.0, whose purchases had no rule, is already stored and held.
+            var older = WithJson(batch, json =>
+            {
+                json["source"]!["adapter_version"] = "1.0.0";
+                json["idempotency_key"] = BatchRules.IdempotencyKey(batch.Source!.FileSha256!, batch.Source.Adapter!, "1.0.0", D);
+                foreach (var entry in json["entries"]!.AsArray().Where(x => x!["kind"]!.GetValue<string>() == "expense"))
+                    entry!["classification"] = new JsonObject { ["method"] = "default", ["rule_id"] = null };
+                json["proposed_status"] = "needs_review";
+                json["review_reasons"] = new JsonArray("unclassified_entry");
+            });
+            (await new ImportBatchService(db).SubmitAsync(Owner, older, "import", default)).Status.Should().Be("pending_review");
+        }
+
+        await using (var db = database.CreateContext())
+        {
+            var result = await new ImportBatchService(db).SubmitAsync(Owner, batch, "import", default);
+            result.Status.Should().Be("imported", string.Join(",", result.Reasons));
+            result.Inserted.Should().Be(batch.Entries!.Count);
+        }
+
+        await using var check = database.CreateContext();
+        var purchases = batch.Entries!.Where(x => x.Kind == "expense").Sum(x => -x.AmountMinor!.Value) / 100m;
+        (await check.Transactions.Where(x => x.TransactionType == "expense").SumAsync(x => x.AmountActual)).Should().Be(purchases);
+        (await check.Transactions.AnyAsync(x => x.TransactionType == "income")).Should().BeFalse("a payment or refund is not income");
+        (await TotalsAsync(database)).Balances[D].Should().Be(batch.Entries!.Sum(x => x.AmountMinor!.Value));
+    }
+
+    [PostgresFact]
     public async Task Another_user_can_neither_import_for_the_owner_nor_read_the_owners_batches()
     {
         await using var database = await SeededAsync();
