@@ -67,8 +67,8 @@ def test_nubank_layout_with_date_on_its_own_line():
         "Fatura anterior R$ 100,00",
         "12 FEV", "•••• 1234 Mercado A R$ 30,00",
         "13 FEV", "•••• 1234 Loja B - Parcela 2/6 R$ 20,00",
-        "14 FEV", "•••• 1234 Openai *Chatgpt Subscr", "USD 20.00 = BRL 110.00", "Conversão: USD 1.00 = R$ 5,50", "R$ 110,00",
-        "14 FEV IOF de \"Openai *Chatgpt Subscr\" R$ 3,85",
+        "14 FEV", "•••• 1234 Exemplo *Assinatura Mes", "USD 20.00 = BRL 110.00", "Conversão: USD 1.00 = R$ 5,50", "R$ 110,00",
+        "14 FEV IOF de \"Exemplo *Assinatura Mes\" R$ 3,85",
         "15 FEV", "Pagamento em 15 FEV \u2212R$ 100,00",
         "16 FEV", "•••• 1234 Restaurante",
         "Total de compras R$ 160,00",
@@ -83,7 +83,7 @@ def test_nubank_layout_with_date_on_its_own_line():
     assert report.checks["fatura anterior + lançamentos = total a pagar"] == "confere"
     assert report.checks["compras = total de compras"] == "confere"
     text = probe.render(report)
-    for leaked in ("Mercado", "Restaurante", "Openai", "110", "1234"):
+    for leaked in ("Mercado", "Restaurante", "Assinatura", "110", "1234"):
         assert leaked not in text
 
 

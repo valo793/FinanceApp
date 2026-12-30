@@ -71,6 +71,14 @@ public static class ImportPlanner
                     claims[link.Value] = claims.GetValueOrDefault(link.Value) + 1;
                 }
             }
+            // The payment the account's statement already took to this card (ImportBatchService.MirrorCardPaymentsAsync).
+            else if (e.Kind == "card_payment" && e.AmountMinor > 0
+                && open.Where(t => PaysCard(t, account, e) && !claims.ContainsKey(t.TransactionId))
+                    .MinBy(t => Math.Abs(t.Date.DayNumber - e.PostedDate!.Value.DayNumber)) is { } payment)
+            {
+                link = payment.TransactionId;
+                claims[link.Value] = 1;
+            }
             planned.Add(new PlannedEntry(e, link));
         }
 
@@ -79,6 +87,12 @@ public static class ImportPlanner
             return ImportPlan.Held("ambiguous_transfer");
         return new ImportPlan("imported", [], ClaimTyped(planned, typed ?? []), skipped);
     }
+
+    private static bool PaysCard(OpenTransfer t, Guid card, ImportBatchEntry e) =>
+        t.OpenFor == card && t.Destination == card && t.AmountMinor == e.AmountMinor && SamePayment(t.Date, e.PostedDate!.Value);
+
+    /// <summary>The two sides of an invoice payment may be dated a few days apart.</summary>
+    public static bool SamePayment(DateOnly a, DateOnly b) => Math.Abs(a.DayNumber - b.DayNumber) <= 3;
 
     /// <summary>
     /// A purchase typed by hand before its statement arrived is the same purchase: same kind and amount on the same day, or

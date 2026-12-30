@@ -2,7 +2,7 @@ namespace FinanceApp.Infrastructure.FinanceSync;
 
 /// <summary>
 /// Category of an imported entry, learnt from the entries the user already categorised (newest first). The same text wins,
-/// then the same text without numbers ("Drogasil1105", "Pao de Acucar-0018"), then the first word when at least two
+/// then the same text without numbers ("Padaria Exemplo-0018"), then the first word when at least two
 /// different texts start with it and all agree. Anything else stays without a category: nothing is guessed. Pure.
 /// </summary>
 public sealed class CategoryMemory

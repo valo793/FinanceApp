@@ -361,6 +361,85 @@ public sealed class FinanceSyncImportTests
     }
 
     [PostgresFact]
+    public async Task A_paid_invoice_leaves_the_card_at_once_and_the_next_invoice_claims_the_payment()
+    {
+        await using var database = await SeededAsync();
+        async Task<ImportResultDto> Import(ImportBatchDocument batch)
+        {
+            await using var db = database.CreateContext();
+            var result = await new ImportBatchService(db).SubmitAsync(Owner, batch, "import", default);
+            result.Status.Should().Be("imported");
+            return result;
+        }
+        async Task<(decimal Account, decimal Card, int Transfers)> State()
+        {
+            await using var db = database.CreateContext();
+            var balances = await db.Accounts.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.CurrentBalanceCached);
+            return (balances[A], balances[D], await db.Transactions.CountAsync(x => x.TransactionType == "transfer" && x.DestinationAccountId == D));
+        }
+
+        // The statement pays 800 on 12/12. Without any invoice, nothing says that the app follows this card.
+        await Import(CsvBatch("extrato-conta-2026-12", "nubank-conta-a"));
+        var before = await State();
+        (before.Card, before.Transfers).Should().Be((0m, 0));
+
+        // The invoice up to 06/12 arrives: the payment is newer than it, so the card is already paid. The account does not change.
+        await Import(CardInvoice('1', ("2026-12-04", "expense", -80000, "Mercado Exemplo"), ("2026-12-06", "expense", -4550, "Farmacia Ficticia")));
+        (await State()).Should().Be((before.Account, -45.50m, 1));
+
+        // The next invoice shows the payment one day later: it claims it, and only the purchase is new.
+        var next = CardInvoice('2', ("2026-12-13", "card_payment", 80000, "Pagamento em 13 DEZ"), ("2026-12-14", "expense", -5000, "Loja Exemplo"));
+        var result = await Import(next);
+        (result.Inserted, result.Linked).Should().Be((1, 1));
+        (await State()).Should().Be((before.Account, -95.50m, 1));
+        await Import(next);
+        (await State()).Should().Be((before.Account, -95.50m, 1));
+    }
+
+    [PostgresTheory]
+    [InlineData(80000, 0)]
+    [InlineData(70000, -100)]
+    public async Task An_invoice_that_covers_the_payment_day_decides(long paidOnCard, int card)
+    {
+        await using var database = await SeededAsync();
+        await using var db = database.CreateContext();
+        // Paid on this card: both sides are already there. Another amount: the account paid something else.
+        await new ImportBatchService(db).SubmitAsync(Owner,
+            CardInvoice('1', ("2026-12-04", "expense", -80000, "Mercado Exemplo"), ("2026-12-13", "card_payment", paidOnCard, "Pagamento em 13 DEZ")), "import", default);
+        await new ImportBatchService(db).SubmitAsync(Owner, CsvBatch("extrato-conta-2026-12", "nubank-conta-a"), "import", default);
+        await using var check = database.CreateContext();
+        (await check.Accounts.SingleAsync(x => x.Id == D)).CurrentBalanceCached.Should().Be(card);
+        (await check.Transactions.CountAsync(x => x.TransactionType == "transfer" && x.DestinationAccountId == D)).Should().Be(0);
+    }
+
+    /// <summary>A card invoice with these lines, in date order, made from the synthetic one.</summary>
+    private static ImportBatchDocument CardInvoice(char file, params (string Date, string Kind, long Amount, string Text)[] lines) =>
+        Retarget(WithJson(CsvBatch("fatura-sintetica", "nubank-cartao-sintetico"), json =>
+        {
+            var template = json["entries"]![0]!;
+            var sha = new string(file, 64);
+            var sum = lines.Sum(x => x.Amount);
+            json["source"]!["file_sha256"] = sha;
+            json["statement"]!["period_start"] = lines[0].Date;
+            json["statement"]!["period_end"] = lines[^1].Date;
+            json["statement"]!["opening_balance_minor"] = 0;
+            json["statement"]!["closing_balance_minor"] = sum;
+            foreach (var (key, value) in new[] { ("sum_minor", sum), ("computed_closing_minor", sum), ("expected_closing_minor", sum), ("difference_minor", 0L) })
+                json["reconciliation"]![key] = value;
+            json["quality"]!["rows_read"] = lines.Length;
+            json["quality"]!["rows_accepted"] = lines.Length;
+            json["entries"] = new JsonArray([.. lines.Select((line, i) =>
+            {
+                var e = template.DeepClone();
+                (e["posted_date"], e["kind"], e["amount_minor"], e["description_raw"]) = (line.Date, line.Kind, line.Amount, line.Text);
+                e["description_normalized"] = BatchRules.Normalize(line.Text);
+                e["provenance"]!["file_sha256"] = sha;
+                e["provenance"]!["row_number"] = i + 1;
+                return e;
+            })]);
+        }), Owner, D, A);
+
+    [PostgresFact]
     public async Task Concurrent_writes_get_consecutive_revisions_and_a_failed_write_gets_none()
     {
         await using var database = await SeededAsync();
