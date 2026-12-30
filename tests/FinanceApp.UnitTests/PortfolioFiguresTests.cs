@@ -29,7 +29,7 @@ public sealed class PortfolioFiguresTests
     [Fact]
     public void Every_asset_counts_so_the_planner_adds_up_to_the_portfolio()
     {
-        (string?, decimal)[] assets = [("cdb", 1_000m), ("tesouro", 500m), ("stock", 2_000m), ("fii", 700m), ("crypto", 300m), ("fund", 400m), ("bond", 100m)];
+        (string?, decimal)[] assets = [("cdb", 600m), ("lca", 400m), ("tesouro", 500m), ("stock", 2_000m), ("fii", 700m), ("crypto", 300m), ("fund", 400m), ("bond", 100m)];
 
         var classes = RebalancePlanner.Classes(assets);
 

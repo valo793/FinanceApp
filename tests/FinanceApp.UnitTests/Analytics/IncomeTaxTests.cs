@@ -26,7 +26,7 @@ public sealed class IncomeTaxTests
         IncomeTax.IofRateFor(days).Should().Be((decimal)rate);
 
     [Theory]
-    [InlineData("cdb", true), InlineData("Tesouro", true), InlineData("stock", false), InlineData("fii", false)]
+    [InlineData("cdb", true), InlineData("Tesouro", true), InlineData("stock", false), InlineData("fii", false), InlineData("lca", false)]
     [InlineData("crypto", false), InlineData("fund", false), InlineData("lci", false), InlineData("lca", false)]
     public void Only_taxed_fixed_income_is_estimated(string type, bool taxed) =>
         IncomeTax.IsTaxedFixedIncome(type).Should().Be(taxed);

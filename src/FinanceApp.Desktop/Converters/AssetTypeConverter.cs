@@ -14,6 +14,7 @@ public sealed class AssetTypeConverter : IValueConverter
                 "stock" => "Ações",
                 "fii" => "FIIs",
                 "cdb" => "CDB",
+                "lca" or "lci" => "LCI / LCA",
                 "tesouro" => "Tesouro Direto",
                 "crypto" => "Cripto",
                 "fund" => "Outros Fundos",

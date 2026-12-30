@@ -126,6 +126,35 @@ def test_pdf_purchase_total_must_reconcile(tmp_path):
         nubank_card.parse(target.read_bytes())
 
 
+def rounded_iof(*, due="− R$ 27,00", iof="R$ 12,00", first="R$ 6,51"):
+    return ["Data de vencimento: 09 JAN 2027", "Período vigente: 02 DEZ a 02 JAN", "Fatura anterior R$ 0,00",
+            "Total de compras de todos os cartões, 02 DEZ a 02 JAN R$ 61,00", f"IOF de compras internacionais {iof}",
+            f"Total a pagar {due}", "05 DEZ Loja Modelo R$ 61,00", f'05 DEZ IOF de "Loja A" {first}',
+            '06 DEZ IOF de "Loja B" R$ 5,50', "07 DEZ Pagamento em 07 DEZ −R$ 100,00"]
+
+
+@pytest.mark.parametrize(("change", "first_line", "closing"), [
+    ({}, -650, 2700),                                                                # the lines add up to a cent more
+    ({"due": "− R$ 26,99", "iof": "R$ 12,01", "first": "R$ 6,50"}, -651, 2699),  # or to a cent less
+])
+def test_a_cent_of_rounding_in_the_iof_follows_what_was_charged(monkeypatch, change, first_line, closing):
+    monkeypatch.setattr(nubank_card, "extract_lines", lambda *_: rounded_iof(**change))
+    parsed = nubank_card.parse(b"")
+    amounts = {r["description_raw"]: r["amount_minor"] for r in parsed["rows"]}
+    assert (amounts['IOF de "Loja A"'], amounts['IOF de "Loja B"']) == (first_line, -550)
+    assert parsed["opening_balance_minor"] + sum(amounts.values()) == parsed["closing_balance_minor"] == closing
+
+
+@pytest.mark.parametrize("change", [
+    {"iof": "R$ 12,01"},                       # a cent is off, but not in the IOF
+    {"due": "− R$ 27,03", "iof": "R$ 11,97"},  # more than a cent per line is not rounding
+])
+def test_other_differences_still_stop_the_invoice(monkeypatch, change):
+    monkeypatch.setattr(nubank_card, "extract_lines", lambda *_: rounded_iof(**change))
+    with pytest.raises(Quarantine, match="^invoice total mismatch$"):
+        nubank_card.parse(b"")
+
+
 def test_encrypted_pdf_is_read_in_memory(tmp_path, caplog):
     target = tmp_path / "encrypted.pdf"
     password_file = tmp_path / "password"

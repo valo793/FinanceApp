@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 MONTHS = "JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ"
@@ -17,6 +17,7 @@ SUMMARY = {
     "total_due": ("total a pagar", "total pagar", "valor total da fatura", "total desta fatura", "total da fatura"),
     "previous": ("fatura anterior", "saldo anterior"),
     "purchases": ("total de compras", "compras e debitos"),
+    "iof": ("iof de compras internacionais",),
 }
 PURCHASE_KINDS = {"compra", "parcela", "internacional"}
 
@@ -122,6 +123,19 @@ def reconcile(entries: list[Entry], summary: dict[str, int | None]) -> tuple[boo
         None if previous is None or due is None else previous + sum(e.amount for e in entries) == due,
         None if purchases is None else sum(e.amount for e in entries if e.kind in PURCHASE_KINDS) == purchases,
     )
+
+
+def settle_iof(entries: list[Entry], summary: dict[str, int | None]) -> list[Entry]:
+    """The bank rounds each IOF line for display but charges the rounded sum. When that is the whole difference (at
+    most one cent per line, confirmed by the IOF total of the summary), the largest line takes it."""
+    lines = [e for e in entries if e.kind == "encargo_iof" and norm(e.description).startswith("iof")]
+    if not lines or None in (summary["previous"], summary["total_due"], summary["iof"]):
+        return entries
+    gap = summary["previous"] + sum(e.amount for e in entries) - summary["total_due"]
+    if not 0 < abs(gap) <= len(lines) or sum(e.amount for e in lines) - summary["iof"] != gap:
+        return entries
+    largest = max(lines, key=lambda e: e.amount)
+    return [replace(e, amount=e.amount - gap) if e is largest else e for e in entries]
 
 
 def as_date(match: re.Match, year: int) -> date:

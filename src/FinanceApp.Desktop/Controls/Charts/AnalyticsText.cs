@@ -79,6 +79,7 @@ public static class AnalyticsText
         "stock" => "Ações",
         "fii" => "FIIs",
         "cdb" => "CDB",
+        "lca" or "lci" => "LCI / LCA",
         "tesouro" => "Tesouro Direto",
         "crypto" => "Cripto",
         "fund" => "Fundos",
