@@ -78,7 +78,10 @@ class Pipeline:
                 jobs = [j for j in bronze.jobs("quarantined") if sha in (None, j["sha256"])]
                 if sha and not deliveries and not jobs and not any(j["sha256"] == sha for j in bronze.jobs()):
                     raise KeyError(sha)
-                # A gold job is never reopened: its idempotency key makes a resubmission a replay.
+                # A gold job stays closed (its idempotency key makes a resubmission a replay), unless the caller names
+                # the file and its adapter has a new version since: that is a new key, so a new batch.
+                if sha:
+                    jobs += [j for j in bronze.jobs("gold") if j["sha256"] == sha and self._adapter_changed(j)]
                 for delivery in deliveries:
                     bronze.set_delivery(delivery, status="pending", reason=None)
                 for job in jobs:
@@ -86,6 +89,10 @@ class Pipeline:
                 return {"processed": self._process(bronze)}
             finally:
                 bronze.close()
+
+    def _adapter_changed(self, job) -> bool:
+        adapter = layers.ADAPTERS.get(self.bindings.get(job["binding_id"], {}).get("adapter"))
+        return adapter is not None and adapter.ADAPTER_VERSION != job["adapter_version"]
 
     def drop(self, path: Path, binding_id: str) -> dict:
         """Manual drop of a statement file for a named binding (no e-mail): message_ref stays null."""

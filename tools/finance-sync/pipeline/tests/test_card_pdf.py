@@ -9,7 +9,7 @@ from finsync import invoice, nubank_card
 from finsync.canonical import Quarantine
 from finsync.mail import FakeMailSource
 from finsync.pipeline import Pipeline
-from test_pipeline import SENDER, by_status, config, csv_bytes, gold_files, message
+from test_pipeline import REPO, SENDER, by_status, config, csv_bytes, gold_files, message, oracle
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pdf-probe"))
 from make_synthetic_invoice import build
@@ -72,6 +72,8 @@ def test_pdf_mail_to_gold(tmp_path, capfd, caplog):
         assert all((e["amount_minor"] < 0) == (e["kind"] == "expense") for e in entries)
         assert batch["reconciliation"]["status"] == "reconciled"
         assert batch["reconciliation"]["difference_minor"] == 0
+        assert (batch["proposed_status"], batch["review_reasons"]) == ("ready", [])  # otherwise the server holds it
+        assert oracle.batch_errors(batch) == []
         assert any(e["posted_date"] == "2026-12-04" for e in entries)
         assert any(e["posted_date"] == "2027-01-02" for e in entries)
         parcels = [e for e in entries if "Parcela 2/6" in e["description_raw"]]
@@ -83,6 +85,38 @@ def test_pdf_mail_to_gold(tmp_path, capfd, caplog):
     for file in Path(cfg["root"]).rglob("*"):
         if file.is_file():
             assert secret.encode() not in file.read_bytes()
+
+
+def test_naming_a_gold_invoice_reprocesses_it_with_a_newer_adapter(tmp_path, monkeypatch):
+    pdf = tmp_path / "Nubank_2027-01-05.pdf"
+    build(pdf, None)
+    cfg = config(tmp_path)
+    card = next(b for b in cfg["bindings"] if b["adapter"] == nubank_card.ADAPTER)
+    card["account_id"] = "44444444-4444-4444-8444-444444444444"  # the card account of the .NET import tests
+    with monkeypatch.context() as old:
+        old.setattr(nubank_card, "ADAPTER_VERSION", "1.0.0")
+        old.setattr(nubank_card, "RULES", [r for r in nubank_card.RULES if r["sign"] > 0])
+        held, = Pipeline(cfg).drop(pdf, card["binding_id"])["processed"]
+    assert held["proposed_status"] == "needs_review"
+    before = gold_files(cfg)
+
+    assert Pipeline(cfg).reprocess()["processed"] == []  # only a named file is reopened
+    ready, = Pipeline(cfg).reprocess(held["sha256"])["processed"]
+    assert ready["proposed_status"] == "ready"
+    assert ready["idempotency_key"] != held["idempotency_key"]
+    after = gold_files(cfg)
+    assert len(after) == 2 and before.items() <= after.items()
+    assert Pipeline(cfg).reprocess(held["sha256"])["processed"] == []  # same version: still a replay
+    assert gold_files(cfg) == after
+
+    # The batch the .NET tests import is what this adapter writes (the PDF bytes, so the hashes, vary per build).
+    batch = json.loads(after[f"{ready['idempotency_key']}.json"])
+    fixture = json.loads((REPO / "tests/FinanceApp.IntegrationTests/FinanceSync/batches"
+                          / "fatura-sintetica__nubank-cartao-sintetico.json").read_text(encoding="utf-8"))
+    assert oracle.batch_errors(fixture) == []
+    assert fixture["source"]["adapter_version"] == batch["source"]["adapter_version"]
+    facts = ("posted_date", "amount_minor", "kind", "classification", "description_raw", "dedupe_key")
+    assert [[e[k] for k in facts] for e in fixture["entries"]] == [[e[k] for k in facts] for e in batch["entries"]]
 
 
 def test_pdf_purchase_total_must_reconcile(tmp_path):

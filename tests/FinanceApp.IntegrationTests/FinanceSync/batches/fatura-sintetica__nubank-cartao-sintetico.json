@@ -1,0 +1,284 @@
+{
+  "schema_version": 1,
+  "format": "financeapp.import-batch",
+  "idempotency_key": "3dcf5364a3e30bcd7a8f75fc80eee357a3f02435be8c63aacd081f4e81cca109",
+  "generated_at": "2026-12-21T21:00:00Z",
+  "owner_user_id": "00000000-0000-4000-8000-0000000000a1",
+  "account_id": "44444444-4444-4444-8444-444444444444",
+  "account_type": "credit_card",
+  "currency": "BRL",
+  "minor_unit_exponent": 2,
+  "timezone": "America/Sao_Paulo",
+  "source": {
+    "institution": "nubank",
+    "adapter": "nubank_card_invoice_pdf",
+    "adapter_version": "1.1.0",
+    "file_sha256": "901b0e40350bfe9d447c4c02312ac190eb541d3f6b15ca913b78a6b2d3212da2",
+    "binding_id": "nubank-cartao-sintetico",
+    "message_ref": null,
+    "received_at": null
+  },
+  "statement": {
+    "period_start": "2026-12-03",
+    "period_end": "2027-01-02",
+    "period_source": "inferred_from_rows",
+    "opening_balance_minor": -120000,
+    "closing_balance_minor": -108947
+  },
+  "entries": [
+    {
+      "entry_id": "ent_bb813ee50377311e89e47f8d1b70a844",
+      "dedupe_key": "fp:7e7afc909812fafad87624714298bf5518b86e72a8505f470aadd486def8cefd:1",
+      "external_id": null,
+      "fingerprint": "7e7afc909812fafad87624714298bf5518b86e72a8505f470aadd486def8cefd",
+      "occurrence": 1,
+      "posted_date": "2026-12-03",
+      "value_date": null,
+      "amount_minor": 120000,
+      "kind": "card_payment",
+      "description_raw": "Pagamento em 03 DEZ",
+      "description_normalized": "pagamento em 03 dez",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.card_payment"
+      },
+      "provenance": {
+        "file_sha256": "901b0e40350bfe9d447c4c02312ac190eb541d3f6b15ca913b78a6b2d3212da2",
+        "row_number": 1,
+        "row_sha256": "c8e713d3fb38fff4a48d97fb14bcacf291914540948018a36ae98b574beb86b2"
+      }
+    },
+    {
+      "entry_id": "ent_ed0bb61c609f1aafcb56646f033f13ef",
+      "dedupe_key": "fp:c4fa28ad2bbb8a72c826c2c136b17fcec076b490580bbb4b17c0a20e3d6b3b5d:1",
+      "external_id": null,
+      "fingerprint": "c4fa28ad2bbb8a72c826c2c136b17fcec076b490580bbb4b17c0a20e3d6b3b5d",
+      "occurrence": 1,
+      "posted_date": "2026-12-04",
+      "value_date": null,
+      "amount_minor": -18990,
+      "kind": "expense",
+      "description_raw": "Mercado Exemplo",
+      "description_normalized": "mercado exemplo",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.card_purchase"
+      },
+      "provenance": {
+        "file_sha256": "901b0e40350bfe9d447c4c02312ac190eb541d3f6b15ca913b78a6b2d3212da2",
+        "row_number": 2,
+        "row_sha256": "5d7496d28efd6e2ce3b104cd20713e183bcdce19260a590e35be5504e75bf4b4"
+      }
+    },
+    {
+      "entry_id": "ent_06da8341523dcaecd224b9e269119f3f",
+      "dedupe_key": "fp:709835052d07d749c10d22aff66c5a6dab5c9c5911172217b0984d70e8184a77:1",
+      "external_id": null,
+      "fingerprint": "709835052d07d749c10d22aff66c5a6dab5c9c5911172217b0984d70e8184a77",
+      "occurrence": 1,
+      "posted_date": "2026-12-06",
+      "value_date": null,
+      "amount_minor": -4550,
+      "kind": "expense",
+      "description_raw": "Farmacia Ficticia",
+      "description_normalized": "farmacia ficticia",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.card_purchase"
+      },
+      "provenance": {
+        "file_sha256": "901b0e40350bfe9d447c4c02312ac190eb541d3f6b15ca913b78a6b2d3212da2",
+        "row_number": 3,
+        "row_sha256": "959cbacabb9a17cf6e9d0b7f84a84cd65b0aeca941cc55821a562497076ca0da"
+      }
+    },
+    {
+      "entry_id": "ent_8643bfd316ed0ada895656ac9de439a0",
+      "dedupe_key": "fp:d1bf7ff85374228873da4b991286613bfb2189dfe93a60293f3c072abbfc0d8e:1",
+      "external_id": null,
+      "fingerprint": "d1bf7ff85374228873da4b991286613bfb2189dfe93a60293f3c072abbfc0d8e",
+      "occurrence": 1,
+      "posted_date": "2027-01-02",
+      "value_date": null,
+      "amount_minor": -25000,
+      "kind": "expense",
+      "description_raw": "Loja Modelo - Parcela 2/6",
+      "description_normalized": "loja modelo - parcela 2/6",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.card_purchase"
+      },
+      "provenance": {
+        "file_sha256": "901b0e40350bfe9d447c4c02312ac190eb541d3f6b15ca913b78a6b2d3212da2",
+        "row_number": 4,
+        "row_sha256": "0d3629054eb581f2aca81e86a71baa497842b1b5d7fcfbbc85456f57bd60c7c7"
+      }
+    },
+    {
+      "entry_id": "ent_a5cbab5a93f8567fabb36e4e4ebe5fc8",
+      "dedupe_key": "fp:d1bf7ff85374228873da4b991286613bfb2189dfe93a60293f3c072abbfc0d8e:2",
+      "external_id": null,
+      "fingerprint": "d1bf7ff85374228873da4b991286613bfb2189dfe93a60293f3c072abbfc0d8e",
+      "occurrence": 2,
+      "posted_date": "2027-01-02",
+      "value_date": null,
+      "amount_minor": -25000,
+      "kind": "expense",
+      "description_raw": "Loja Modelo - Parcela 2/6",
+      "description_normalized": "loja modelo - parcela 2/6",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.card_purchase"
+      },
+      "provenance": {
+        "file_sha256": "901b0e40350bfe9d447c4c02312ac190eb541d3f6b15ca913b78a6b2d3212da2",
+        "row_number": 5,
+        "row_sha256": "0d3629054eb581f2aca81e86a71baa497842b1b5d7fcfbbc85456f57bd60c7c7"
+      }
+    },
+    {
+      "entry_id": "ent_f67fa9002977bb90c9277213f2134ca4",
+      "dedupe_key": "fp:312c52375c971c2be6aef7d5f463fe8edf06f76f39da86feecff7346c74e8e84:1",
+      "external_id": null,
+      "fingerprint": "312c52375c971c2be6aef7d5f463fe8edf06f76f39da86feecff7346c74e8e84",
+      "occurrence": 1,
+      "posted_date": "2026-12-11",
+      "value_date": null,
+      "amount_minor": -5490,
+      "kind": "expense",
+      "description_raw": "Assinatura Teste",
+      "description_normalized": "assinatura teste",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.card_purchase"
+      },
+      "provenance": {
+        "file_sha256": "901b0e40350bfe9d447c4c02312ac190eb541d3f6b15ca913b78a6b2d3212da2",
+        "row_number": 6,
+        "row_sha256": "3e405ecc5eebc0e55ba9340ea59087205b84243571b7cd58cbc99202e7c8f95a"
+      }
+    },
+    {
+      "entry_id": "ent_50d72e7c1de378b1dfeb7a1fda51314a",
+      "dedupe_key": "fp:3c5472acb1ae44dd9d91f1bc4f061cb4961eb4c1ae3e6be07188bb987d603c61:1",
+      "external_id": null,
+      "fingerprint": "3c5472acb1ae44dd9d91f1bc4f061cb4961eb4c1ae3e6be07188bb987d603c61",
+      "occurrence": 1,
+      "posted_date": "2026-12-11",
+      "value_date": null,
+      "amount_minor": -192,
+      "kind": "expense",
+      "description_raw": "IOF de \"Assinatura Teste\"",
+      "description_normalized": "iof de \"assinatura teste\"",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.card_purchase"
+      },
+      "provenance": {
+        "file_sha256": "901b0e40350bfe9d447c4c02312ac190eb541d3f6b15ca913b78a6b2d3212da2",
+        "row_number": 7,
+        "row_sha256": "78bf3b399820501f24f5f9fdb632138b7d83713f59f2347a6a84f2df6a43cae5"
+      }
+    },
+    {
+      "entry_id": "ent_537fc95f8b9341e69d0f0e7fa726fc09",
+      "dedupe_key": "fp:08ad775bc92305fcb58d16b9e1493b34707ec439b8df126d1ef8263ade807330:1",
+      "external_id": null,
+      "fingerprint": "08ad775bc92305fcb58d16b9e1493b34707ec439b8df126d1ef8263ade807330",
+      "occurrence": 1,
+      "posted_date": "2026-12-15",
+      "value_date": null,
+      "amount_minor": 4550,
+      "kind": "refund",
+      "description_raw": "Estorno - Farmacia Ficticia",
+      "description_normalized": "estorno - farmacia ficticia",
+      "counterparty_account_id": null,
+      "reverses_entry_id": "ent_06da8341523dcaecd224b9e269119f3f",
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.card_refund"
+      },
+      "provenance": {
+        "file_sha256": "901b0e40350bfe9d447c4c02312ac190eb541d3f6b15ca913b78a6b2d3212da2",
+        "row_number": 8,
+        "row_sha256": "ca7ba994b6e96a8c24cf4b925f8632cd1725073ef0fabae9b666ea0da63c3e3f"
+      }
+    },
+    {
+      "entry_id": "ent_c845c57014ce3c08e41ee2e50ea1a958",
+      "dedupe_key": "fp:90a437f83349b805318c14823c4150d6799ba5913073813dff9c0e9d41bbfc5d:1",
+      "external_id": null,
+      "fingerprint": "90a437f83349b805318c14823c4150d6799ba5913073813dff9c0e9d41bbfc5d",
+      "occurrence": 1,
+      "posted_date": "2026-12-20",
+      "value_date": null,
+      "amount_minor": -13275,
+      "kind": "expense",
+      "description_raw": "Restaurante Imaginario",
+      "description_normalized": "restaurante imaginario",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.card_purchase"
+      },
+      "provenance": {
+        "file_sha256": "901b0e40350bfe9d447c4c02312ac190eb541d3f6b15ca913b78a6b2d3212da2",
+        "row_number": 9,
+        "row_sha256": "536899d5c6701ad7046d70b0f6bcd358be6f8a80dfe782fd64eb496c3e09e908"
+      }
+    },
+    {
+      "entry_id": "ent_fc451b4820205346ba9c24c423319112",
+      "dedupe_key": "fp:13d55a6ccc36adcd7957a5ee31c792c861026f81bfbf6b8dfd482ed986dc3e26:1",
+      "external_id": null,
+      "fingerprint": "13d55a6ccc36adcd7957a5ee31c792c861026f81bfbf6b8dfd482ed986dc3e26",
+      "occurrence": 1,
+      "posted_date": "2027-01-02",
+      "value_date": null,
+      "amount_minor": -21000,
+      "kind": "expense",
+      "description_raw": "Posto Hipotetico",
+      "description_normalized": "posto hipotetico",
+      "counterparty_account_id": null,
+      "reverses_entry_id": null,
+      "classification": {
+        "method": "rule",
+        "rule_id": "nubank.card_purchase"
+      },
+      "provenance": {
+        "file_sha256": "901b0e40350bfe9d447c4c02312ac190eb541d3f6b15ca913b78a6b2d3212da2",
+        "row_number": 10,
+        "row_sha256": "0fdca682f738d9f863183046975db0db62d4ddeeda2ceac167147b9f3566e861"
+      }
+    }
+  ],
+  "quality": {
+    "rows_read": 10,
+    "rows_accepted": 10,
+    "rows_rejected": 0
+  },
+  "reconciliation": {
+    "status": "reconciled",
+    "sum_minor": 11053,
+    "computed_closing_minor": -108947,
+    "expected_closing_minor": -108947,
+    "difference_minor": 0
+  },
+  "proposed_status": "ready",
+  "review_reasons": []
+}
