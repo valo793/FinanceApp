@@ -393,3 +393,25 @@ def test_gmail_adapter_maps_pages_headers_and_attachments():
         GmailMailSource(_FakeGmail({}, {}, {}, error=_HttpError(401))).list_since(0)
     with pytest.raises(MailUnavailable):
         GmailMailSource(_FakeGmail({}, {}, {}, error=_HttpError(503))).list_since(0)
+
+
+def test_investment_lines_of_the_account_statement_are_ready(tmp_path):
+    statement = ("Data,Valor,Identificador,Descrição\n"
+                 "14/12/2026,1000.00,inv-1,Transferência recebida pelo Pix - PESSOA FICTICIA\n"
+                 "14/12/2026,-300.00,inv-2,Compra de BDR - FICT34\n"
+                 "15/12/2026,20.00,inv-3,Compra de BDR - FICT34\n"
+                 "16/12/2026,-500.00,inv-4,Aplicação CDB\n"
+                 "17/12/2026,5.00,inv-5,Crédito em conta\n").encode()
+    cfg = config(tmp_path, routes=[{"binding_id": "nubank-conta-a", "senders": [SENDER],
+                                    "filename_pattern": r"NU_\d+_\d{2}[A-Z]{3}\d{4}_\d{2}[A-Z]{3}\d{4}[.]csv"}])
+    name = "NU_123456789_01DEZ2026_29DEZ2026.csv"
+    result = Pipeline(cfg, mail=FakeMailSource([message("inv", name, statement)]), clock=lambda: NOW).run()
+    assert [p["proposed_status"] for p in result["processed"]] == ["ready"]
+    [batch] = [json.loads(text) for text in gold_files(cfg).values()]
+    assert [(e["kind"], e["amount_minor"]) for e in batch["entries"]] == [
+        ("income", 100000), ("investment_contribution", -30000), ("investment_withdrawal", 2000),
+        ("investment_contribution", -50000), ("refund", 500)]
+    path = tmp_path / name
+    path.write_bytes(statement)
+    expected = oracle.parse_nubank(path, "nubank-conta-a", oracle.load(FIXTURES / "nubank" / "bindings.json"))
+    assert [e["kind"] for e in batch["entries"]] == [e["kind"] for e in expected["entries"]]
