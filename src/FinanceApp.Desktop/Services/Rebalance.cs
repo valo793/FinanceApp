@@ -19,7 +19,7 @@ public static class RebalancePlanner
     /// <summary>The class an asset type belongs to. Older entries stored display names, so those map too.</summary>
     public static string ClassOf(string? assetType) => assetType?.Trim().ToLowerInvariant() switch
     {
-        "cdb" or "tesouro" or "renda fixa" => "Renda fixa",
+        "cdb" or "lca" or "lci" or "tesouro" or "renda fixa" => "Renda fixa",
         "stock" or "ações" or "ações br" or "ações eua" or "internacional" => "Ações",
         "fii" or "fiis" => "FIIs",
         "crypto" or "cripto" => "Cripto",

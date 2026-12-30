@@ -129,7 +129,7 @@ public sealed partial class AddInvestmentDialog : ContentDialog
         SetComboBoxSelectedTag(AssetTypeInput, existing.AssetType);
         SetComboBoxSelectedTag(RiskLevelInput, existing.RiskLevel);
 
-        if (existing.AssetType == "cdb" || existing.AssetType == "tesouro")
+        if (HasIndexer(existing.AssetType))
         {
             IndexerPanel.Visibility = Visibility.Visible;
             if (existing.IndexerType != null)
@@ -144,6 +144,8 @@ public sealed partial class AddInvestmentDialog : ContentDialog
             }
         }
     }
+
+    private static bool HasIndexer(string? assetType) => assetType is "cdb" or "lca" or "tesouro";
 
     private static void SetComboBoxSelectedTag(ComboBox comboBox, string tagValue)
     {
@@ -162,9 +164,16 @@ public sealed partial class AddInvestmentDialog : ContentDialog
         if (IndexerPanel == null || TickerPanel == null) return;
 
         var selectedTag = (AssetTypeInput.SelectedItem as ComboBoxItem)?.Tag?.ToString();
-        if (selectedTag == "cdb" || selectedTag == "tesouro")
+        TickerInput.PlaceholderText = selectedTag == "tesouro" ? "Ex.: TD-SELIC-2029" : "Ex.: PETR4.SA";
+        if (HasIndexer(selectedTag))
         {
             IndexerPanel.Visibility = Visibility.Visible;
+            // A bond of Tesouro Direto may have the code of its official price; without one it follows the rate.
+            if (selectedTag == "tesouro")
+            {
+                TickerPanel.Visibility = Visibility.Visible;
+                return;
+            }
             TickerPanel.Visibility = Visibility.Collapsed;
             TickerInput.Text = string.Empty;
             ValidationStatusText.Visibility = Visibility.Collapsed;

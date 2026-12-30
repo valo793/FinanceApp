@@ -46,6 +46,7 @@
                         <ComboBoxItem Tag="stock" Content="Ações" />
                         <ComboBoxItem Tag="fii" Content="FIIs" />
                         <ComboBoxItem Tag="cdb" Content="CDB" />
+                        <ComboBoxItem Tag="lca" Content="LCI / LCA" />
                         <ComboBoxItem Tag="tesouro" Content="Tesouro Direto" />
                         <ComboBoxItem Tag="crypto" Content="Cripto" />
                         <ComboBoxItem Tag="fund" Content="Outros fundos" />
@@ -107,7 +108,7 @@
                                                     DateFormat="{}{day.integer(2)} {month.abbreviated} {year.full}" AutomationProperties.Name="Data de compra" />
                             </StackPanel>
 
-                            <!-- Fixed income only (CDB / Tesouro) -->
+                            <!-- Fixed income only (CDB, LCI/LCA, Tesouro) -->
                             <Grid x:Name="IndexerPanel" Grid.Row="2" Grid.ColumnSpan="2" ColumnSpacing="16" Visibility="Collapsed">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />

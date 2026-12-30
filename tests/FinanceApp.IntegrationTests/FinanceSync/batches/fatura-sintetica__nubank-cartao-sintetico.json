@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "format": "financeapp.import-batch",
-  "idempotency_key": "3dcf5364a3e30bcd7a8f75fc80eee357a3f02435be8c63aacd081f4e81cca109",
+  "idempotency_key": "77e3cebb602ebc4e83b86d4e01952bfdc2dea4fdb9ac668db1abcd5c80c238b4",
   "generated_at": "2026-12-21T21:00:00Z",
   "owner_user_id": "00000000-0000-4000-8000-0000000000a1",
   "account_id": "44444444-4444-4444-8444-444444444444",
@@ -12,7 +12,7 @@
   "source": {
     "institution": "nubank",
     "adapter": "nubank_card_invoice_pdf",
-    "adapter_version": "1.1.0",
+    "adapter_version": "1.2.0",
     "file_sha256": "901b0e40350bfe9d447c4c02312ac190eb541d3f6b15ca913b78a6b2d3212da2",
     "binding_id": "nubank-cartao-sintetico",
     "message_ref": null,

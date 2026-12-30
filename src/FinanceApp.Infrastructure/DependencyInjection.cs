@@ -36,8 +36,11 @@ public static class DependencyInjection
         services.AddScoped<IUserPreferenceService, UserPreferenceService>();
         services.AddScoped<IImportBatchService, FinanceSync.ImportBatchService>();
         services.AddTransient<RetryAfterHandler>();
-        services.AddHttpClient<IAssetPriceService, YahooFinancePriceService>().AddHttpMessageHandler<RetryAfterHandler>();
-        services.AddHttpClient<IMarketQuoteSource, YahooFinancePriceService>().AddHttpMessageHandler<RetryAfterHandler>();
+        services.AddHttpClient<YahooFinancePriceService>().AddHttpMessageHandler<RetryAfterHandler>();
+        services.AddSingleton(new TreasuryPriceCache(TimeProvider.System));
+        services.AddHttpClient<TreasuryPriceSource>().AddHttpMessageHandler<RetryAfterHandler>();
+        services.AddTransient<IAssetPriceService, MarketPriceRouter>();
+        services.AddTransient<IMarketQuoteSource, MarketPriceRouter>();
         services.AddHttpClient<IIndexRateSource, CentralBankRateSource>().AddHttpMessageHandler<RetryAfterHandler>();
         services.AddScoped<MarketDataSync>();
         services.AddHttpContextAccessor();

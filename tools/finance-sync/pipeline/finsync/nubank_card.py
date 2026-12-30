@@ -7,7 +7,7 @@ from pathlib import Path
 from . import invoice
 from .canonical import Quarantine, normalize, sha256_hex
 
-INSTITUTION, ADAPTER, ADAPTER_VERSION = "nubank", "nubank_card_invoice_pdf", "1.1.0"
+INSTITUTION, ADAPTER, ADAPTER_VERSION = "nubank", "nubank_card_invoice_pdf", "1.2.0"
 RULES = [
     {"prefix": "pagamento", "sign": 1, "kind": "card_payment", "rule_id": "nubank.card_payment"},
     {"contains": "pagamento recebido", "sign": 1, "kind": "card_payment", "rule_id": "nubank.card_payment"},
@@ -50,6 +50,7 @@ def parse(raw: bytes, password_file: str | None = None) -> dict:
     if not entries:
         raise Quarantine("no invoice entries")
     summary = invoice.read_summary(lines)
+    entries = invoice.settle_iof(entries, summary)
     balance_ok, purchases_ok = invoice.reconcile(entries, summary)
     if balance_ok is None or purchases_ok is None:
         raise Quarantine("missing invoice total")
