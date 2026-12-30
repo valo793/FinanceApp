@@ -80,7 +80,10 @@ public sealed class ImportBatchService(FinanceDbContext db) : IImportBatchServic
         Audit(userId, result); // same transaction as the batch: a stored batch always has its audit entry
         await db.SaveChangesAsync(ct);
         if (plan.Status == "imported")
+        {
+            await MirrorCardPaymentsAsync(userId, ct);
             await db.RecalculateBalancesAsync(userId, ct);
+        }
         return result;
     }
 
@@ -111,7 +114,7 @@ public sealed class ImportBatchService(FinanceDbContext db) : IImportBatchServic
                 x.ReversesEntryId, x.HasExternalId, x.FullDay, x.FileSha256), ct);
 
         var open = new List<OpenTransfer>();
-        if (batch.Entries!.Any(x => x.Kind == "transfer_internal"))
+        if (batch.Entries!.Any(x => x.Kind is "transfer_internal" or "card_payment"))
         {
             var from = batch.Statement!.PeriodStart!.Value.AddDays(-3);
             var to = batch.Statement.PeriodEnd!.Value.AddDays(3);
@@ -165,6 +168,46 @@ public sealed class ImportBatchService(FinanceDbContext db) : IImportBatchServic
                 e.PostedDate!.Value, e.AmountMinor!.Value, e.CounterpartyAccountId, e.ReversesEntryId, e.ExternalId is not null,
                 BatchRules.CoversFullDay(batch.Statement!, e.PostedDate.Value), batch.Source!.FileSha256!, linked: link is not null));
         }
+    }
+
+    /// <summary>
+    /// The account's statement shows an invoice payment weeks before the card's next invoice does, and until then the card
+    /// would still owe what was paid. A payment newer than the last imported invoice becomes a transfer to the card, which
+    /// that invoice later claims (<see cref="ImportPlanner"/>). Only with a single card: with two, nothing says which was paid.
+    /// </summary>
+    private async Task MirrorCardPaymentsAsync(Guid userId, CancellationToken ct)
+    {
+        var cards = await db.Accounts.Where(x => x.UserId == userId && !x.IsDeleted && x.IsActive && x.AccountType == "credit_card" && x.CurrencyCode == "BRL")
+            .Select(x => x.Id).Take(2).ToListAsync(ct);
+        if (cards.Count != 1)
+            return;
+        var card = cards[0];
+        var covered = await db.ImportBatches.Where(x => x.AccountId == card && x.Status == "imported").MaxAsync(x => (DateOnly?)x.PeriodEnd, ct);
+        if (covered is null)
+            return;
+
+        var payments = await db.ImportEntries.Where(e => e.UserId == userId && e.Kind == "card_payment" && !e.Linked)
+            .Join(db.Transactions.Where(t => !t.IsDeleted && t.TransactionType == TransactionTypes.Adjustment), e => e.TransactionId, t => t.Id,
+                (e, t) => new { e.AccountId, e.PostedDate, e.AmountMinor, Transaction = t })
+            .OrderBy(x => x.PostedDate).ToListAsync(ct);
+        var onCard = payments.Where(x => x.AccountId == card).ToList();
+        foreach (var p in payments.Where(x => x.AccountId != card))
+        {
+            if (onCard.Find(x => x.AmountMinor == -p.AmountMinor && ImportPlanner.SamePayment(x.PostedDate, p.PostedDate)) is { } seen)
+            {
+                onCard.Remove(seen);
+                continue;
+            }
+            // An invoice that covers the day and does not show the payment says it was not for this card. An entry the user
+            // changed stays as it is.
+            var t = p.Transaction;
+            if (p.PostedDate <= covered || t.AccountId != p.AccountId || t.EffectiveAmount != p.AmountMinor / 100m)
+                continue;
+            var paid = -p.AmountMinor / 100m;
+            t.Update(TransactionTypes.Transfer, t.Description, t.Status, t.CompetenceDate, t.AmountExpected is null ? null : paid, paid,
+                t.CurrencyCode, t.AccountId, card, null, null, t.DueDate, t.PaidAt, t.IsFixed);
+        }
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>A typed entry keeps its text and category; the amount becomes the bank's when they differ (the cent of an IOF).</summary>

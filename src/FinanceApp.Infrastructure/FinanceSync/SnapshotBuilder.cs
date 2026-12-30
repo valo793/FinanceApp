@@ -86,13 +86,15 @@ public sealed class SnapshotBuilder(FinanceDbContext db, IClock clock, byte[] ps
         {
             var amount = Minor(t.EffectiveAmount);
             var both = accounts.Contains(t.AccountId!.Value) && t.DestinationAccountId is { } d && accounts.Contains(d);
+            var legKind = importedKind == "card_payment" && t.DestinationAccountId is { } paid && cards.Contains(paid) && !cards.Contains(t.AccountId.Value)
+                ? "card_payment" : "transfer_internal";
             var transferId = both ? Pseudonym("trf", t.Id) : null;
             if (amount == 0)
                 yield break;
             if (accounts.Contains(t.AccountId.Value))
-                yield return new SnapshotTransaction(Pseudonym("tx", t.Id, "out"), Pseudonym("acc", t.AccountId.Value), date, "transfer_internal", -amount, transferId);
+                yield return new SnapshotTransaction(Pseudonym("tx", t.Id, "out"), Pseudonym("acc", t.AccountId.Value), date, legKind, -amount, transferId);
             if (t.DestinationAccountId is { } destination && accounts.Contains(destination))
-                yield return new SnapshotTransaction(Pseudonym("tx", t.Id, "in"), Pseudonym("acc", destination), date, "transfer_internal", amount, transferId);
+                yield return new SnapshotTransaction(Pseudonym("tx", t.Id, "in"), Pseudonym("acc", destination), date, legKind, amount, transferId);
             yield break;
         }
 
