@@ -25,6 +25,17 @@ RULES = [
     {"rule_id": "nubank.boleto", "prefix": "pagamento de boleto", "kind": "expense", "sign": -1},
     {"rule_id": "nubank.pix_out", "prefix": "transferencia enviada pelo pix", "kind": "expense", "sign": -1},
     {"rule_id": "nubank.pix_in", "prefix": "transferencia recebida pelo pix", "kind": "income", "sign": 1},
+    # Money for investments moves the balance and is neither income nor expense; a purchase that comes back (+) undoes it.
+    {"rule_id": "nubank.invest_in", "prefix": "aplicacao ", "kind": "investment_contribution", "sign": -1},
+    {"rule_id": "nubank.invest_out", "prefix": "resgate ", "kind": "investment_withdrawal", "sign": 1},
+    {"rule_id": "nubank.bdr_buy", "prefix": "compra de bdr", "kind": "investment_contribution", "sign": -1},
+    {"rule_id": "nubank.bdr_buy_returned", "prefix": "compra de bdr", "kind": "investment_withdrawal", "sign": 1},
+    {"rule_id": "nubank.bdr_sell", "prefix": "venda de bdr", "kind": "investment_withdrawal", "sign": 1},
+    {"rule_id": "nubank.etf_buy", "prefix": "compra de etf", "kind": "investment_contribution", "sign": -1},
+    {"rule_id": "nubank.etf_buy_returned", "prefix": "compra de etf", "kind": "investment_withdrawal", "sign": 1},
+    {"rule_id": "nubank.etf_sell", "prefix": "venda de etf", "kind": "investment_withdrawal", "sign": 1},
+    # The bank does not say what this credit is: a refund keeps the balance right without inflating income.
+    {"rule_id": "nubank.credit", "prefix": "credito em conta", "kind": "refund", "sign": 1},
 ]
 
 _AMOUNT = re.compile(r"-?\d{1,12}(\.\d{1,2})?")

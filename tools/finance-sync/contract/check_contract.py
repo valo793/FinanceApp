@@ -52,6 +52,15 @@ NUBANK_RULES = [
     ("nubank.boleto", "pagamento de boleto", "expense", -1),
     ("nubank.pix_out", "transferencia enviada pelo pix", "expense", -1),
     ("nubank.pix_in", "transferencia recebida pelo pix", "income", 1),
+    ("nubank.invest_in", "aplicacao ", "investment_contribution", -1),
+    ("nubank.invest_out", "resgate ", "investment_withdrawal", 1),
+    ("nubank.bdr_buy", "compra de bdr", "investment_contribution", -1),
+    ("nubank.bdr_buy_returned", "compra de bdr", "investment_withdrawal", 1),
+    ("nubank.bdr_sell", "venda de bdr", "investment_withdrawal", 1),
+    ("nubank.etf_buy", "compra de etf", "investment_contribution", -1),
+    ("nubank.etf_buy_returned", "compra de etf", "investment_withdrawal", 1),
+    ("nubank.etf_sell", "venda de etf", "investment_withdrawal", 1),
+    ("nubank.credit", "credito em conta", "refund", 1),
 ]
 
 
