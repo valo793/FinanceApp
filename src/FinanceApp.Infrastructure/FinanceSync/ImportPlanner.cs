@@ -9,7 +9,10 @@ public sealed record StoredEntry(string Kind, DateOnly PostedDate, long AmountMi
 /// <summary>A transfer created from one statement whose leg in <see cref="OpenFor"/>'s statement has not arrived.</summary>
 public sealed record OpenTransfer(Guid TransactionId, Guid Source, Guid Destination, long AmountMinor, DateOnly Date, Guid OpenFor);
 
-/// <summary>A line to write: a new transaction, or (LinkTo) the missing leg of an existing transfer.</summary>
+/// <summary>An income or expense the user typed for the batch's account that no statement has claimed yet.</summary>
+public sealed record TypedEntry(Guid TransactionId, string Kind, DateOnly Date, long AmountMinor, string Description);
+
+/// <summary>A line to write: a new transaction, or (LinkTo) the missing leg of a transfer or an entry the user already typed.</summary>
 public sealed record PlannedEntry(ImportBatchEntry Entry, Guid? LinkTo);
 
 public sealed record ImportPlan(string Status, IReadOnlyList<string> Reasons, IReadOnlyList<PlannedEntry> Entries, int Skipped)
@@ -27,7 +30,11 @@ public sealed record ImportPlan(string Status, IReadOnlyList<string> Reasons, IR
 /// </summary>
 public static class ImportPlanner
 {
-    public static ImportPlan Plan(ImportBatchDocument batch, IReadOnlyDictionary<string, StoredEntry> stored, IReadOnlyList<OpenTransfer> open)
+    /// <summary>How far the bank's date may be from the day the user typed.</summary>
+    public const int TypedDays = 3;
+
+    public static ImportPlan Plan(ImportBatchDocument batch, IReadOnlyDictionary<string, StoredEntry> stored, IReadOnlyList<OpenTransfer> open,
+        IReadOnlyList<TypedEntry>? typed = null)
     {
         if (batch.ProposedStatus != "ready")
             return ImportPlan.Held([.. batch.ReviewReasons!]);
@@ -70,8 +77,37 @@ public static class ImportPlanner
         // Two legs of this batch may not both settle one pending transfer.
         if (claims.Values.Any(x => x > 1))
             return ImportPlan.Held("ambiguous_transfer");
-        return new ImportPlan("imported", [], planned, skipped);
+        return new ImportPlan("imported", [], ClaimTyped(planned, typed ?? []), skipped);
     }
+
+    /// <summary>
+    /// A purchase typed by hand before its statement arrived is the same purchase: same kind and amount on the same day, or
+    /// with the same text up to <see cref="TypedDays"/> days away. The line claims it instead of creating a second one.
+    /// Each typed entry is claimed once, and the closest match goes first.
+    /// </summary>
+    private static List<PlannedEntry> ClaimTyped(List<PlannedEntry> planned, IReadOnlyList<TypedEntry> typed)
+    {
+        var free = typed.ToList();
+        foreach (var (days, sameText) in new[] { (0, true), (0, false), (TypedDays, true) })
+            for (var i = 0; i < planned.Count && free.Count > 0; i++)
+            {
+                var e = planned[i].Entry;
+                if (planned[i].LinkTo is not null)
+                    continue;
+                var match = free.Where(t => IsSame(t, e, days) && (!sameText || BatchRules.Normalize(t.Description) == BatchRules.Normalize(e.DescriptionRaw!)))
+                    .MinBy(t => (Math.Abs(t.Date.DayNumber - e.PostedDate!.Value.DayNumber), Math.Abs(t.AmountMinor - Math.Abs(e.AmountMinor!.Value))));
+                if (match is null)
+                    continue;
+                planned[i] = new PlannedEntry(e, match.TransactionId);
+                free.Remove(match);
+            }
+        return planned;
+    }
+
+    // The card app rounds each IOF on its own; the invoice may charge one cent more or less.
+    private static bool IsSame(TypedEntry t, ImportBatchEntry e, int days) =>
+        t.Kind == e.Kind && Math.Abs(t.Date.DayNumber - e.PostedDate!.Value.DayNumber) <= days
+        && Math.Abs(t.AmountMinor - Math.Abs(e.AmountMinor!.Value)) <= (BatchRules.Normalize(e.DescriptionRaw!).StartsWith("iof ", StringComparison.Ordinal) ? 1 : 0);
 
     /// <summary>The leg (account, entry) is the missing side of the transfer: accounts swapped, opposite signs, same amount, ≤ 3 days.</summary>
     public static bool Settles(OpenTransfer t, Guid account, ImportBatchEntry e)

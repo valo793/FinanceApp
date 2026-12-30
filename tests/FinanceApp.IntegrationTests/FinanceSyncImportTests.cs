@@ -300,6 +300,67 @@ public sealed class FinanceSyncImportTests
     }
 
     [PostgresFact]
+    public async Task An_invoice_claims_the_purchases_already_typed_and_categorises_the_others()
+    {
+        await using var database = await SeededAsync();
+        Guid market, taxes;
+        await using (var db = database.CreateContext())
+        {
+            var categories = new[] { new ExpenseCategory(Owner, "Mercado"), new ExpenseCategory(Owner, "Impostos") };
+            db.ExpenseCategories.AddRange(categories);
+            await db.SaveChangesAsync();
+            (market, taxes) = (categories[0].Id, categories[1].Id);
+        }
+        async Task<Guid> TypeAsync(string text, DateOnly date, decimal amount, Guid? category)
+        {
+            await using var db = database.CreateContext();
+            return (await Transactions(db).CreateAsync(Owner, new UpsertTransactionRequest
+            {
+                TransactionType = "expense", Description = text, Status = "confirmed", CompetenceDate = date, AmountActual = amount,
+                AccountId = D, ExpenseCategoryId = category, CurrencyCode = "BRL",
+            }, default)).Id;
+        }
+
+        // The card's invoice (fatura-sintetica): the purchase under another name, the IOF one cent off, one of two equal
+        // installments, a purchase dated the day before, and one that is not on the invoice.
+        var renamed = await TypeAsync("Feira", new(2026, 12, 4), 189.90m, market);
+        var tax = await TypeAsync("IOF de \"Assinatura Teste\"", new(2026, 12, 11), 1.93m, taxes);
+        var installment = await TypeAsync("Loja Modelo", new(2027, 1, 2), 250m, null);
+        var early = await TypeAsync("Restaurante Imaginario", new(2026, 12, 19), 132.75m, null);
+        var other = await TypeAsync("Fora da fatura", new(2026, 12, 20), 10m, null);
+        await TypeAsync("Farmacia-0012", new(2026, 11, 1), 5m, market);
+        await TypeAsync("Farmacia Outra", new(2026, 11, 2), 5m, market);
+
+        var invoice = CsvBatch("fatura-sintetica", "nubank-cartao-sintetico");
+        await using (var db = database.CreateContext())
+        {
+            var result = await new ImportBatchService(db).SubmitAsync(Owner, invoice, "import", default);
+            result.Status.Should().Be("imported");
+            (result.Inserted, result.Linked).Should().Be((invoice.Entries!.Count - 4, 4));
+        }
+        await using (var check = database.CreateContext())
+        {
+            var expenses = await check.Transactions.AsNoTracking()
+                .Where(x => x.AccountId == D && x.TransactionType == "expense" && x.CompetenceDate >= new DateOnly(2026, 12, 1)).ToListAsync();
+            expenses.Should().HaveCount(invoice.Entries!.Count(x => x.Kind == "expense") + 1);
+            expenses.Sum(x => x.EffectiveAmount).Should().Be(invoice.Entries!.Where(x => x.Kind == "expense").Sum(x => -x.AmountMinor!.Value) / 100m + 10m);
+            expenses.Should().Contain(x => x.Id == renamed && x.Description == "Feira" && x.ExpenseCategoryId == market);
+            expenses.Should().Contain(x => x.Id == tax && x.AmountActual == 1.92m && x.ExpenseCategoryId == taxes);
+            expenses.Select(x => x.Id).Should().Contain([installment, early, other]);
+            expenses.Single(x => x.Description == "Farmacia Ficticia").ExpenseCategoryId.Should().Be(market);
+            expenses.Single(x => x.Description == "Assinatura Teste").ExpenseCategoryId.Should().BeNull();
+            var card = await check.Accounts.SingleAsync(x => x.Id == D);
+            card.CurrentBalanceCached.Should().Be(invoice.Entries!.Sum(x => x.AmountMinor!.Value) / 100m - 20m);
+        }
+
+        // The same invoice again changes nothing.
+        await using (var db = database.CreateContext())
+            (await new ImportBatchService(db).SubmitAsync(Owner, invoice, "import", default)).Status.Should().Be("imported");
+        await using (var check = database.CreateContext())
+            (await check.ImportEntries.CountAsync(x => x.AccountId == D)).Should().Be(invoice.Entries!.Count);
+    }
+
+    [PostgresFact]
     public async Task Concurrent_writes_get_consecutive_revisions_and_a_failed_write_gets_none()
     {
         await using var database = await SeededAsync();

@@ -75,7 +75,7 @@ public sealed class ImportBatchService(FinanceDbContext db) : IImportBatchServic
 
         var stored = Store(userId, batch, plan);
         if (plan.Status == "imported")
-            Apply(userId, batch, stored.Id, plan);
+            await ApplyAsync(userId, batch, stored.Id, plan, ct);
         var result = Result(stored, mode, replayed: false);
         Audit(userId, result); // same transaction as the batch: a stored batch always has its audit entry
         await db.SaveChangesAsync(ct);
@@ -125,7 +125,20 @@ public sealed class ImportBatchService(FinanceDbContext db) : IImportBatchServic
             open.AddRange(rows.Select(t => new OpenTransfer(t.Id, t.AccountId!.Value, t.DestinationAccountId!.Value,
                 (long)(t.AmountActual!.Value * 100m), t.CompetenceDate, accountId)));
         }
-        return ImportPlanner.Plan(batch, stored, open);
+
+        // What the user typed for this account in the days of the statement: the statement confirms it, never repeats it.
+        var kinds = new[] { TransactionTypes.Income, TransactionTypes.Expense };
+        var first = batch.Entries!.Min(x => x.PostedDate!.Value).AddDays(-ImportPlanner.TypedDays);
+        var last = batch.Entries!.Max(x => x.PostedDate!.Value).AddDays(ImportPlanner.TypedDays);
+        var typed = await db.Transactions.AsNoTracking()
+            .Where(t => t.AccountId == accountId && !t.IsDeleted && t.OriginType != Origin && kinds.Contains(t.TransactionType)
+                && t.Status == TransactionStatuses.Confirmed && t.CompetenceDate >= first && t.CompetenceDate <= last
+                && !db.ImportEntries.Any(e => e.TransactionId == t.Id))
+            .OrderBy(t => t.CreatedAt).ThenBy(t => t.Id)
+            .Select(t => new { t.Id, t.TransactionType, t.CompetenceDate, Amount = t.AmountActual ?? t.AmountExpected ?? 0m, t.Description })
+            .ToListAsync(ct);
+        return ImportPlanner.Plan(batch, stored, open,
+            [.. typed.Select(t => new TypedEntry(t.Id, t.TransactionType, t.CompetenceDate, (long)(t.Amount * 100m), t.Description))]);
     }
 
     private ImportBatch Store(Guid userId, ImportBatchDocument batch, ImportPlan plan)
@@ -139,25 +152,60 @@ public sealed class ImportBatchService(FinanceDbContext db) : IImportBatchServic
         return stored;
     }
 
-    private void Apply(Guid userId, ImportBatchDocument batch, Guid batchId, ImportPlan plan)
+    private async Task ApplyAsync(Guid userId, ImportBatchDocument batch, Guid batchId, ImportPlan plan, CancellationToken ct)
     {
         var account = batch.AccountId!.Value;
+        var expenses = await CategoriesAsync(userId, TransactionTypes.Expense, ct);
+        var incomes = await CategoriesAsync(userId, TransactionTypes.Income, ct);
+        await SettleTypedAsync(plan, ct);
         foreach (var (e, link) in plan.Entries)
         {
-            var transactionId = link ?? AddTransaction(userId, account, e);
+            var transactionId = link ?? AddTransaction(userId, account, e, expenses, incomes);
             db.ImportEntries.Add(new ImportEntry(userId, account, batchId, transactionId, e.DedupeKey!, e.EntryId!, e.Kind!,
                 e.PostedDate!.Value, e.AmountMinor!.Value, e.CounterpartyAccountId, e.ReversesEntryId, e.ExternalId is not null,
                 BatchRules.CoversFullDay(batch.Statement!, e.PostedDate.Value), batch.Source!.FileSha256!, linked: link is not null));
         }
     }
 
-    private Guid AddTransaction(Guid userId, Guid account, ImportBatchEntry e)
+    /// <summary>A typed entry keeps its text and category; the amount becomes the bank's when they differ (the cent of an IOF).</summary>
+    private async Task SettleTypedAsync(ImportPlan plan, CancellationToken ct)
+    {
+        var amounts = plan.Entries.Where(x => x.LinkTo is not null && x.Entry.Kind is "income" or "expense")
+            .ToDictionary(x => x.LinkTo!.Value, x => Math.Abs(x.Entry.AmountMinor!.Value) / 100m);
+        if (amounts.Count == 0)
+            return;
+        foreach (var t in await db.Transactions.Where(x => amounts.Keys.Contains(x.Id)).ToListAsync(ct))
+            if (t.EffectiveAmount != amounts[t.Id])
+                t.Update(t.TransactionType, t.Description, t.Status, t.CompetenceDate, amounts[t.Id], amounts[t.Id], t.CurrencyCode, t.AccountId,
+                    t.DestinationAccountId, t.IncomeCategoryId, t.ExpenseCategoryId, t.DueDate, t.PaidAt, t.IsFixed, t.InvestmentId,
+                    t.InvestmentQuantity, t.UnitPrice);
+    }
+
+    /// <summary>The user's own choices, newest first, limited to categories still active.</summary>
+    private async Task<CategoryMemory> CategoriesAsync(Guid userId, string type, CancellationToken ct)
+    {
+        var expense = type == TransactionTypes.Expense;
+        var active = expense
+            ? await db.ExpenseCategories.Where(x => x.UserId == userId && x.IsActive).Select(x => x.Id).ToListAsync(ct)
+            : await db.IncomeCategories.Where(x => x.UserId == userId && x.IsActive).Select(x => x.Id).ToListAsync(ct);
+        var rows = await db.Transactions.AsNoTracking()
+            .Where(x => x.UserId == userId && !x.IsDeleted && x.TransactionType == type && x.InvestmentId == null)
+            .OrderByDescending(x => x.CompetenceDate).ThenByDescending(x => x.UpdatedAt)
+            .Select(x => new { x.Description, Category = expense ? x.ExpenseCategoryId : x.IncomeCategoryId })
+            .Where(x => x.Category != null && active.Contains(x.Category.Value))
+            .Take(5000).ToListAsync(ct);
+        return new CategoryMemory(rows.Select(x => (x.Description, x.Category!.Value)));
+    }
+
+    private Guid AddTransaction(Guid userId, Guid account, ImportBatchEntry e, CategoryMemory expenses, CategoryMemory incomes)
     {
         var (type, amount, source, destination) = DomainMapping.Map(account, e.Kind!, e.AmountMinor!.Value, e.CounterpartyAccountId);
         var date = e.PostedDate!.Value;
         var description = e.DescriptionRaw!.Length > 300 ? e.DescriptionRaw[..300] : e.DescriptionRaw;
         var transaction = new Transaction(userId, type, description, TransactionStatuses.Confirmed, date, amountExpected: null,
             amountActual: amount, currencyCode: "BRL", accountId: source, destinationAccountId: destination,
+            incomeCategoryId: type == TransactionTypes.Income ? incomes.For(description) : null,
+            expenseCategoryId: type == TransactionTypes.Expense ? expenses.For(description) : null,
             paidAt: new DateTimeOffset(date.ToDateTime(new TimeOnly(15, 0)), TimeSpan.Zero), originType: Origin); // noon in São Paulo
         db.Transactions.Add(transaction);
         return transaction.Id;
