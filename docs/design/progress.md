@@ -62,7 +62,7 @@ Capturas em `validation/ai-lab/`, com dados sintéticos e build Debug.
 - Dashboard e modo de edição conferidos em 1280×720, 1440×900 e 1920×1080. As demais telas, em pelo menos um dos tamanhos.
 - `dotnet test tests/FinanceApp.UnitTests`: 301 aprovados. `probe:hittest` no diálogo de gasto: todos os botões clicáveis.
 - Transações e Contas viraram uma tela só, Movimentos (`TransactionsPage`). O usuário escolheu a variante B do rascunho, "Carteira no topo".
-  - Os cartões ficam em camadas (`Controls/CardFan`). O selecionado vai para a esquerda, por cima; os outros descem para a direita. "Ver todos", Esc ou um segundo clique tiram a seleção.
+  - Os cartões ficam em camadas (`Controls/CardFan`). O selecionado vai para a esquerda, por cima; os outros ficam por baixo, para a direita, alinhados no topo e na base. "Ver todos", Esc ou um segundo clique tiram a seleção.
   - Ao lado ficam entradas, saídas, resultado e as barras por dia (`Controls/FlowStrip`). Clicar num dia filtra; em "Todos os meses", cada par é um mês.
   - Com um cartão escolhido, os totais somam os lançamentos confirmados da conta, na moeda dela. O servidor não tem esse número por conta.
   - A gestão das categorias foi para o botão Categorias.

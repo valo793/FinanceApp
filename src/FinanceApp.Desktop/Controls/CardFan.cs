@@ -12,11 +12,11 @@ public sealed record FanCard(Guid Id, string Name, string Balance, string Type, 
 
 /// <summary>
 /// Accounts as overlapping cards. The first one lies on top at the left, whole; each next one lies under the previous
-/// and a little lower, and shows only its right end, with name and balance. Choosing a card brings it to the first place.
+/// and shows only its right end, with name and balance. All of them share the same top and bottom lines. Choosing a card brings it to the first place.
 /// </summary>
 public sealed partial class CardFan : UserControl
 {
-    private const double MinStep = 108, MaxDescent = 6, TotalDescent = 20, ShadowReach = 26;
+    private const double MinStep = 108, ShadowReach = 34;
 
     private readonly Canvas _canvas = new() { HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ScrollViewer _scroller;
@@ -102,7 +102,7 @@ public sealed partial class CardFan : UserControl
         texts.Children.Add(foot);
         content.Children.Add(texts);
         // Shadow that the card on top casts on this one.
-        var shade = new Border { CornerRadius = new CornerRadius(11, 0, 0, 11), HorizontalAlignment = HorizontalAlignment.Left, IsHitTestVisible = false };
+        var shade = new Border { CornerRadius = new CornerRadius(12, 0, 0, 12), HorizontalAlignment = HorizontalAlignment.Left, IsHitTestVisible = false };
         content.Children.Add(shade);
 
         var (surface, edge) = AccountCard.Look(card.Surface);
@@ -120,17 +120,22 @@ public sealed partial class CardFan : UserControl
         return new Item(card, button, texts, name, label, balance, details, shade);
     }
 
-    /// <summary>Even under the card on top, so that nothing shows through its round corners, then fading out.</summary>
+    /// <summary>
+    /// The colour of the panel under the card on top, then fading out. The cards share a bottom line, so anything else
+    /// there would show the straight edge of this card through the round corner of the one in front.
+    /// </summary>
     /// <param name="covered">Share of the width that lies under the card on top.</param>
-    private static LinearGradientBrush Shadow(double covered) => new()
+    private static LinearGradientBrush Shadow(double covered)
     {
-        StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 0),
-        GradientStops =
+        var panel = ((SolidColorBrush)R("FaSurfaceBrush")).Color;
+        GradientStop Stop(byte alpha, double along) =>
+            new() { Color = Microsoft.UI.ColorHelper.FromArgb(alpha, panel.R, panel.G, panel.B), Offset = covered + (1 - covered) * along };
+        return new LinearGradientBrush
         {
-            new GradientStop { Color = Microsoft.UI.ColorHelper.FromArgb(0x8C, 0, 0, 0), Offset = covered },
-            new GradientStop { Color = Microsoft.UI.ColorHelper.FromArgb(0, 0, 0, 0), Offset = 1 }
-        }
-    };
+            StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 0),
+            GradientStops = { Stop(0xFF, 0), Stop(0x80, .35), Stop(0x2E, .7), Stop(0, 1) }
+        };
+    }
 
     private void Arrange(bool animate)
     {
@@ -144,11 +149,7 @@ public sealed partial class CardFan : UserControl
         _canvas.Width = card + step * (_items.Count - 1);
         _canvas.Height = Math.Max(0, height - (_canvas.Width > width + 1 ? 14 : 0)); // room for the scroll bar
 
-        // Every card has the same size and lies a little lower than the one before: with a shared bottom line, the
-        // straight edge of the card behind would square off the round corner of the one in front.
-        var descent = _items.Count == 1 ? 0 : Math.Min(MaxDescent, TotalDescent / (_items.Count - 1));
-        var tall = Math.Max(0, _canvas.Height - descent * (_items.Count - 1));
-        var low = tall < 124;
+        var low = _canvas.Height < 124;
 
         var place = 0;
         foreach (var item in _items.OrderBy(x => x.Card.Id == _selected ? 0 : 1))
@@ -156,13 +157,12 @@ public sealed partial class CardFan : UserControl
             var first = place == 0;
             var chosen = item.Card.Id == _selected;
             item.Button.Width = card;
-            item.Button.Height = tall;
+            item.Button.Height = _canvas.Height;
             item.Button.TabIndex = place;
             Canvas.SetLeft(item.Button, place * step);
-            Canvas.SetTop(item.Button, place * descent);
             Canvas.SetZIndex(item.Button, _items.Count - place);
             // Only the end of a card that lies under another is visible: its text starts there.
-            item.Content.Margin = new Thickness(first ? 16 : card - step + 13, first ? 14 : 12, first ? 16 : 6, 13);
+            item.Content.Margin = new Thickness(first ? 16 : card - step + 13, first ? 14 : 16, first ? 16 : 6, 13);
             item.Shade.Visibility = first ? Visibility.Collapsed : Visibility.Visible;
             if (!first)
             {

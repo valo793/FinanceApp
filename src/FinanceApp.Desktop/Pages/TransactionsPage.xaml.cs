@@ -124,7 +124,7 @@ public sealed partial class TransactionsPage : Page
         var compact = size.Width < 1360 || size.Height < 800;
         Headline.FontSize = compact ? 24 : 28;
         Header.Margin = new Thickness(0, 0, 0, compact ? 12 : 18);
-        Band.Height = compact ? 228 : size.Height >= 1000 ? 270 : 252;
+        Band.Height = compact ? 214 : size.Height >= 1000 ? 262 : 240;
         foreach (var figure in new[] { IncomeTotal, ExpenseTotal, ResultTotal }) figure.FontSize = compact ? 19 : 22;
         TotalText.FontSize = compact ? 23 : 26;
     }
