@@ -7,25 +7,25 @@
         Source of truth: docs/design/figma/Sistema de componentes.png (swatches sampled from the 2x export).
         Grafite, rosa e marfim. Names mirror the Figma swatch labels.
     -->
-    <Color x:Key="FaBg">#101116</Color>
-    <Color x:Key="FaSurface">#1C1D25</Color>
-    <Color x:Key="FaRaised">#252630</Color>
-    <Color x:Key="FaLine">#3D3B46</Color>
+    <Color x:Key="FaBg">#0C0D11</Color>
+    <Color x:Key="FaSurface">#17191F</Color>
+    <Color x:Key="FaRaised">#1F2129</Color>
+    <Color x:Key="FaLine">#2B2D35</Color>
     <Color x:Key="FaInk">#F4EFE7</Color>
-    <Color x:Key="FaMuted">#B1ABB8</Color>
+    <Color x:Key="FaMuted">#A0A2AE</Color>
     <Color x:Key="FaPink">#F34E9C</Color>
     <Color x:Key="FaSoft">#F5B6D6</Color>
     <Color x:Key="FaGreen">#78D9B1</Color>
     <Color x:Key="FaAmber">#E8D48C</Color>
     <Color x:Key="FaBlue">#82A7F0</Color>
     <Color x:Key="FaViolet">#B39AF0</Color>
-    <Color x:Key="FaDark">#312633</Color>
+    <Color x:Key="FaDark">#2D2029</Color>
     <!-- Derived interaction tones (not separate Figma swatches) -->
     <Color x:Key="FaPinkHover">#F566AB</Color>
     <Color x:Key="FaPinkPressed">#D9438A</Color>
     <Color x:Key="FaPinkDisabled">#6A2A4C</Color>
-    <Color x:Key="FaRaisedHover">#2E2F3A</Color>
-    <Color x:Key="FaRaisedPressed">#22232C</Color>
+    <Color x:Key="FaRaisedHover">#292C36</Color>
+    <Color x:Key="FaRaisedPressed">#1B1D24</Color>
     <Color x:Key="FaInkOnPaperMuted">#4A4752</Color>
 
     <SolidColorBrush x:Key="FaBgBrush" Color="{StaticResource FaBg}" />
@@ -51,7 +51,58 @@
     <SolidColorBrush x:Key="FaOnPaperMutedBrush" Color="{StaticResource FaInkOnPaperMuted}" />
     <SolidColorBrush x:Key="FaTransparentBrush" Color="Transparent" />
 
+    <!-- Edges: a lighter tone of the surface under them, lit from above. They give the cards depth without drawing a
+         visible outline (AI Lab look). Rules, chart grids and separators keep the flat FaLineBrush. -->
+    <LinearGradientBrush x:Key="FaEdgeBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#33363F" Offset="0" />
+        <GradientStop Color="#262930" Offset="0.3" />
+        <GradientStop Color="#20222A" Offset="1" />
+    </LinearGradientBrush>
+    <!-- The first stop of FaEdgeBrush, for outlines that meet the top edge of a card (OrganicTabs). -->
+    <SolidColorBrush x:Key="FaEdgeTopBrush" Color="#33363F" />
+    <!-- The snap grid of the dashboard studio, on the page background. -->
+    <SolidColorBrush x:Key="FaGridDotBrush" Color="#4A4D59" />
+    <LinearGradientBrush x:Key="FaRaisedEdgeBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#3A3D48" Offset="0" />
+        <GradientStop Color="#282B34" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="FaPinkEdgeBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#F871B0" Offset="0" />
+        <GradientStop Color="#E4478F" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="FaPlumEdgeBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#85547A" Offset="0" />
+        <GradientStop Color="#45344A" Offset="0.45" />
+        <GradientStop Color="#23262F" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="FaPaperEdgeBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FFFDF9" Offset="0" />
+        <GradientStop Color="#D9D3CA" Offset="1" />
+    </LinearGradientBrush>
+
     <!-- Materials. Sampled from 03/Visão geral (Saldo disponível) and Modal/Nova receita (valor). -->
+    <!-- Sides of a surface built in pieces (list rows between a rounded top and a rounded end). -->
+    <SolidColorBrush x:Key="FaEdgeSideBrush" Color="#262930" />
+    <LinearGradientBrush x:Key="FaIndigoEdgeBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#605A99" Offset="0" />
+        <GradientStop Color="#34324C" Offset="0.45" />
+        <GradientStop Color="#2A2C37" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="FaIndigoCardBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#3F3A70" Offset="0" />
+        <GradientStop Color="#29263F" Offset="0.42" />
+        <GradientStop Color="#171920" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="FaForestEdgeBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#3E7566" Offset="0" />
+        <GradientStop Color="#28423C" Offset="0.45" />
+        <GradientStop Color="#252C2F" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="FaForestCardBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#215045" Offset="0" />
+        <GradientStop Color="#1B302C" Offset="0.42" />
+        <GradientStop Color="#161A1E" Offset="1" />
+    </LinearGradientBrush>
     <LinearGradientBrush x:Key="FaPlumCardBrush" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#6A3D5B" Offset="0" />
         <GradientStop Color="#3B2A3B" Offset="0.38" />
@@ -64,23 +115,25 @@
         <GradientStop Color="#2B2130" Offset="1" />
     </RadialGradientBrush>
     <SolidColorBrush x:Key="FaPlumFlatBrush" Color="#312433" />
-    <SolidColorBrush x:Key="FaSmokeBrush" Color="#B8090A0E" />
+    <SolidColorBrush x:Key="FaSmokeBrush" Color="#B8060709" />
 
     <!-- Geometry -->
-    <CornerRadius x:Key="FaRadiusCard">24</CornerRadius>
-    <CornerRadius x:Key="FaRadiusPanel">20</CornerRadius>
-    <CornerRadius x:Key="FaRadiusControl">14</CornerRadius>
-    <CornerRadius x:Key="FaRadiusField">14</CornerRadius>
-    <CornerRadius x:Key="FaRadiusDialog">28</CornerRadius>
-    <CornerRadius x:Key="FaRadiusDock">28</CornerRadius>
-    <Thickness x:Key="FaCardPadding">24</Thickness>
-    <x:Double x:Key="FaControlHeight">46</x:Double>
-    <x:Double x:Key="FaFieldHeight">47</x:Double>
+    <CornerRadius x:Key="FaRadiusCard">12</CornerRadius>
+    <CornerRadius x:Key="FaRadiusPanel">12</CornerRadius>
+    <CornerRadius x:Key="FaRadiusControl">10</CornerRadius>
+    <CornerRadius x:Key="FaRadiusField">10</CornerRadius>
+    <CornerRadius x:Key="FaRadiusDialog">16</CornerRadius>
+    <CornerRadius x:Key="FaRadiusDock">16</CornerRadius>
+    <Thickness x:Key="FaCardPadding">20</Thickness>
+    <x:Double x:Key="FaControlHeight">38</x:Double>
+    <x:Double x:Key="FaFieldHeight">40</x:Double>
 
     <!-- Typography. Figma uses Inter; Inter is not installed on this machine and was not provided,
          so Segoe UI Variable is the closest available face (documented in docs/design/divergence-matrix.md). -->
     <FontFamily x:Key="FaFontText">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="FaFontDisplay">Segoe UI Variable Display, Segoe UI</FontFamily>
+    <!-- Technical accent (AI Lab): eyebrows, column headers, dates and codes. Never running text. -->
+    <FontFamily x:Key="FaFontMono">Cascadia Mono, Consolas</FontFamily>
 
     <Style x:Key="FaDisplayText" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource FaFontDisplay}" />
@@ -88,25 +141,30 @@
         <Setter Property="CharacterSpacing" Value="-10" />
         <Setter Property="Foreground" Value="{StaticResource FaInkBrush}" />
         <Setter Property="TextLineBounds" Value="Tight" />
+        <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style x:Key="FaTitleText" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource FaFontDisplay}" />
-        <Setter Property="FontSize" Value="40" />
-        <Setter Property="CharacterSpacing" Value="-6" />
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="CharacterSpacing" Value="-18" />
         <Setter Property="Foreground" Value="{StaticResource FaInkBrush}" />
         <Setter Property="TextWrapping" Value="NoWrap" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
     <Style x:Key="FaSectionText" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource FaFontDisplay}" />
-        <Setter Property="FontSize" Value="23" />
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="CharacterSpacing" Value="-6" />
         <Setter Property="Foreground" Value="{StaticResource FaInkBrush}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
     <Style x:Key="FaNumberText" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource FaFontDisplay}" />
-        <Setter Property="FontSize" Value="36" />
-        <Setter Property="CharacterSpacing" Value="-4" />
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="CharacterSpacing" Value="-14" />
         <Setter Property="Foreground" Value="{StaticResource FaInkBrush}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
@@ -125,7 +183,7 @@
         <Setter Property="Foreground" Value="{StaticResource FaMutedBrush}" />
     </Style>
     <Style x:Key="FaEyebrowText" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource FaFontText}" />
+        <Setter Property="FontFamily" Value="{StaticResource FaFontMono}" />
         <Setter Property="FontSize" Value="11" />
         <Setter Property="CharacterSpacing" Value="20" />
         <Setter Property="Foreground" Value="{StaticResource FaSoftBrush}" />
@@ -135,21 +193,26 @@
         <Setter Property="FontSize" Value="11" />
         <Setter Property="Foreground" Value="{StaticResource FaMutedBrush}" />
     </Style>
+    <!-- Column headers, chart ticks and other short technical labels. -->
+    <Style x:Key="FaTickText" TargetType="TextBlock" BasedOn="{StaticResource FaMicroText}">
+        <Setter Property="FontFamily" Value="{StaticResource FaFontMono}" />
+    </Style>
 
     <!-- Card surfaces -->
     <Style x:Key="FaCard" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource FaSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource FaLineBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource FaEdgeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource FaRadiusCard}" />
         <Setter Property="Padding" Value="{StaticResource FaCardPadding}" />
     </Style>
     <Style x:Key="FaPaperCard" TargetType="Border" BasedOn="{StaticResource FaCard}">
         <Setter Property="Background" Value="{StaticResource FaPaperBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource FaLineBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource FaPaperEdgeBrush}" />
     </Style>
     <Style x:Key="FaPlumCard" TargetType="Border" BasedOn="{StaticResource FaCard}">
         <Setter Property="Background" Value="{StaticResource FaPlumCardBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource FaPlumEdgeBrush}" />
     </Style>
     <Style x:Key="FaInsetPanel" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource FaRaisedBrush}" />
@@ -163,15 +226,15 @@
     </Style>
 
     <!-- ===== Legacy aliases (kept so older bindings resolve to the new palette) ===== -->
-    <Color x:Key="BgPrimary">#101116</Color>
-    <Color x:Key="BgSurface">#1C1D25</Color>
-    <Color x:Key="BgElevated">#252630</Color>
-    <Color x:Key="BgCanvas">#101116</Color>
-    <Color x:Key="BorderSubtle">#3D3B46</Color>
-    <Color x:Key="BorderMuted">#3D3B46</Color>
+    <Color x:Key="BgPrimary">#0C0D11</Color>
+    <Color x:Key="BgSurface">#17191F</Color>
+    <Color x:Key="BgElevated">#1F2129</Color>
+    <Color x:Key="BgCanvas">#0C0D11</Color>
+    <Color x:Key="BorderSubtle">#2B2D35</Color>
+    <Color x:Key="BorderMuted">#2B2D35</Color>
     <Color x:Key="TextPrimary">#F4EFE7</Color>
-    <Color x:Key="TextSecondary">#B1ABB8</Color>
-    <Color x:Key="TextDimmed">#B1ABB8</Color>
+    <Color x:Key="TextSecondary">#A0A2AE</Color>
+    <Color x:Key="TextDimmed">#A0A2AE</Color>
     <Color x:Key="AccentCyan">#F34E9C</Color>
     <Color x:Key="AccentViolet">#B39AF0</Color>
     <Color x:Key="AccentEmerald">#78D9B1</Color>
@@ -181,15 +244,15 @@
     <Color x:Key="AccentDetail">#F5B6D6</Color>
     <Color x:Key="AccentText">#F5B6D6</Color>
     <Color x:Key="Paper">#F4EFE7</Color>
-    <Color x:Key="Ink">#101116</Color>
+    <Color x:Key="Ink">#0C0D11</Color>
     <Color x:Key="PaperMuted">#4A4752</Color>
-    <SolidColorBrush x:Key="BgPrimaryBrush" Color="#101116" />
-    <SolidColorBrush x:Key="BgSurfaceBrush" Color="#1C1D25" />
-    <SolidColorBrush x:Key="BgElevatedBrush" Color="#252630" />
-    <SolidColorBrush x:Key="BgCanvasBrush" Color="#101116" />
+    <SolidColorBrush x:Key="BgPrimaryBrush" Color="#0C0D11" />
+    <SolidColorBrush x:Key="BgSurfaceBrush" Color="#17191F" />
+    <SolidColorBrush x:Key="BgElevatedBrush" Color="#1F2129" />
+    <SolidColorBrush x:Key="BgCanvasBrush" Color="#0C0D11" />
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F4EFE7" />
-    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#B1ABB8" />
-    <SolidColorBrush x:Key="TextDimmedBrush" Color="#B1ABB8" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#A0A2AE" />
+    <SolidColorBrush x:Key="TextDimmedBrush" Color="#A0A2AE" />
     <SolidColorBrush x:Key="AccentCyanBrush" Color="#F34E9C" />
     <SolidColorBrush x:Key="AccentVioletBrush" Color="#B39AF0" />
     <SolidColorBrush x:Key="AccentEmeraldBrush" Color="#78D9B1" />
@@ -198,10 +261,10 @@
     <SolidColorBrush x:Key="AccentSkyBlueBrush" Color="#82A7F0" />
     <SolidColorBrush x:Key="AccentDetailBrush" Color="#F5B6D6" />
     <SolidColorBrush x:Key="AccentTextBrush" Color="#F5B6D6" />
-    <SolidColorBrush x:Key="BorderSubtleBrush" Color="#3D3B46" />
-    <SolidColorBrush x:Key="BorderMutedBrush" Color="#3D3B46" />
+    <SolidColorBrush x:Key="BorderSubtleBrush" Color="#2B2D35" />
+    <SolidColorBrush x:Key="BorderMutedBrush" Color="#2B2D35" />
     <SolidColorBrush x:Key="PaperBrush" Color="#F4EFE7" />
-    <SolidColorBrush x:Key="InkBrush" Color="#101116" />
+    <SolidColorBrush x:Key="InkBrush" Color="#0C0D11" />
     <SolidColorBrush x:Key="PaperMutedBrush" Color="#4A4752" />
     <SolidColorBrush x:Key="AreaFillBrush" Color="#33F34E9C" />
     <FontFamily x:Key="MetricFont">Segoe UI Variable Display, Segoe UI</FontFamily>

@@ -24,13 +24,13 @@ public sealed partial class AccountCard : UserControl
         Content.Padding = compact ? new Thickness(20, 16, 20, 14) : new Thickness(24, 24, 24, 22);
         LogoSlot.Height = compact ? 30 : 36;
         TitleText.Margin = new Thickness(0, compact ? 10 : 22, 0, 0);
-        TitleText.FontSize = compact ? 20 : 23;
+        TitleText.FontSize = compact ? 17 : 19;
         BalanceText.Margin = new Thickness(0, compact ? 2 : 8, 0, 0);
-        BalanceText.FontSize = compact ? 26 : 32;
+        BalanceText.FontSize = compact ? 24 : 28;
         FooterRow.Margin = new Thickness(0, compact ? 8 : 22, 0, 0);
     }
 
-    /// <summary>plum | raised | paper</summary>
+    /// <summary>plum | indigo | forest | raised | paper</summary>
     public string Variant
     {
         get => _variant;
@@ -68,6 +68,16 @@ public sealed partial class AccountCard : UserControl
         }
     }
 
+    /// <summary>Surface and border of a variant, shared with the fan of the Movimentos screen.</summary>
+    internal static (Brush Surface, Brush Edge) Look(string variant) => variant switch
+    {
+        "paper" => (R("FaPaperBrush"), R("FaPaperEdgeBrush")),
+        "raised" => (R("FaRaisedBrush"), R("FaRaisedEdgeBrush")),
+        "indigo" => (R("FaIndigoCardBrush"), R("FaIndigoEdgeBrush")),
+        "forest" => (R("FaForestCardBrush"), R("FaForestEdgeBrush")),
+        _ => (R("FaPlumCardBrush"), R("FaPlumEdgeBrush"))
+    };
+
     private static Brush R(string key) => (Brush)Application.Current.Resources[key];
 
     private void ApplyVariant()
@@ -76,13 +86,7 @@ public sealed partial class AccountCard : UserControl
         var hasImage = CardImageBrush.ImageSource is not null;
         var paper = _variant == "paper" && !hasImage;
 
-        Surface.Background = _variant switch
-        {
-            "paper" => R("FaPaperBrush"),
-            "raised" => R("FaRaisedBrush"),
-            _ => R("FaPlumCardBrush")
-        };
-        Surface.BorderBrush = _variant == "raised" ? R("FaRaisedBrush") : R("FaLineBrush");
+        (Surface.Background, Surface.BorderBrush) = Look(_variant);
 
         var ink = paper ? R("FaOnPaperBrush") : R("FaInkBrush");
         var muted = paper ? R("FaOnPaperBrush") : R("FaMutedBrush");

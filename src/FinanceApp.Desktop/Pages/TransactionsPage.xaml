@@ -7,197 +7,285 @@
     Background="Transparent"
     NavigationCacheMode="Enabled">
 
-    <!-- Figma 04 Transações: header + Nova receita, three KPI cards, Extrato table | Organização. -->
+    <!-- Movimentos: accounts and entries in one screen (the owner's choice, draft B "Carteira no topo", 31/12/2026).
+         The page is the list itself, with everything above the entries in its header, so it scrolls whole. -->
+    <Page.Resources>
+        <CollectionViewSource x:Name="DaysView" IsSourceGrouped="True" />
+    </Page.Resources>
+
     <Grid x:Name="Root" fa:ShellLayout.IsPageRoot="True">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition x:Name="KpiRow" Height="115" />
-            <RowDefinition x:Name="GapRow" Height="20" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+        <ListView x:Name="RowsList" ItemsSource="{Binding Source={StaticResource DaysView}}" SelectionMode="None" IsItemClickEnabled="True"
+                  AutomationProperties.Name="Lançamentos" ItemClick="RowsList_ItemClick" KeyDown="RowsList_KeyDown"
+                  ContainerContentChanging="RowsList_ContainerContentChanging">
+            <ListView.Resources>
+                <!-- The rows are one surface: rounded items would cut its side lines. -->
+                <CornerRadius x:Key="ListViewItemCornerRadius">0</CornerRadius>
+            </ListView.Resources>
+            <!-- System item transitions ignore the app motion level; rows use Motion instead. -->
+            <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+            <ListView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsStackPanel Background="{StaticResource FaSurfaceBrush}" />
+                </ItemsPanelTemplate>
+            </ListView.ItemsPanel>
 
-        <!-- Header -->
-        <Grid x:Name="Header" Margin="0,0,0,24">
-            <StackPanel Spacing="2">
-                <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="12" CharacterSpacing="0" Text="{x:Bind ViewModel.EyebrowText, Mode=OneWay}" />
-                <TextBlock x:Name="Headline" Style="{StaticResource FaTitleText}" Text="Cada movimento conta." />
-            </StackPanel>
-            <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,0,0" Height="46" Padding="20,0"
-                    Style="{StaticResource FaPrimaryButton}" fa:MotionFx.Magnetic="True" Content="+ Nova receita" Click="AddIncome_Click" />
-        </Grid>
-
-        <!-- KPIs -->
-        <Grid x:Name="Kpis" Grid.Row="1" ColumnSpacing="17">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Border Style="{StaticResource FaCard}" Padding="21,0" fa:Motion.HoverLift="True">
-                <StackPanel VerticalAlignment="Center" Spacing="6">
-                    <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Entradas" />
-                    <TextBlock x:Name="IncomeTotal" Style="{StaticResource FaNumberText}" Foreground="{StaticResource FaGreenBrush}" Text="{x:Bind ViewModel.IncomeTotalText, Mode=OneWay}" />
-                </StackPanel>
-            </Border>
-            <Border Grid.Column="1" Style="{StaticResource FaCard}" Padding="21,0" fa:Motion.HoverLift="True">
-                <StackPanel VerticalAlignment="Center" Spacing="6">
-                    <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Saídas" />
-                    <TextBlock x:Name="ExpenseTotal" Style="{StaticResource FaNumberText}" Foreground="{StaticResource FaSoftBrush}" Text="{x:Bind ViewModel.ExpenseTotalText, Mode=OneWay}" />
-                </StackPanel>
-            </Border>
-            <Border Grid.Column="2" Style="{StaticResource FaCard}" Padding="21,0" fa:Motion.HoverLift="True">
-                <StackPanel VerticalAlignment="Center" Spacing="6">
-                    <TextBlock Style="{StaticResource FaLabelText}" FontSize="14" Text="Resultado" />
-                    <TextBlock x:Name="ResultTotal" Style="{StaticResource FaNumberText}" Text="{x:Bind ViewModel.ResultTotalText, Mode=OneWay}" />
-                </StackPanel>
-            </Border>
-        </Grid>
-
-        <!-- Main -->
-        <Grid Grid.Row="3" x:Name="MainRow" ColumnSpacing="21">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="942*" />
-                <ColumnDefinition Width="379*" />
-            </Grid.ColumnDefinitions>
-
-            <!-- Extrato -->
-            <Border x:Name="ExtratoCard" Style="{StaticResource FaCard}" Padding="21,22,21,12">
-                <Grid RowSpacing="0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <TextBlock Style="{StaticResource FaSectionText}" FontSize="23" VerticalAlignment="Center" Text="Extrato" />
-                    <Button HorizontalAlignment="Right" Height="44" Padding="18,0" Style="{StaticResource FaRaisedButton}"
-                            Content="+ Novo gasto" Click="AddExpense_Click" />
-
-                    <StackPanel x:Name="FilterBar" Grid.Row="1" Orientation="Horizontal" Spacing="14" Margin="0,8,0,0">
-                        <Button x:Name="TypeButton" Style="{StaticResource FaRaisedButton}" Height="44" Padding="18,0" AutomationProperties.Name="Tipo de lançamento">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="{x:Bind ViewModel.TypeFilterLabel, Mode=OneWay}" FontWeight="SemiBold" />
-                                <fa:LineIcon Kind="chevron-down" Width="11" Height="11" Margin="0,5,0,0" />
-                            </StackPanel>
-                            <Button.Flyout>
-                                <MenuFlyout x:Name="TypeMenu" Placement="BottomEdgeAlignedLeft">
-                                    <RadioMenuFlyoutItem Text="Todos os lançamentos" GroupName="type" Tag="all" Click="TypeOption_Click" />
-                                    <RadioMenuFlyoutItem Text="Receitas" GroupName="type" Tag="income" Click="TypeOption_Click" />
-                                    <RadioMenuFlyoutItem Text="Gastos" GroupName="type" Tag="expense" Click="TypeOption_Click" />
-                                </MenuFlyout>
-                            </Button.Flyout>
-                        </Button>
-                        <Button x:Name="MonthButton" Style="{StaticResource FaRaisedButton}" Height="44" Padding="18,0" AutomationProperties.Name="Mês" Click="MonthButton_Click">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="{x:Bind ViewModel.MonthLabel, Mode=OneWay}" FontWeight="SemiBold" />
-                                <fa:LineIcon Kind="chevron-down" Width="11" Height="11" Margin="0,5,0,0" />
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="FilterButton" Style="{StaticResource FaRaisedButton}" Height="44" Padding="18,0">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="Filtrar" FontWeight="SemiBold" />
-                                <Ellipse Width="6" Height="6" Fill="{StaticResource FaPinkBrush}" VerticalAlignment="Center"
-                                         Visibility="{x:Bind ViewModel.HasActiveFilter, Mode=OneWay}" />
-                            </StackPanel>
-                            <Button.Flyout>
-                                <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterStyle="{StaticResource FaFlyoutPresenterStyle}">
-                                    <StackPanel Width="300" Spacing="14">
-                                        <TextBlock Style="{StaticResource FaEyebrowText}" Text="FILTRAR EXTRATO" />
-                                        <StackPanel Spacing="8">
-                                            <TextBlock Style="{StaticResource FaLabelText}" Text="Descrição contém" />
-                                            <TextBox PlaceholderText="Ex.: mercado" Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                        </StackPanel>
-                                        <StackPanel Spacing="8">
-                                            <TextBlock Style="{StaticResource FaLabelText}" Text="Status" />
-                                            <ComboBox x:Name="StatusCombo" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="StatusCombo_SelectionChanged">
-                                                <ComboBoxItem Content="Todos" Tag="all" />
-                                                <ComboBoxItem Content="Confirmados" Tag="confirmed" />
-                                                <ComboBoxItem Content="Previstos" Tag="planned" />
-                                            </ComboBox>
-                                        </StackPanel>
-                                        <Button Content="Limpar filtros" Style="{StaticResource FaSoftButton}" HorizontalAlignment="Stretch" Click="ClearFilters_Click" />
-                                    </StackPanel>
-                                </Flyout>
-                            </Button.Flyout>
-                        </Button>
-                        <Button Style="{StaticResource FaRaisedButton}" Height="44" Padding="18,0" Content="Exportar" fa:MicroFx.Hover="Border" Click="Export_Click"
-                                ToolTipService.ToolTip="Exportar as linhas exibidas em CSV" />
-                    </StackPanel>
-
-                    <!-- Column header -->
-                    <Grid x:Name="ColumnHeader" Grid.Row="2" Margin="0,18,0,4" Padding="14,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="305*" />
-                            <ColumnDefinition Width="210*" />
-                            <ColumnDefinition Width="100*" />
-                            <ColumnDefinition Width="165*" />
-                            <ColumnDefinition Width="90*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource FaMicroText}" FontSize="11" CharacterSpacing="20" Text="DESCRIÇÃO" />
-                        <TextBlock Grid.Column="1" Style="{StaticResource FaMicroText}" FontSize="11" CharacterSpacing="20" Text="CATEGORIA" />
-                        <TextBlock Grid.Column="2" Style="{StaticResource FaMicroText}" FontSize="11" CharacterSpacing="20" Text="DATA" />
-                        <TextBlock Grid.Column="3" Style="{StaticResource FaMicroText}" FontSize="11" CharacterSpacing="20" Text="VALOR" />
-                        <TextBlock Grid.Column="4" Style="{StaticResource FaMicroText}" FontSize="11" CharacterSpacing="20" Text="STATUS" />
+            <ListView.Header>
+                <StackPanel>
+                    <Grid x:Name="Header" Margin="0,0,0,18">
+                        <StackPanel Spacing="2">
+                            <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="12" CharacterSpacing="0" Text="{x:Bind ViewModel.EyebrowText, Mode=OneWay}" />
+                            <TextBlock x:Name="Headline" Style="{StaticResource FaTitleText}" Text="Movimentos" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,0,0">
+                            <Button x:Name="MonthButton" Style="{StaticResource FaRaisedButton}" AutomationProperties.Name="Mês" Click="MonthButton_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="{x:Bind ViewModel.MonthLabel, Mode=OneWay}" />
+                                    <fa:LineIcon Kind="chevron-down" Width="11" Height="11" Margin="0,5,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource FaRaisedButton}" Content="+ Nova receita" Click="AddIncome_Click" />
+                            <Button Style="{StaticResource FaPrimaryButton}" fa:MotionFx.Magnetic="True" Content="+ Novo gasto" Click="AddExpense_Click" />
+                        </StackPanel>
                     </Grid>
 
-                    <ListView x:Name="RowsList" Grid.Row="3" ItemsSource="{x:Bind ViewModel.Rows}" SelectionMode="None" IsItemClickEnabled="False"
-                              Padding="0" Margin="-4,0,-4,0" KeyDown="RowsList_KeyDown"
-                              ContainerContentChanging="RowsList_ContainerContentChanging">
-                        <!-- System item transitions ignore the app motion level; rows use Motion instead. -->
-                        <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
-                        <ListView.ItemContainerStyle>
-                            <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
-                                <Setter Property="Padding" Value="14,0" />
-                                <Setter Property="MinHeight" Value="52" />
-                                <Setter Property="Margin" Value="4,0" />
-                                <Setter Property="CornerRadius" Value="14" />
-                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            </Style>
-                        </ListView.ItemContainerStyle>
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="vm:TransactionRow">
-                                <Grid Height="52" Background="Transparent" ContextRequested="Row_ContextRequested" Tag="{x:Bind Source.Id}"
-                                      AutomationProperties.Name="{x:Bind Description}">
+                    <Grid x:Name="Band" Height="236" ColumnSpacing="16" Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="115*" />
+                            <ColumnDefinition Width="100*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Carteira -->
+                        <Border x:Name="WalletCard" Style="{StaticResource FaCard}" Padding="18,15,18,17">
+                            <Grid RowSpacing="12">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid ColumnSpacing="8">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="305*" />
-                                        <ColumnDefinition Width="210*" />
-                                        <ColumnDefinition Width="100*" />
-                                        <ColumnDefinition Width="165*" />
-                                        <ColumnDefinition Width="90*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{x:Bind Description}" FontSize="16" VerticalAlignment="Center" Foreground="{StaticResource FaInkBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
-                                    <TextBlock Grid.Column="1" Text="{x:Bind Category}" FontSize="16" VerticalAlignment="Center" Foreground="{StaticResource FaInkBrush}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Column="2" Text="{x:Bind DateText}" FontSize="16" VerticalAlignment="Center" Foreground="{StaticResource FaInkBrush}" />
-                                    <TextBlock Grid.Column="3" Text="{x:Bind ValueText}" FontSize="16" VerticalAlignment="Center" Foreground="{x:Bind ValueBrush}" />
-                                    <TextBlock Grid.Column="4" Text="{x:Bind StatusText}" FontSize="16" VerticalAlignment="Center" Foreground="{x:Bind StatusBrush}" />
+                                    <StackPanel Spacing="2" HorizontalAlignment="Left" Background="Transparent">
+                                        <TextBlock Style="{StaticResource FaTickText}" FontSize="11" Text="SALDO DISPONÍVEL" />
+                                        <StackPanel Orientation="Horizontal" Spacing="12">
+                                            <TextBlock x:Name="TotalText" Style="{StaticResource FaNumberText}" FontSize="26" Text="R$ 0,00" AutomationProperties.Name="Saldo disponível consolidado" />
+                                            <!-- Balances in other currencies, kept apart from the reais (FI16). -->
+                                            <TextBlock x:Name="ForeignTotalText" Style="{StaticResource FaMutedText}" FontSize="13" VerticalAlignment="Bottom" Margin="0,0,0,4" Visibility="Collapsed"
+                                                       AutomationProperties.Name="Saldos em outras moedas" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                                        <Button x:Name="AllAccountsButton" Style="{StaticResource FaRaisedButton}" Height="36" MinHeight="36" Background="{StaticResource FaDarkBrush}" Foreground="{StaticResource FaSoftBrush}"
+                                                Content="Ver todos" Visibility="Collapsed" Click="AllAccounts_Click" ToolTipService.ToolTip="Tira a seleção do cartão e mostra todas as contas (Esc)" />
+                                        <Button Style="{StaticResource FaIconButton}" Width="36" Height="36" MinHeight="36" AutomationProperties.Name="Nova conta" ToolTipService.ToolTip="Nova conta" Click="AddAccount_Click">
+                                            <fa:LineIcon Kind="plus" Width="17" Height="17" />
+                                        </Button>
+                                        <Button Style="{StaticResource FaIconButton}" Width="36" Height="36" MinHeight="36" AutomationProperties.Name="Opções das contas" ToolTipService.ToolTip="Opções das contas">
+                                            <fa:LineIcon Kind="more" Width="20" Height="20" />
+                                            <Button.Flyout>
+                                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                    <MenuFlyoutItem Text="Editar contas" Click="EditAccounts_Click" />
+                                                    <MenuFlyoutItem Text="Personalizar imagem" Click="Personalize_Click" />
+                                                </MenuFlyout>
+                                            </Button.Flyout>
+                                        </Button>
+                                    </StackPanel>
                                 </Grid>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
+                                <fa:CardFan x:Name="Fan" Grid.Row="1" AutomationProperties.Name="Contas" />
+                                <StackPanel x:Name="EmptyCards" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" Visibility="Collapsed">
+                                    <TextBlock HorizontalAlignment="Center" Style="{StaticResource FaBodyText}" Text="Nenhuma conta ainda" />
+                                    <TextBlock HorizontalAlignment="Center" Style="{StaticResource FaMutedText}" FontSize="13" Text="Crie a primeira no botão de mais, aqui em cima." />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
 
-                    <StackPanel Grid.Row="3" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10"
-                                Visibility="{x:Bind ViewModel.HasNoRows, Mode=OneWay}">
-                        <TextBlock HorizontalAlignment="Center" FontSize="14" Foreground="{StaticResource FaSoftBrush}" Text="—  SEM MOVIMENTOS  —" />
+                        <!-- Mês -->
+                        <Border x:Name="FlowCard" Grid.Column="1" Style="{StaticResource FaCard}" Padding="18,15,18,13">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid x:Name="Kpis" ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Spacing="3" Background="Transparent">
+                                    <TextBlock Style="{StaticResource FaTickText}" FontSize="11" Text="ENTRADAS" />
+                                    <TextBlock x:Name="IncomeTotal" Style="{StaticResource FaNumberText}" FontSize="22" Foreground="{StaticResource FaGreenBrush}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.IncomeTotalText, Mode=OneWay}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="3" Background="Transparent">
+                                    <TextBlock Style="{StaticResource FaTickText}" FontSize="11" Text="SAÍDAS" />
+                                    <TextBlock x:Name="ExpenseTotal" Style="{StaticResource FaNumberText}" FontSize="22" Foreground="{StaticResource FaSoftBrush}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.ExpenseTotalText, Mode=OneWay}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Spacing="3" Background="Transparent">
+                                    <TextBlock Style="{StaticResource FaTickText}" FontSize="11" Text="RESULTADO" />
+                                    <TextBlock x:Name="ResultTotal" Style="{StaticResource FaNumberText}" FontSize="22" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.ResultTotalText, Mode=OneWay}" />
+                                </StackPanel>
+                                </Grid>
+                                <Grid Grid.Row="1" Margin="0,12,0,6" ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource FaMutedText}" FontSize="13" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.BalanceChangeText, Mode=OneWay}"
+                                               ToolTipService.ToolTip="Quanto o saldo mudou no período, contando também pagamentos de fatura, transferências e dinheiro aplicado em investimentos." />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                        <Rectangle Width="9" Height="9" RadiusX="3" RadiusY="3" Fill="{StaticResource FaGreenBrush}" />
+                                        <TextBlock Style="{StaticResource FaMutedText}" FontSize="13" Text="Entrou" Margin="0,0,8,0" />
+                                        <Rectangle Width="9" Height="9" RadiusX="3" RadiusY="3" Fill="{StaticResource FaPinkBrush}" />
+                                        <TextBlock Style="{StaticResource FaMutedText}" FontSize="13" Text="Saiu" />
+                                    </StackPanel>
+                                </Grid>
+                                <fa:FlowStrip x:Name="Strip" Grid.Row="2" AutomationProperties.Name="Entradas e saídas por dia" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- Top of the entries: the rows below continue the same surface. -->
+                    <Border x:Name="LedgerTop" Background="{StaticResource FaSurfaceBrush}" BorderBrush="{StaticResource FaEdgeTopBrush}" BorderThickness="1,1,1,0" CornerRadius="12,12,0,0" Padding="18,16,18,6">
+                        <StackPanel Spacing="10">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="SearchBox" PlaceholderText="Buscar por nome ou categoria" AutomationProperties.Name="Buscar lançamento"
+                                         Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <ContentControl x:Name="TypeHost" Grid.Column="1" VerticalAlignment="Center" IsTabStop="False" />
+                                <Button x:Name="StatusButton" Grid.Column="2" Style="{StaticResource FaRaisedButton}" AutomationProperties.Name="Situação">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="Situação" />
+                                        <fa:LineIcon Kind="chevron-down" Width="11" Height="11" Margin="0,5,0,0" />
+                                    </StackPanel>
+                                    <Button.Flyout>
+                                        <MenuFlyout x:Name="StatusMenu" Placement="BottomEdgeAlignedLeft" Opening="StatusMenu_Opening">
+                                            <RadioMenuFlyoutItem Text="Todas" GroupName="status" Tag="all" Click="StatusOption_Click" />
+                                            <RadioMenuFlyoutItem Text="Confirmados" GroupName="status" Tag="confirmed" Click="StatusOption_Click" />
+                                            <RadioMenuFlyoutItem Text="Previstos" GroupName="status" Tag="planned" Click="StatusOption_Click" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
+                                <Button Grid.Column="3" Style="{StaticResource FaRaisedButton}" AutomationProperties.Name="Categorias">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="Categorias" />
+                                        <fa:LineIcon Kind="chevron-down" Width="11" Height="11" Margin="0,5,0,0" />
+                                    </StackPanel>
+                                    <Button.Flyout>
+                                        <Flyout x:Name="CategoriesFlyout" Placement="BottomEdgeAlignedRight" FlyoutPresenterStyle="{StaticResource FaFlyoutPresenterStyle}">
+                                            <ScrollViewer Width="300" MaxHeight="440" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" Padding="0,0,10,0">
+                                                <StackPanel>
+                                                    <TextBlock Style="{StaticResource FaTickText}" FontSize="11" Margin="0,0,0,6" Text="CATEGORIAS DE DESPESA" />
+                                                    <StackPanel x:Name="ExpenseCategoryList" />
+                                                    <Button Margin="0,8,0,0" Style="{StaticResource FaRaisedButton}" HorizontalAlignment="Stretch" Content="+ Nova categoria" Click="NewExpenseCategory_Click" />
+                                                    <TextBlock Style="{StaticResource FaTickText}" FontSize="11" Margin="0,20,0,6" Text="FONTES DE RECEITA" />
+                                                    <StackPanel x:Name="IncomeCategoryList" />
+                                                    <Button Margin="0,8,0,0" Style="{StaticResource FaRaisedButton}" HorizontalAlignment="Stretch" Content="+ Nova fonte" Click="NewIncomeCategory_Click" />
+                                                </StackPanel>
+                                            </ScrollViewer>
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+                                <Button Grid.Column="4" Style="{StaticResource FaRaisedButton}" Content="Exportar" Click="Export_Click" ToolTipService.ToolTip="Exportar as linhas exibidas em CSV" />
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="8" MinHeight="28">
+                                <TextBlock Style="{StaticResource FaMutedText}" FontSize="13" VerticalAlignment="Center" Margin="0,0,4,0" Text="{x:Bind ViewModel.CountText, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
+                                <StackPanel x:Name="Chips" Orientation="Horizontal" Spacing="8" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ListView.Header>
+
+            <ListView.Footer>
+                <Border Background="{StaticResource FaSurfaceBrush}" BorderBrush="{StaticResource FaEdgeSideBrush}" BorderThickness="1,0,1,1" CornerRadius="0,0,12,12" MinHeight="14">
+                    <StackPanel HorizontalAlignment="Center" Spacing="12" Margin="0,40,0,48" Visibility="{x:Bind ViewModel.HasNoRows, Mode=OneWay}">
                         <TextBlock HorizontalAlignment="Center" Style="{StaticResource FaMutedText}" Text="Nenhum lançamento para este recorte." />
+                        <Button x:Name="ClearButton" HorizontalAlignment="Center" Style="{StaticResource FaRaisedButton}" Content="Limpar filtros" Click="ClearFilters_Click"
+                                Visibility="{x:Bind ViewModel.HasActiveFilter, Mode=OneWay}" />
                     </StackPanel>
-                </Grid>
-            </Border>
+                </Border>
+            </ListView.Footer>
 
-            <!-- Organização -->
-            <Border x:Name="OrgCard" Grid.Column="1" Style="{StaticResource FaCard}" Padding="21,22,21,20">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" Margin="0,0,-12,0" Padding="0,0,12,0">
-                    <StackPanel Spacing="0">
-                        <TextBlock Style="{StaticResource FaSectionText}" FontSize="23" Text="Organização" />
-                        <TextBlock Margin="0,22,0,6" Style="{StaticResource FaMicroText}" FontSize="11" CharacterSpacing="20" Text="CATEGORIAS DE DESPESA" />
-                        <StackPanel x:Name="ExpenseCategoryList" Spacing="0" />
-                        <Button Margin="0,8,0,0" Height="44" Padding="18,0" Style="{StaticResource FaRaisedButton}" Content="+ Nova categoria" Click="NewExpenseCategory_Click" />
-                        <TextBlock Margin="0,24,0,10" Style="{StaticResource FaMicroText}" FontSize="11" CharacterSpacing="20" Text="FONTES DE RECEITA" />
-                        <TextBlock x:Name="IncomeSourceText" FontSize="16" Foreground="{StaticResource FaInkBrush}" TextWrapping="Wrap" LineHeight="26"
-                                   ToolTipService.ToolTip="Clique com o botão direito para gerenciar as fontes" />
-                        <Button Margin="0,10,0,0" Height="44" Padding="18,0" Style="{StaticResource FaRaisedButton}" Content="+ Nova fonte" Click="NewIncomeCategory_Click" />
-                    </StackPanel>
-                </ScrollViewer>
-            </Border>
-        </Grid>
+            <ListView.GroupStyle>
+                <GroupStyle HidesIfEmpty="True">
+                    <GroupStyle.HeaderTemplate>
+                        <DataTemplate x:DataType="vm:DayGroup">
+                            <Border Background="{StaticResource FaSurfaceBrush}" BorderBrush="{StaticResource FaEdgeSideBrush}" BorderThickness="1,0,1,0" Padding="32,14,32,8">
+                                <Grid>
+                                    <TextBlock Text="{x:Bind Title}" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource FaInkBrush}" />
+                                    <TextBlock Text="{x:Bind Total}" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource FaTickText}" FontSize="12" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </GroupStyle.HeaderTemplate>
+                    <GroupStyle.HeaderContainerStyle>
+                        <Style TargetType="ListViewHeaderItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="IsTabStop" Value="False" />
+                            <Setter Property="MinHeight" Value="0" />
+                            <Setter Property="Margin" Value="0" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListViewHeaderItem">
+                                        <ContentPresenter HorizontalContentAlignment="Stretch" />
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </GroupStyle.HeaderContainerStyle>
+                </GroupStyle>
+            </ListView.GroupStyle>
+
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="MinHeight" Value="44" />
+                    <Setter Property="CornerRadius" Value="0" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="vm:TransactionRow">
+                    <Border Height="44" Background="Transparent" BorderBrush="{StaticResource FaEdgeSideBrush}" BorderThickness="1,0,1,0" Padding="18,0" ContextRequested="Row_ContextRequested" Tag="{x:Bind Source.Id}"
+                            ToolTipService.ToolTip="{x:Bind Hint}" AutomationProperties.Name="{x:Bind Description}">
+                        <Grid BorderBrush="#20222A" BorderThickness="0,1,0,0" Padding="13,0" ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="28" />
+                                <ColumnDefinition Width="44*" />
+                                <ColumnDefinition Width="19*" />
+                                <ColumnDefinition Width="19*" />
+                                <ColumnDefinition Width="18*" MinWidth="130" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="28" Height="28" CornerRadius="8" Background="{StaticResource FaBgBrush}">
+                                <fa:LineIcon Kind="{x:Bind Icon}" Foreground="{x:Bind IconBrush}" Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <Grid Grid.Column="1" ColumnSpacing="10" HorizontalAlignment="Left">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Bind Description}" FontSize="14.5" FontWeight="Medium" VerticalAlignment="Center" Foreground="{StaticResource FaInkBrush}" TextTrimming="CharacterEllipsis" />
+                                <Border Grid.Column="1" VerticalAlignment="Center" CornerRadius="6" Padding="8,2,8,3" Background="#2E2718" Visibility="{x:Bind StatusVisibility}">
+                                    <TextBlock Text="{x:Bind StatusText}" FontSize="12" Foreground="{x:Bind StatusBrush}" />
+                                </Border>
+                            </Grid>
+                            <TextBlock Grid.Column="2" Text="{x:Bind Category}" FontSize="14" VerticalAlignment="Center" Foreground="{StaticResource FaMutedBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="3" Text="{x:Bind Account}" FontSize="14" VerticalAlignment="Center" Foreground="{StaticResource FaMutedBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="4" Text="{x:Bind ValueText}" FontSize="14.5" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{x:Bind ValueBrush}" Typography.NumeralAlignment="Tabular" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
     </Grid>
 </Page>

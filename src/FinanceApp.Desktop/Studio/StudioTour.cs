@@ -31,7 +31,7 @@ internal sealed partial class StudioTour
     private readonly Popup _popup = new() { IsLightDismissEnabled = false };
     private readonly Grid _layer = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
     private readonly Microsoft.UI.Xaml.Shapes.Path _scrim = new() { Fill = new SolidColorBrush(Windows.UI.Color.FromArgb(178, 6, 5, 9)), IsHitTestVisible = false };
-    private readonly Border _ring = new() { BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(16), IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+    private readonly Border _ring = new() { BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(10), IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
     private readonly Border _card;
     private readonly StackPanel _body;
     private readonly TextBlock _count = Parts.Text("", "FaEyebrowText", 11, "FaPinkBrush"), _title = Parts.Text("", "FaSectionText", 20), _text = Parts.Text("", "FaMutedText", 14),
@@ -57,17 +57,17 @@ internal sealed partial class StudioTour
         _text.TextWrapping = _demo.TextWrapping = _title.TextWrapping = TextWrapping.Wrap;
         _demoBox = new Border
         {
-            Background = Parts.Brush("FaRaisedBrush"), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 9, 12, 10), Visibility = Visibility.Collapsed,
+            Background = Parts.Brush("FaRaisedBrush"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 9, 12, 10), Visibility = Visibility.Collapsed,
             Child = Parts.Stack(3, Parts.Text("AO VIVO NO SEU DASHBOARD", "FaEyebrowText", 10, "FaPinkBrush"), _demo)
         };
-        _try = new Button { Content = "Testar", Style = Parts.Style("FaRaisedButton"), MinHeight = 32, Height = 32, Padding = new Thickness(14, 0, 14, 0), CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Left };
+        _try = new Button { Content = "Testar", Style = Parts.Style("FaRaisedButton"), MinHeight = 32, Height = 32, Padding = new Thickness(14, 0, 14, 0), CornerRadius = new CornerRadius(8), HorizontalAlignment = HorizontalAlignment.Left };
         ToolTipService.SetToolTip(_try, "Faz a mudança no seu dashboard para você ver o efeito. Nada é salvo.");
         _try.Click += (_, _) => ToggleDemo();
         var skip = new Button { Content = "Sair do tutorial", Style = Parts.Style("FaLinkButton"), Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
         skip.Click += (_, _) => Close();
-        _back = new Button { Content = "Voltar", Style = Parts.Style("FaRaisedButton"), MinHeight = 34, Height = 34, Padding = new Thickness(14, 0, 14, 0), CornerRadius = new CornerRadius(11) };
+        _back = new Button { Content = "Voltar", Style = Parts.Style("FaRaisedButton"), MinHeight = 34, Height = 34, Padding = new Thickness(14, 0, 14, 0), CornerRadius = new CornerRadius(8) };
         _back.Click += (_, _) => Go(_index - 1);
-        _next = new Button { Content = "Próximo", Style = Parts.Style("FaPrimaryButton"), MinHeight = 34, Height = 34, Padding = new Thickness(18, 0, 18, 0), CornerRadius = new CornerRadius(11) };
+        _next = new Button { Content = "Próximo", Style = Parts.Style("FaPrimaryButton"), MinHeight = 34, Height = 34, Padding = new Thickness(18, 0, 18, 0), CornerRadius = new CornerRadius(8) };
         _next.Click += (_, _) => { if (_index == _steps.Count - 1) Close(); else Go(_index + 1); };
         var buttons = new Grid { ColumnSpacing = 8, Margin = new Thickness(0, 6, 0, 0) };
         buttons.ColumnDefinitions.Add(new ColumnDefinition());
@@ -81,7 +81,7 @@ internal sealed partial class StudioTour
         _body = Parts.Stack(10, _count, _title, _text, _try, _demoBox, buttons);
         _card = new Border
         {
-            Style = Parts.Style("FaCard"), Width = CardWidth, CornerRadius = new CornerRadius(20), Padding = new Thickness(22, 20, 22, 18), BorderBrush = Parts.Brush("FaLineBrush"), BorderThickness = new Thickness(1),
+            Style = Parts.Style("FaCard"), Width = CardWidth, CornerRadius = new CornerRadius(12), Padding = new Thickness(22, 20, 22, 18), BorderBrush = Parts.Brush("FaEdgeBrush"), BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = _body, Opacity = 0
         };
         AutomationProperties.SetName(_card, "Tutorial do Dashboard Studio");
@@ -140,8 +140,8 @@ internal sealed partial class StudioTour
         void Select() { if (chart is not null) host.Select([chart.Id], additive: false); }
         return
         [
-            new("Personalizar e travar", "Este botão destrava o dashboard para edição. Travado, ninguém move nada por engano; destravado, aparecem a barra de edição, a grade e o painel de propriedades.",
-                () => host.LockButton),
+            new("Personalizar e travar", "“Personalizar” destrava o dashboard e deixa na tela só o que dá para editar: a barra, a grade e o painel de propriedades. “Concluir” trava de novo e traz o resto da tela de volta.",
+                () => host.ToolOf("leave")),
             new("Cada card é um widget", "Clique para escolher. Arraste para mover, puxe as bordas ou cantos para mudar o tamanho. Com o teclado: setas movem, Shift e setas redimensionam, Ctrl D duplica.",
                 Chart, () => { Select(); host.TourPreview(l => chart is null ? l : l.Replace(l.Find(chart.Id)! with { W = Math.Max(WidgetCatalog.Find(chart.Kind)!.MinW, l.Find(chart.Id)!.W - 10) })); },
                 "O gráfico ficou 10 colunas mais estreito, como se você puxasse a borda direita. Ao seguir, ele volta ao tamanho de antes."),

@@ -54,7 +54,7 @@ internal sealed partial class PropertyInspector : Grid
         layout.Children.Add(_scroll);
         var card = new Border
         {
-            Style = Parts.Style("FaCard"), Padding = new Thickness(0), CornerRadius = new CornerRadius(20), BorderBrush = Parts.Brush("FaLineBrush"), BorderThickness = new Thickness(1), Child = layout
+            Style = Parts.Style("FaCard"), Padding = new Thickness(0), CornerRadius = new CornerRadius(12), BorderBrush = Parts.Brush("FaEdgeBrush"), BorderThickness = new Thickness(1), Child = layout
         };
         AutomationProperties.SetName(card, "Painel de propriedades");
         Children.Add(card);
@@ -175,7 +175,7 @@ internal sealed partial class PropertyInspector : Grid
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             content.Children.Add(new LineIcon { Kind = icon, Width = 14, Height = 14 });
             content.Children.Add(Parts.Text(text, "FaLabelText", 12, "FaInkBrush"));
-            var button = new Button { Style = Parts.Style("FaRaisedButton"), Content = content, MinHeight = 30, Height = 30, Padding = new Thickness(9, 0, 10, 0), CornerRadius = new CornerRadius(9), FontWeight = Microsoft.UI.Text.FontWeights.Normal, Margin = new Thickness(0, 0, 4, 4), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
+            var button = new Button { Style = Parts.Style("FaRaisedButton"), Content = content, MinHeight = 30, Height = 30, Padding = new Thickness(9, 0, 10, 0), CornerRadius = new CornerRadius(7), FontWeight = Microsoft.UI.Text.FontWeights.Normal, Margin = new Thickness(0, 0, 4, 4), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
             AutomationProperties.SetName(button, text);
             ToolTipService.SetToolTip(button, tip);
             button.Click += (_, _) => run();
@@ -206,7 +206,7 @@ internal sealed partial class PropertyInspector : Grid
             {
                 Minimum = i < 2 ? 0 : 1, Maximum = i == 0 ? StudioGrid.Columns - 1 : i == 2 ? StudioGrid.Columns : 999, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden,
                 MinHeight = 36, Height = 38, FontSize = 13.5, Padding = new Thickness(10, 7, 8, 7), MinWidth = 0,
-                BorderBrush = Parts.Brush("FaLineBrush"), BorderThickness = new Thickness(1), Background = Parts.Brush("FaBgBrush"), CornerRadius = new CornerRadius(10)
+                BorderBrush = Parts.Brush("FaEdgeBrush"), BorderThickness = new Thickness(1), Background = Parts.Brush("FaBgBrush"), CornerRadius = new CornerRadius(8)
             };
             AutomationProperties.SetName(box, new[] { "Coluna", "Linha", "Largura em colunas", "Altura em unidades" }[i]);
             SetColumn(box, i);
@@ -320,7 +320,7 @@ internal sealed partial class PropertyInspector : Grid
         var toggle = new Button
         {
             Style = Parts.Style("FaButtonBase"), Background = Parts.Brush("FaTransparentBrush"), Content = head, HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(0, 10, 2, 10), MinHeight = 0, CornerRadius = new CornerRadius(8)
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(0, 10, 2, 10), MinHeight = 0, CornerRadius = new CornerRadius(6)
         };
         AutomationProperties.SetName(toggle, name);
         void Show(bool open, bool animate)
@@ -453,7 +453,7 @@ internal sealed partial class PropertyInspector : Grid
             var button = new Button
             {
                 Style = Parts.Style("FaChipButton"), Content = option.Label, HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 32, Margin = wrap ? new Thickness(0, 0, 6, 6) : new Thickness(0),
-                CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), BorderBrush = Parts.Brush("FaLineBrush")
+                CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), BorderBrush = Parts.Brush("FaEdgeBrush")
             };
             AutomationProperties.SetName(button, option.Label);
             button.Click += (_, _) => { if (!_painting) set(option.Value); };
@@ -496,9 +496,9 @@ internal sealed partial class PropertyInspector : Grid
         foreach (var color in Swatches)
         {
             var fill = Colors.Brush(color) ?? Parts.Brush("FaTransparentBrush");
-            var chip = new Border { Width = 16, Height = 16, CornerRadius = new CornerRadius(5), Background = fill, BorderBrush = Parts.Brush("FaLineBrush"), BorderThickness = new Thickness(1) };
+            var chip = new Border { Width = 16, Height = 16, CornerRadius = new CornerRadius(4), Background = fill, BorderBrush = Parts.Brush("FaEdgeBrush"), BorderThickness = new Thickness(1) };
             if (color == "#00000000") chip.Child = new Microsoft.UI.Xaml.Shapes.Line { X1 = 2, Y1 = 12, X2 = 12, Y2 = 2, Stroke = Parts.Brush("FaSoftBrush"), StrokeThickness = 1.2 };
-            var ring = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1.5), Padding = new Thickness(2), Child = chip };
+            var ring = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1.5), Padding = new Thickness(2), Child = chip };
             var button = new Button { Style = Parts.Style("FaButtonBase"), Background = Parts.Brush("FaTransparentBrush"), Padding = new Thickness(0), MinHeight = 0, MinWidth = 0, Content = ring };
             var name = color.StartsWith("token:", StringComparison.Ordinal) ? color[6..].Replace("Fa", "").Replace("Brush", "") : color == "#00000000" ? "Transparente" : color;
             AutomationProperties.SetName(button, $"Cor {name}");
@@ -507,9 +507,9 @@ internal sealed partial class PropertyInspector : Grid
             swatches.Children.Add(button);
             buttons.Add((ring, color));
         }
-        var hex = new TextBox { PlaceholderText = "#RRGGBB", MinHeight = 30, FontSize = 12.5, Padding = new Thickness(10, 5, 8, 5), Width = 108 };
+        var hex = new TextBox { PlaceholderText = "#RRGGBB", FontSize = 12.5, Padding = new Thickness(10, 11, 8, 9), Width = 108 };
         AutomationProperties.SetName(hex, $"{def.Label} em hexadecimal");
-        var preview = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(6), BorderBrush = Parts.Brush("FaLineBrush"), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
+        var preview = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(5), BorderBrush = Parts.Brush("FaEdgeBrush"), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
         void Commit()
         {
             if (_painting) return;
@@ -560,18 +560,19 @@ internal sealed partial class PropertyInspector : Grid
 
     // ───────────────────────── sticky ─────────────────────────
 
+    private const double MinPanel = 260;
+
     private ScrollViewer? _page;
 
-    /// <summary>Space the shell's top bar and dock float over, in window pixels.</summary>
-    private const double TopInset = 112, BottomInset = 108;
-
-    /// <summary>Keeps the panel in view while the page scrolls, below the top bar, above the dock, inside the area of the widgets.</summary>
+    /// <summary>Keeps the panel in view while the page scrolls, inside the area of the widgets. It is never taller than what is visible of that area.</summary>
     public void Follow(FrameworkElement area)
     {
-        if (area.XamlRoot is null || RenderTransform is not TranslateTransform move) return;
-        var top = area.TransformToVisual(null).TransformPoint(default).Y;
-        MaxHeight = Math.Max(260, area.XamlRoot.Size.Height - TopInset - BottomInset);
-        move.Y = Math.Clamp(TopInset - top, 0, Math.Max(0, area.ActualHeight - ActualHeight));
+        if (area.XamlRoot is null || RenderTransform is not TranslateTransform move || Page(area) is not { } page) return;
+        // The visible part of the workspace: from its top (or the top of the page, once scrolled) to its end or the window's.
+        var top = area.TransformToVisual(page).TransformPoint(default).Y;
+        var hidden = Math.Clamp(-top, 0, area.ActualHeight);
+        MaxHeight = Math.Max(MinPanel, Math.Min(page.ActualHeight - Math.Max(0, top) - ShellLayout.SideMargin(page.ActualWidth) / 2, area.ActualHeight - hidden));
+        move.Y = Math.Min(hidden, Math.Max(0, area.ActualHeight - MaxHeight));
     }
 
     public ScrollViewer? Page(FrameworkElement area) => _page ??= Ancestor<ScrollViewer>(area);

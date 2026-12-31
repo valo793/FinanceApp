@@ -39,7 +39,7 @@ public abstract partial class AnalyticsView : UserControl
         _filters.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _filterCard = new Border
         {
-            Style = Parts.Style("FaCard"), CornerRadius = new CornerRadius(22), Padding = new Thickness(20, 15, 20, 15), Child = _filters
+            Style = Parts.Style("FaCard"), CornerRadius = new CornerRadius(12), Padding = new Thickness(20, 15, 20, 15), Child = _filters
         };
         Content = Parts.Stack(Parts.ColumnGap, _filterCard, _host, _footnote);
         Unloaded += (_, _) => _loading?.Cancel();
@@ -62,7 +62,7 @@ public abstract partial class AnalyticsView : UserControl
     {
         _only = kind;
         _filterCard.Padding = new Thickness(12, 8, 12, 8);
-        _filterCard.CornerRadius = new CornerRadius(14);
+        _filterCard.CornerRadius = new CornerRadius(10);
         _filterCard.Visibility = Visibility.Collapsed;
         _footnote.Visibility = Visibility.Collapsed;
         if (Content is StackPanel stack) stack.Spacing = 8;
@@ -82,6 +82,9 @@ public abstract partial class AnalyticsView : UserControl
 
     /// <summary>Raised after the screen is drawn: a new answer, or presentation only.</summary>
     internal event Action? Applied;
+
+    /// <summary>The dashboard studio of this screen was unlocked or locked.</summary>
+    internal event Action<bool>? EditingChanged;
 
     /// <summary>The filters on screen, as text (keys data.*): saved with a widget that has its own.</summary>
     internal virtual IReadOnlyDictionary<string, string> FilterState => new Dictionary<string, string>();
@@ -131,7 +134,7 @@ public abstract partial class AnalyticsView : UserControl
     protected void Footnote(string? text)
     {
         _footnote.Text = text ?? "";
-        _footnote.Visibility = string.IsNullOrEmpty(text) || _only is not null ? Visibility.Collapsed : Visibility.Visible;
+        _footnote.Visibility = string.IsNullOrEmpty(text) || _only is not null || _studio?.IsEditing == true ? Visibility.Collapsed : Visibility.Visible;
     }
 
     public void Refresh()
@@ -188,6 +191,12 @@ public abstract partial class AnalyticsView : UserControl
         }
         var studio = _studio = new StudioHost(Screen, Build());
         studio.Attach(this);
+        studio.EditingChanged += editing =>
+        {
+            _filterCard.Visibility = editing ? Visibility.Collapsed : Visibility.Visible;
+            Footnote(_footnote.Text);
+            EditingChanged?.Invoke(editing);
+        };
         var lockButton = studio.LockButton;
         Grid.SetColumn(lockButton, 3);
         lockButton.VerticalAlignment = VerticalAlignment.Center;
@@ -225,7 +234,7 @@ public abstract partial class AnalyticsView : UserControl
         };
         static Border Bar(double share, double height) => new()
         {
-            Height = height, Width = 300 * share, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(6), Background = Parts.Brush("FaRaisedBrush")
+            Height = height, Width = 300 * share, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(5), Background = Parts.Brush("FaRaisedBrush")
         };
         if (_only is not null)
         {
@@ -303,6 +312,6 @@ public abstract partial class AnalyticsView : UserControl
         block.HorizontalAlignment = HorizontalAlignment.Center;
         block.TextAlignment = TextAlignment.Center;
         block.MaxWidth = 380;
-        return new Border { Background = Parts.Brush("FaBgBrush"), CornerRadius = new CornerRadius(16), Padding = new Thickness(20), MinHeight = 110, Child = block };
+        return new Border { Background = Parts.Brush("FaBgBrush"), CornerRadius = new CornerRadius(10), Padding = new Thickness(20), MinHeight = 110, Child = block };
     }
 }

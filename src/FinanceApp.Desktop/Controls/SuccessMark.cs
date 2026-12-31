@@ -25,7 +25,7 @@ public sealed class SuccessMark : Grid
     private readonly Ellipse _ring = new() { Stroke = new SolidColorBrush(Color.FromArgb(0xFF, 0xFF, 0x86, 0xB9)), StrokeThickness = 3 };
     private readonly Path _tick = new()
     {
-        Stroke = new SolidColorBrush(Color.FromArgb(0xFF, 0x10, 0x11, 0x17)), StrokeThickness = 8, Opacity = 0,
+        Stroke = new SolidColorBrush(Color.FromArgb(0xFF, 0x0C, 0x0D, 0x11)), StrokeThickness = 8, Opacity = 0,
         StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
     };
     private readonly Viewbox _box;

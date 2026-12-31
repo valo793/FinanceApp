@@ -42,8 +42,8 @@ public abstract partial class ChartSurface : UserControl
     {
         _tooltip = new Border
         {
-            Background = Brush("FaRaisedBrush"), BorderBrush = Brush("FaLineBrush"), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12), Padding = new Thickness(13, 9, 13, 11), MaxWidth = TooltipWidth,
+            Background = Brush("FaRaisedBrush"), BorderBrush = Brush("FaEdgeBrush"), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8), Padding = new Thickness(13, 9, 13, 11), MaxWidth = TooltipWidth,
             Child = _tooltipText, Visibility = Visibility.Collapsed, IsHitTestVisible = false
         };
         var root = new Grid { Background = Brush("FaTransparentBrush") };
@@ -235,7 +235,7 @@ public abstract partial class ChartSurface : UserControl
             if (values[i] is not { } value || _to[0][i] is not { } at) continue;
             var label = new TextBlock
             {
-                Text = _data.AxisText(value), Style = (Style)Application.Current.Resources["FaMicroText"],
+                Text = _data.AxisText(value), Style = (Style)Application.Current.Resources["FaTickText"],
                 Foreground = Look.LabelColor is { } c ? new SolidColorBrush(c) : Brush("FaInkBrush")
             };
             if (Look.LabelFontSize is { } size) label.FontSize = size;
@@ -293,7 +293,7 @@ public abstract partial class ChartSurface : UserControl
 
         TextBlock Label(string text)
         {
-            var label = new TextBlock { Text = text, Style = (Style)Application.Current.Resources["FaMicroText"] };
+            var label = new TextBlock { Text = text, Style = (Style)Application.Current.Resources["FaTickText"] };
             if (look.AxisFontSize is { } size) label.FontSize = size;
             if (look.AxisColor is { } color) label.Foreground = new SolidColorBrush(color);
             label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -327,7 +327,7 @@ public abstract partial class ChartSurface : UserControl
             {
                 var y = Math.Round(YOf(at)) + .5;
                 _frame.Children.Add(new Line { X1 = Plot.Left, X2 = Plot.Right, Y1 = y, Y2 = y, Stroke = Brush("FaSoftBrush"), StrokeThickness = 1.2, StrokeDashArray = [5, 4], Opacity = .9 });
-                var text = new TextBlock { Text = _data.AxisText(r), Style = (Style)Application.Current.Resources["FaMicroText"], Foreground = Brush("FaSoftBrush") };
+                var text = new TextBlock { Text = _data.AxisText(r), Style = (Style)Application.Current.Resources["FaTickText"], Foreground = Brush("FaSoftBrush") };
                 text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 Canvas.SetLeft(text, Math.Max(0, Plot.Right - text.DesiredSize.Width));
                 Canvas.SetTop(text, Math.Max(0, y - text.DesiredSize.Height - 2));

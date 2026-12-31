@@ -95,7 +95,7 @@ public sealed partial class AddCategoryDialog : ContentDialog
             {
                 Style = style,
                 Width = 40, Height = 40, Padding = new Thickness(0),
-                CornerRadius = new CornerRadius(20),
+                CornerRadius = new CornerRadius(12),
                 Background = new SolidColorBrush(Colors.Transparent),
                 BorderThickness = new Thickness(2),
                 Content = new Ellipse { Width = 32, Height = 32, Fill = new SolidColorBrush(ToColor(hex)) }
@@ -130,7 +130,7 @@ public sealed partial class AddCategoryDialog : ContentDialog
         {
             Style = (Style)Application.Current.Resources["FaButtonBase"],
             Width = 48, Height = 48, Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(16),
+            CornerRadius = new CornerRadius(10),
             Content = new LineIcon { Kind = kind, Width = 22, Height = 22 }
         };
         AutomationProperties.SetName(button, $"Ícone {kind}");
@@ -151,7 +151,7 @@ public sealed partial class AddCategoryDialog : ContentDialog
         {
             Style = (Style)Application.Current.Resources["FaButtonBase"],
             Width = 48, Height = 48, Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(16),
+            CornerRadius = new CornerRadius(10),
             Background = (Brush)Application.Current.Resources["FaBgBrush"],
             Content = new LineIcon { Kind = "plus", Width = 22, Height = 22 }
         };

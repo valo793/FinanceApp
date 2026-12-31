@@ -1,18 +1,20 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using FinanceApp.Contracts.Accounts;
 using FinanceApp.Contracts.Categories;
 using FinanceApp.Contracts.Recurring;
 using FinanceApp.Contracts.Transactions;
 using FinanceApp.Desktop.Controls;
+using FinanceApp.Desktop.Controls.Analytics;
 using FinanceApp.Desktop.Services;
 using FinanceApp.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
@@ -20,13 +22,33 @@ namespace FinanceApp.Desktop.Pages;
 
 public sealed partial class TransactionsPage : Page
 {
+    private readonly AccountActions _accountActions;
+    private readonly Segmented _type;
+
     public TransactionsViewModel ViewModel { get; }
+    private AccountsViewModel Accounts { get; }
 
     public TransactionsPage()
     {
         ViewModel = App.Host.Services.GetRequiredService<TransactionsViewModel>();
+        Accounts = App.Host.Services.GetRequiredService<AccountsViewModel>();
         InitializeComponent();
+        _accountActions = new AccountActions(this, Accounts, RenderAccounts);
+        _type = new Segmented(["Tudo", "Entradas", "Saídas"], Array.IndexOf(Types, ViewModel.SelectedTypeFilter), () => ViewModel.SelectedTypeFilter = Types[_type!.SelectedIndex]);
+        TypeHost.Content = _type.Element;
+        Fan.CardInvoked += id => ViewModel.SelectedAccountId = ViewModel.SelectedAccountId == id ? null : id;
+        Strip.SlotInvoked += slot =>
+        {
+            if (slot.From != slot.To) ViewModel.SelectedMonth = slot.From; // a month of the whole period: open it
+            else ViewModel.SelectedDay = ViewModel.SelectedDay == slot.From ? null : slot.From;
+        };
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        Accounts.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AccountsViewModel.Accounts)) DispatcherQueue.TryEnqueue(RenderAccounts);
+            if (e.PropertyName == nameof(AccountsViewModel.ErrorMessage) && !string.IsNullOrEmpty(Accounts.ErrorMessage))
+                App.Host.Services.GetRequiredService<InfoBarService>().Error(Accounts.ErrorMessage);
+        };
         // "Ocultar valores" is chosen on the Dashboard (or Ctrl+H) and applies here too.
         var values = App.Host.Services.GetRequiredService<DashboardViewModel>();
         ViewModel.HideValues = values.HideValues;
@@ -36,122 +58,184 @@ public sealed partial class TransactionsPage : Page
             DispatcherQueue.TryEnqueue(() =>
             {
                 ViewModel.HideValues = values.HideValues;
-                Motion.PrivacyReveal(Kpis, RowsList);
+                RenderAccounts();
+                Motion.PrivacyReveal(Kpis, TotalText, Fan, RowsList.ItemsPanelRoot);
             });
         };
         Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
+        RowsList.KeyDown += (_, e) =>
+        {
+            if (e.Key != Windows.System.VirtualKey.Escape || ViewModel.SelectedAccountId is null) return;
+            ViewModel.SelectedAccountId = null;
+            e.Handled = true;
+        };
         Loaded += async (_, _) =>
         {
-            // Rows that remain slide up to close the gap after a confirmed delete or a filter change (Completo only;
-            // the system transition ignores the app motion level, so it is added per visit).
-            RowsList.ItemContainerTransitions.Clear();
-            if (Motion.AnimationsEnabled) RowsList.ItemContainerTransitions.Add(new Microsoft.UI.Xaml.Media.Animation.RepositionThemeTransition());
             MotionFx.EditorialHeader(Header, Headline, "transactions");
-            Motion.Stagger(new UIElement[] { Kpis, MainRow }, 70, 18);
-            SyncTypeMenu();
-            RenderOrganization();
-            await ViewModel.LoadCommand.ExecuteAsync(null);
+            Motion.Stagger(new UIElement[] { Band, LedgerTop }, 70, 18);
+            // A short list ends where its rows end, instead of stretching to the bottom of the window.
+            if (RowsList.ItemsPanelRoot is { } rows && VisualTreeHelper.GetParent(rows) is ItemsPresenter presenter) presenter.VerticalAlignment = VerticalAlignment.Top;
+            RenderAccounts();
+            RenderCategories();
+            RenderFilters();
+            await Task.WhenAll(ViewModel.LoadCommand.ExecuteAsync(null), Accounts.LoadCommand.ExecuteAsync(null));
         };
     }
 
+    private static readonly string[] Types = ["all", "income", "expense"];
+
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(TransactionsViewModel.ExpenseCategories) or nameof(TransactionsViewModel.IncomeCategories))
+        switch (e.PropertyName)
         {
-            DispatcherQueue.TryEnqueue(RenderOrganization);
-        }
-        else if (e.PropertyName is nameof(TransactionsViewModel.IncomeTotalText) or nameof(TransactionsViewModel.ExpenseTotalText) or nameof(TransactionsViewModel.ResultTotalText))
-        {
-            // Metric count on the month totals: first reveal from zero, then from the last value shown.
-            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-            {
-                Motion.CountUp(IncomeTotal, "tx.income");
-                Motion.CountUp(ExpenseTotal, "tx.expense");
-                Motion.CountUp(ResultTotal, "tx.result");
-            });
-        }
-        else if (e.PropertyName == nameof(TransactionsViewModel.ErrorMessage) && !string.IsNullOrEmpty(ViewModel.ErrorMessage))
-        {
-            App.Host.Services.GetRequiredService<InfoBarService>().Error(ViewModel.ErrorMessage);
+            case nameof(TransactionsViewModel.ExpenseCategories) or nameof(TransactionsViewModel.IncomeCategories):
+                DispatcherQueue.TryEnqueue(RenderCategories);
+                break;
+            case nameof(TransactionsViewModel.Days):
+                DaysView.Source = ViewModel.Days;
+                // Without rows the panel keeps the height it had, and the message below would float far down.
+                if (RowsList.ItemsPanelRoot is { } panel) panel.Visibility = ViewModel.Days.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+                break;
+            case nameof(TransactionsViewModel.SelectedAccountId):
+                Fan.Select(ViewModel.SelectedAccountId);
+                AllAccountsButton.Visibility = ViewModel.SelectedAccountId is null ? Visibility.Collapsed : Visibility.Visible;
+                break;
+            // Announced at the end of every change of filters or entries.
+            case nameof(TransactionsViewModel.CountText):
+                RenderFilters();
+                break;
+            case nameof(TransactionsViewModel.IncomeTotalText) or nameof(TransactionsViewModel.ExpenseTotalText) or nameof(TransactionsViewModel.ResultTotalText):
+                // Metric count on the totals: first reveal from zero, then from the last value shown.
+                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                {
+                    Motion.CountUp(IncomeTotal, "tx.income");
+                    Motion.CountUp(ExpenseTotal, "tx.expense");
+                    Motion.CountUp(ResultTotal, "tx.result");
+                });
+                break;
+            case nameof(TransactionsViewModel.ErrorMessage) when !string.IsNullOrEmpty(ViewModel.ErrorMessage):
+                App.Host.Services.GetRequiredService<InfoBarService>().Error(ViewModel.ErrorMessage);
+                break;
         }
     }
 
     private void ApplyDensity(Windows.Foundation.Size size)
     {
         var compact = size.Width < 1360 || size.Height < 800;
-        Headline.FontSize = compact ? 30 : 40;
-        Header.Margin = new Thickness(0, 0, 0, compact ? 16 : 24);
-        KpiRow.Height = new GridLength(compact ? 92 : 115);
-        GapRow.Height = new GridLength(compact ? 16 : 20);
+        Headline.FontSize = compact ? 24 : 28;
+        Header.Margin = new Thickness(0, 0, 0, compact ? 12 : 18);
+        Band.Height = compact ? 228 : size.Height >= 1000 ? 270 : 252;
+        foreach (var figure in new[] { IncomeTotal, ExpenseTotal, ResultTotal }) figure.FontSize = compact ? 19 : 22;
+        TotalText.FontSize = compact ? 23 : 26;
     }
 
-    // ───────────── Organização ─────────────
+    // ───────────── Contas ─────────────
 
-    private static string IconFor(CategoryDto c)
+    private void RenderAccounts()
     {
-        if (!string.IsNullOrWhiteSpace(c.Icon) && LineIcon.IsKnown(c.Icon)) return c.Icon!;
-        var n = c.Name.ToLowerInvariant();
-        if (n.Contains("aliment") || n.Contains("mercado") || n.Contains("restaur") || n.Contains("comida")) return "food";
-        if (n.Contains("transp") || n.Contains("uber") || n.Contains("combust")) return "arrow-right";
-        if (n.Contains("invest")) return "trend";
-        if (n.Contains("casa") || n.Contains("morad") || n.Contains("aluguel")) return "home";
-        if (n.Contains("cart") || n.Contains("conta")) return "card";
-        return "star";
+        var accounts = AccountActions.Ordered(Accounts.Accounts ?? []).ToList();
+        ViewModel.Accounts = accounts;
+        if (ViewModel.SelectedAccountId is { } chosen && accounts.All(a => a.Id != chosen)) ViewModel.SelectedAccountId = null;
+
+        var hide = ViewModel.HideValues;
+        // Reais only; other currencies are shown apart, without conversion (FI16, SIM-17).
+        var (reais, others) = AccountTotals.Of(accounts);
+        TotalText.Text = AccountTotals.Balance(reais, "BRL", hide);
+        ForeignTotalText.Text = AccountTotals.OthersText(others, hide);
+        ForeignTotalText.Visibility = others.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (accounts.Count > 0)
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => Motion.CountUp(TotalText, "accounts.total"));
+
+        EmptyCards.Visibility = accounts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Fan.Show(accounts.Select((a, i) => new FanCard(a.Id, a.Name, (a.CurrentBalanceCached < 0 && !hide ? "– " : "") + AccountTotals.Balance(Math.Abs(a.CurrentBalanceCached), a.CurrencyCode, hide),
+            CardArtStore.TypeLabel(a.AccountType), a.CurrencyCode, AccountActions.VariantFor(a, i),
+            CardArtStore.Load(a.Id, CardArtStore.Slot.Logo), CardArtStore.Load(a.Id, CardArtStore.Slot.Card), a.IsActive, AccountMenu(a))).ToList(), ViewModel.SelectedAccountId);
     }
 
-    private void RenderOrganization()
+    private MenuFlyout AccountMenu(AccountDto account)
     {
-        ExpenseCategoryList.Children.Clear();
-        foreach (var c in TransactionsViewModel.Active(ViewModel.ExpenseCategories))
+        var menu = new MenuFlyout();
+        Add("Personalizar imagem", "\uE91B", () => _accountActions.PersonalizeAsync(account.Id));
+        Add("Editar contas", "\uE70F", _accountActions.EditAccountsAsync);
+        Add("Excluir conta", "\uE74D", () => _accountActions.DeleteAccountAsync(account));
+        return menu;
+
+        void Add(string text, string icon, Func<Task> run)
         {
-            var row = new Grid { Height = 42, ColumnSpacing = 18, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(new LineIcon { Kind = IconFor(c), Width = 22, Height = 22, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)Application.Current.Resources["FaInkBrush"] });
-            var label = new TextBlock { Text = c.Name, FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)Application.Current.Resources["FaInkBrush"], TextTrimming = TextTrimming.CharacterEllipsis };
-            Grid.SetColumn(label, 1);
-            row.Children.Add(label);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, $"Categoria {c.Name}");
+            var item = new MenuFlyoutItem { Text = text, Icon = new FontIcon { Glyph = icon } };
+            item.Click += async (_, _) => await run();
+            menu.Items.Add(item);
+        }
+    }
+
+    private void AllAccounts_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.SelectedAccountId = null;
+        Fan.Focus(FocusState.Programmatic); // the button that had the focus is gone
+    }
+
+    private async void AddAccount_Click(object sender, RoutedEventArgs e) => await _accountActions.OpenCreateAsync();
+
+    private async void EditAccounts_Click(object sender, RoutedEventArgs e) => await _accountActions.EditAccountsAsync();
+
+    private async void Personalize_Click(object sender, RoutedEventArgs e) => await _accountActions.PersonalizeAsync(ViewModel.SelectedAccountId);
+
+#if DEBUG
+    /// <summary>Probe: activates the n-th card, as a click does.</summary>
+    internal void ProbeCard(int index) => ViewModel.SelectedAccountId = ViewModel.Accounts.ElementAtOrDefault(index)?.Id;
+
+    /// <summary>Probe: "all" shows every month, "yyyy-MM" one (the month menu closes while the window is in the background).</summary>
+    internal void ProbeMonth(string month) => ViewModel.SelectedMonth = month == "all" ? null : DateOnly.ParseExact(month + "-01", "yyyy-MM-dd");
+#endif
+
+    // ───────────── Categorias ─────────────
+
+    private void RenderCategories()
+    {
+        // A category deleted while it filtered the list would leave it empty, without a chip to undo it.
+        if (ViewModel.SelectedCategoryId is not null && ViewModel.SelectedCategoryName is null) ViewModel.SelectedCategoryId = null;
+        Fill(ExpenseCategoryList, TransactionsViewModel.Active(ViewModel.ExpenseCategories), expense: true, "Nenhuma categoria ainda.");
+        Fill(IncomeCategoryList, TransactionsViewModel.Active(ViewModel.IncomeCategories), expense: false, "Nenhuma fonte ainda.");
+    }
+
+    private void Fill(StackPanel list, IReadOnlyList<CategoryDto> categories, bool expense, string empty)
+    {
+        list.Children.Clear();
+        foreach (var category in categories)
+        {
+            var row = new Grid { ColumnSpacing = 2 };
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+            label.Children.Add(new LineIcon { Kind = TransactionsViewModel.IconFor(category), Width = 18, Height = 18, Foreground = TransactionsViewModel.ColorOf(category) });
+            label.Children.Add(new TextBlock { Text = category.Name, FontWeight = Microsoft.UI.Text.FontWeights.Normal, MaxWidth = 170, TextTrimming = TextTrimming.CharacterEllipsis });
+            var filter = new Button
+            {
+                Content = label, Style = (Style)Application.Current.Resources["FaButtonBase"], Background = (Brush)Application.Current.Resources["FaTransparentBrush"],
+                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(8, 0, 8, 0)
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(filter, $"Mostrar só {category.Name}");
+            filter.Click += (_, _) => { CategoriesFlyout.Hide(); ViewModel.SelectedCategoryId = category.Id; };
+            row.Children.Add(filter);
 
             var menu = new MenuFlyout();
-            var category = c;
-            var edit = new MenuFlyoutItem { Text = "Editar categoria", Icon = new FontIcon { Glyph = "\uE70F" } };
-            edit.Click += async (_, _) => await EditCategoryAsync(category, expense: true);
+            var edit = new MenuFlyoutItem { Text = "Editar", Icon = new FontIcon { Glyph = "\uE70F" } };
+            edit.Click += async (_, _) => { CategoriesFlyout.Hide(); await EditCategoryAsync(category, expense); };
+            var delete = new MenuFlyoutItem { Text = "Excluir", Icon = new FontIcon { Glyph = "\uE74D" } };
+            delete.Click += async (_, _) => { CategoriesFlyout.Hide(); await DeleteCategoryAsync(category.Id, category.Name, expense); };
             menu.Items.Add(edit);
-            var delete = new MenuFlyoutItem { Text = "Excluir categoria", Icon = new FontIcon { Glyph = "" } };
-            var id = c.Id; var name = c.Name;
-            delete.Click += async (_, _) => await DeleteCategoryAsync(id, name, expense: true);
             menu.Items.Add(delete);
-            row.ContextFlyout = menu;
-            ExpenseCategoryList.Children.Add(row);
+            var more = new Button
+            {
+                Content = new LineIcon { Kind = "more", Width = 18, Height = 18 }, Flyout = menu, Style = (Style)Application.Current.Resources["FaButtonBase"],
+                Background = (Brush)Application.Current.Resources["FaTransparentBrush"], Width = 38, Padding = new Thickness(0)
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(more, $"Opções de {category.Name}");
+            Grid.SetColumn(more, 1);
+            row.Children.Add(more);
+            list.Children.Add(row);
         }
-        if (ExpenseCategoryList.Children.Count == 0)
-        {
-            ExpenseCategoryList.Children.Add(new TextBlock { Text = "Nenhuma categoria ainda.", Style = (Style)Application.Current.Resources["FaMutedText"], Margin = new Thickness(0, 6, 0, 6) });
-        }
-
-        var sources = TransactionsViewModel.Active(ViewModel.IncomeCategories);
-        IncomeSourceText.Inlines.Clear();
-        for (int i = 0; i < sources.Count; i++)
-        {
-            if (i > 0) IncomeSourceText.Inlines.Add(new Run { Text = "  ·  ", Foreground = (Brush)Application.Current.Resources["FaMutedBrush"] });
-            IncomeSourceText.Inlines.Add(new Run { Text = sources[i].Name });
-        }
-        if (sources.Count == 0) IncomeSourceText.Inlines.Add(new Run { Text = "Nenhuma fonte ainda.", Foreground = (Brush)Application.Current.Resources["FaMutedBrush"] });
-
-        var sourceMenu = new MenuFlyout();
-        foreach (var s in sources)
-        {
-            var source = s;
-            var edit = new MenuFlyoutItem { Text = $"Editar “{s.Name}”", Icon = new FontIcon { Glyph = "\uE70F" } };
-            edit.Click += async (_, _) => await EditCategoryAsync(source, expense: false);
-            sourceMenu.Items.Add(edit);
-            var item = new MenuFlyoutItem { Text = $"Excluir “{s.Name}”", Icon = new FontIcon { Glyph = "" } };
-            var id = s.Id; var name = s.Name;
-            item.Click += async (_, _) => await DeleteCategoryAsync(id, name, expense: false);
-            sourceMenu.Items.Add(item);
-        }
-        IncomeSourceText.ContextFlyout = sources.Count > 0 ? sourceMenu : null;
+        if (categories.Count == 0) list.Children.Add(new TextBlock { Text = empty, Style = (Style)Application.Current.Resources["FaMutedText"], Margin = new Thickness(0, 6, 0, 6) });
     }
 
     private async Task EditCategoryAsync(CategoryDto category, bool expense)
@@ -186,20 +270,29 @@ public sealed partial class TransactionsPage : Page
 
     // ───────────── Filters ─────────────
 
-    private void SyncTypeMenu()
+    /// <summary>The strip and one removable chip per filter in force.</summary>
+    private void RenderFilters()
     {
-        foreach (var item in TypeMenu.Items.OfType<RadioMenuFlyoutItem>())
-        {
-            item.IsChecked = (string)item.Tag == ViewModel.SelectedTypeFilter;
-        }
-    }
+        Strip.Show(ViewModel.Flow, ViewModel.SelectedDay, ViewModel.Money);
+        Chips.Children.Clear();
+        if (ViewModel.SelectedAccountName is { } account) Chip(account, () => ViewModel.SelectedAccountId = null);
+        if (ViewModel.SelectedCategoryName is { } category) Chip(category, () => ViewModel.SelectedCategoryId = null);
+        if (ViewModel.SelectedDay is { } day) Chip($"dia {day.Day}", () => ViewModel.SelectedDay = null);
+        if (ViewModel.StatusFilter != "all") Chip(ViewModel.StatusFilter == "planned" ? "Previstos" : "Confirmados", () => ViewModel.StatusFilter = "all");
 
-    private void TypeOption_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is RadioMenuFlyoutItem { Tag: string tag })
+        void Chip(string text, Action remove)
         {
-            ViewModel.SelectedTypeFilter = tag;
-            SyncTypeMenu();
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            content.Children.Add(new TextBlock { Text = text });
+            content.Children.Add(new LineIcon { Kind = "close", Width = 10, Height = 10 });
+            var chip = new Button
+            {
+                Content = content, Style = (Style)Application.Current.Resources["FaChipButton"], FontSize = 13, MinHeight = 28, Padding = new Thickness(10, 0, 10, 1),
+                Background = (Brush)Application.Current.Resources["FaDarkBrush"], Foreground = (Brush)Application.Current.Resources["FaSoftBrush"]
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, $"Remover filtro {text}");
+            chip.Click += (_, _) => remove();
+            Chips.Children.Add(chip);
         }
     }
 
@@ -216,15 +309,20 @@ public sealed partial class TransactionsPage : Page
         menu.ShowAt(MonthButton);
     }
 
-    private void StatusCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void StatusMenu_Opening(object sender, object e)
     {
-        if (StatusCombo.SelectedItem is ComboBoxItem { Tag: string tag }) ViewModel.StatusFilter = tag;
+        foreach (var item in StatusMenu.Items.OfType<RadioMenuFlyoutItem>()) item.IsChecked = (string)item.Tag == ViewModel.StatusFilter;
+    }
+
+    private void StatusOption_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioMenuFlyoutItem { Tag: string tag }) ViewModel.StatusFilter = tag;
     }
 
     private void ClearFilters_Click(object sender, RoutedEventArgs e)
     {
-        ViewModel.SearchText = string.Empty;
-        StatusCombo.SelectedIndex = 0;
+        ViewModel.ClearFilters();
+        _type.Set(0);
     }
 
     private async void Export_Click(object sender, RoutedEventArgs e)
@@ -252,10 +350,10 @@ public sealed partial class TransactionsPage : Page
     {
         if (sender is not FrameworkElement { Tag: Guid id } element) return;
         var menu = new MenuFlyout();
-        if (ViewModel.AllTransactions.FirstOrDefault(x => x.Id == id) is { } entry && IsEditable(entry))
+        if (ViewModel.Rows.FirstOrDefault(x => x.Source.Id == id) is { IsEditable: true } row)
         {
             var edit = new MenuFlyoutItem { Text = "Editar lançamento", Icon = new FontIcon { Glyph = "\uE70F" } };
-            edit.Click += async (_, _) => await EditTransactionAsync(entry);
+            edit.Click += async (_, _) => await EditTransactionAsync(row.Source);
             menu.Items.Add(edit);
         }
         var delete = new MenuFlyoutItem { Text = "Excluir lançamento", Icon = new FontIcon { Glyph = "" } };
@@ -266,6 +364,14 @@ public sealed partial class TransactionsPage : Page
         args.Handled = true;
     }
 
+    /// <summary>A click or Enter on a row opens it.</summary>
+    private async void RowsList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is not TransactionRow row) return;
+        if (row.IsEditable) await EditTransactionAsync(row.Source);
+        else App.Host.Services.GetRequiredService<InfoBarService>().Info("Só receitas e gastos são editados no extrato.");
+    }
+
     private async void RowsList_KeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (FocusManager.GetFocusedElement(XamlRoot) is not ListViewItem { Content: TransactionRow row }) return;
@@ -274,16 +380,12 @@ public sealed partial class TransactionsPage : Page
             e.Handled = true;
             await DeleteTransactionAsync(row.Source.Id);
         }
-        else if (e.Key is Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.F2 && IsEditable(row.Source))
+        else if (e.Key == Windows.System.VirtualKey.F2 && row.IsEditable)
         {
             e.Handled = true;
             await EditTransactionAsync(row.Source);
         }
     }
-
-    /// <summary>Income and expenses are edited here; transfers and investment entries keep their own screens.</summary>
-    private static bool IsEditable(TransactionDto entry) =>
-        entry.InvestmentId is null && entry.TransactionType is "income" or "expense";
 
     /// <summary>Opens an income or expense to change it (FI16). The rest of the entry (status, due date, link to a recurrence) is kept.</summary>
     public async Task EditTransactionAsync(TransactionDto entry)
@@ -317,8 +419,9 @@ public sealed partial class TransactionsPage : Page
                 IsFixed = entry.IsFixed,
                 LockVersion = entry.LockVersion
             };
-            if (await ViewModel.UpdateTransactionAsync((entry.Id, request)))
-                App.Host.Services.GetRequiredService<InfoBarService>().Success("Lançamento atualizado.");
+            if (!await ViewModel.UpdateTransactionAsync((entry.Id, request))) return;
+            App.Host.Services.GetRequiredService<InfoBarService>().Success("Lançamento atualizado.");
+            await Accounts.LoadCommand.ExecuteAsync(null); // the balances of the cards moved with the entry
         }
         catch (Exception ex)
         {
@@ -331,13 +434,14 @@ public sealed partial class TransactionsPage : Page
         var ok = await DesignedDialog.ConfirmAsync(XamlRoot, "EXTRATO", "Excluir lançamento?",
             "O lançamento será removido do extrato e dos totais. Esta ação não pode ser desfeita.", "Excluir");
         if (!ok) return;
-        if (await ViewModel.DeleteTransactionAsync(id))
-            App.Host.Services.GetRequiredService<InfoBarService>().Success("Lançamento excluído.");
+        if (!await ViewModel.DeleteTransactionAsync(id)) return;
+        App.Host.Services.GetRequiredService<InfoBarService>().Success("Lançamento excluído.");
+        await Accounts.LoadCommand.ExecuteAsync(null);
     }
 
     // ───────────── Create ─────────────
 
-    public Task OpenCreateAsync(string kind) => kind == "income"
+    public Task OpenCreateAsync(string kind) => kind == "account" ? _accountActions.OpenCreateAsync() : kind == "income"
         ? OpenAddTransactionDialogAsync("income", "Nova receita")
         : OpenAddTransactionDialogAsync("expense", "Novo gasto");
 
@@ -382,6 +486,7 @@ public sealed partial class TransactionsPage : Page
             // Nothing more happens when the entry was refused: no success message and no recurrence.
             if (!await ViewModel.CreateTransactionAsync(request)) return;
             App.Host.Services.GetRequiredService<InfoBarService>().Success(type == "income" ? "Receita registrada." : "Gasto registrado.");
+            await Accounts.LoadCommand.ExecuteAsync(null);
 
             if (dialog.IsFixed && dialog.AccountId.HasValue)
             {
@@ -424,9 +529,9 @@ public sealed partial class TransactionsPage : Page
         }
     }
 
-    private async void NewExpenseCategory_Click(object sender, RoutedEventArgs e) => await CreateCategoryAsync(expense: true);
+    private async void NewExpenseCategory_Click(object sender, RoutedEventArgs e) { CategoriesFlyout.Hide(); await CreateCategoryAsync(expense: true); }
 
-    private async void NewIncomeCategory_Click(object sender, RoutedEventArgs e) => await CreateCategoryAsync(expense: false);
+    private async void NewIncomeCategory_Click(object sender, RoutedEventArgs e) { CategoriesFlyout.Hide(); await CreateCategoryAsync(expense: false); }
 
     public async Task CreateCategoryAsync(bool expense)
     {
@@ -450,4 +555,5 @@ public sealed partial class TransactionsPage : Page
     {
         if (args.InRecycleQueue || args.Phase != 0 || args.ItemIndex > 12) return;
         Motion.EnterFromBelow(args.ItemContainer, 10, MotionTokens.Short, args.ItemIndex * MotionTokens.StaggerStep);
-    }}
+    }
+}

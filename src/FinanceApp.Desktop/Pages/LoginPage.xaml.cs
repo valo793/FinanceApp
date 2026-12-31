@@ -202,10 +202,10 @@ public sealed partial class LoginPage : Page
     private static void ApplyCaption(bool paperRight)
     {
         if (App.MainWindow?.AppWindow.TitleBar is not { } bar) return;
-        bar.ButtonForegroundColor = paperRight ? Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x4A, 0x46, 0x50) : Microsoft.UI.ColorHelper.FromArgb(0xFF, 0xB1, 0xAB, 0xB8);
-        bar.ButtonHoverBackgroundColor = paperRight ? Microsoft.UI.ColorHelper.FromArgb(0xFF, 0xE2, 0xDC, 0xD2) : Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x25, 0x26, 0x30);
+        bar.ButtonForegroundColor = paperRight ? Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x4A, 0x46, 0x50) : Microsoft.UI.ColorHelper.FromArgb(0xFF, 0xA0, 0xA2, 0xAE);
+        bar.ButtonHoverBackgroundColor = paperRight ? Microsoft.UI.ColorHelper.FromArgb(0xFF, 0xE2, 0xDC, 0xD2) : Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x1F, 0x21, 0x29);
         bar.ButtonHoverForegroundColor = paperRight ? Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x16, 0x17, 0x1D) : Microsoft.UI.ColorHelper.FromArgb(0xFF, 0xF4, 0xEF, 0xE7);
-        bar.ButtonPressedBackgroundColor = paperRight ? Microsoft.UI.ColorHelper.FromArgb(0xFF, 0xD6, 0xCF, 0xC4) : Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x31, 0x26, 0x33);
+        bar.ButtonPressedBackgroundColor = paperRight ? Microsoft.UI.ColorHelper.FromArgb(0xFF, 0xD6, 0xCF, 0xC4) : Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x2D, 0x20, 0x29);
         bar.ButtonInactiveForegroundColor = paperRight ? Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x8A, 0x85, 0x8E) : Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x6E, 0x69, 0x76);
     }
 

@@ -8,7 +8,7 @@
          Cancelar (raised) and the pink primary action. Measurements are Figma px ÷ 2. -->
     <Grid x:Name="MorphHost">
     <!-- Button → dialog morph surface: stands in for the card while the dialog grows out of a button (DialogMorph). The card itself (ContentDialog BackgroundElement) is never animated: touching its Composition visual breaks pointer hit-testing in the dialog. -->
-    <Border x:Name="MorphSurface" Opacity="0" IsHitTestVisible="False" Background="{StaticResource FaSurfaceBrush}" BorderBrush="{StaticResource FaLineBrush}" BorderThickness="1" />
+    <Border x:Name="MorphSurface" Opacity="0" IsHitTestVisible="False" Background="{StaticResource FaSurfaceBrush}" BorderBrush="{StaticResource FaEdgeBrush}" BorderThickness="1" />
     <Grid x:Name="Root" Padding="32,34,32,32" RowSpacing="0" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -23,7 +23,7 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
             <StackPanel Spacing="4">
                 <TextBlock x:Name="EyebrowText" Style="{StaticResource FaEyebrowText}" FontSize="11" />
-                <TextBlock x:Name="HeadingText" FontFamily="{StaticResource FaFontDisplay}" FontSize="36" CharacterSpacing="-6" Foreground="{StaticResource FaInkBrush}" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="HeadingText" FontFamily="{StaticResource FaFontDisplay}" FontSize="26" FontWeight="SemiBold" CharacterSpacing="-16" Foreground="{StaticResource FaInkBrush}" TextTrimming="CharacterEllipsis" />
             </StackPanel>
             <!-- No X (leo, 11/12): every dialog has a footer dismiss (Cancelar, or "Fechar" as the only action) and Esc closes it. Kept collapsed for the focus hand-off code. -->
             <Button x:Name="CloseButton" Grid.Column="1" Visibility="Collapsed" Style="{StaticResource FaCloseButton}" IsTabStop="False" VerticalAlignment="Top" Margin="0,2,0,0"

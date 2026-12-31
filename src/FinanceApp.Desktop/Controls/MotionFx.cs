@@ -31,7 +31,7 @@ public static class MotionFx
     public const int PageTransition = 820;
 
     private static readonly Color Pink = Color.FromArgb(0xFF, 0xF3, 0x4F, 0x99);
-    private static readonly Color Ink = Color.FromArgb(0xFF, 0x10, 0x11, 0x17);
+    private static readonly Color Ink = Color.FromArgb(0xFF, 0x0C, 0x0D, 0x11);
 
     // ───────────────────────── Glyph Decode ─────────────────────────
     // Reference (micro-lab "glyph"): every 42 ms each character i shows a random kanji until the run's progress q
@@ -719,9 +719,9 @@ public static class MotionFx
         var sweep = c.CreateLinearGradientBrush();
         sweep.MappingMode = CompositionMappingMode.Absolute;
         sweep.StartPoint = new Vector2(0, 0); sweep.EndPoint = new Vector2(220, 0);
-        sweep.ColorStops.Add(c.CreateColorGradientStop(0f, Color.FromArgb(0xFF, 0x22, 0x23, 0x2B)));
-        sweep.ColorStops.Add(c.CreateColorGradientStop(.5f, Color.FromArgb(0xFF, 0x34, 0x35, 0x40)));
-        sweep.ColorStops.Add(c.CreateColorGradientStop(1f, Color.FromArgb(0xFF, 0x22, 0x23, 0x2B)));
+        sweep.ColorStops.Add(c.CreateColorGradientStop(0f, Color.FromArgb(0xFF, 0x1B, 0x1D, 0x24)));
+        sweep.ColorStops.Add(c.CreateColorGradientStop(.5f, Color.FromArgb(0xFF, 0x2B, 0x2E, 0x38)));
+        sweep.ColorStops.Add(c.CreateColorGradientStop(1f, Color.FromArgb(0xFF, 0x1B, 0x1D, 0x24)));
         sweep.ExtendMode = CompositionGradientExtendMode.Wrap;
         var w = (float)layer.ActualWidth;
 
@@ -746,7 +746,7 @@ public static class MotionFx
                 sprite.Size = new Vector2((float)pw, (float)ph);
                 sprite.Brush = sweep;
                 // Every placeholder runs its own background-position sweep, as in the reference.
-                bar.Background = new SolidColorBrush(Color.FromArgb(0xFF, 0x22, 0x23, 0x2B));
+                bar.Background = new SolidColorBrush(Color.FromArgb(0xFF, 0x1B, 0x1D, 0x24));
                 ElementCompositionPreview.SetElementChildVisual(bar, sprite);
                 ghost.Children.Add(bar);
             }

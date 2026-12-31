@@ -24,7 +24,7 @@ public sealed partial class ProjectionsView : AnalyticsView
     public ProjectionsView()
     {
         _horizon.VerticalAlignment = VerticalAlignment.Center;
-        var edit = new Button { Content = "Ajustar meta e premissas", Style = Parts.Style("FaRaisedButton"), MinHeight = 34, Height = 34, Padding = new Thickness(14, 0, 14, 0), FontSize = 13.5, CornerRadius = new CornerRadius(11) };
+        var edit = new Button { Content = "Ajustar meta e premissas", Style = Parts.Style("FaRaisedButton"), MinHeight = 34, Height = 34, Padding = new Thickness(14, 0, 14, 0), FontSize = 13.5, CornerRadius = new CornerRadius(8) };
         edit.Click += (_, _) => _ = EditAsync();
         SetFilters([_horizon], [edit]);
     }
@@ -76,7 +76,7 @@ public sealed partial class ProjectionsView : AnalyticsView
             Parts.Text("01  Aportes corrigidos pela inflação", "FaBodyText", 14.5),
             Parts.Text("02  Reinvestimento integral, sem saques", "FaBodyText", 14.5),
             Parts.Text("03  Taxas e impostos embutidos no retorno", "FaBodyText", 14.5),
-            Parts.Text("RETORNOS CONSTANTES PARA SIMULAÇÃO.", "FaMicroText"));
+            Parts.Text("RETORNOS CONSTANTES PARA SIMULAÇÃO.", "FaTickText"));
         Footnote(Parts.Warnings(data.Warnings));
     }
 

@@ -41,6 +41,9 @@ public static class ShellLayout
         }
     }
 
+    /// <summary>Applies the margins again, after <see cref="IgnoreDockProperty"/> changed.</summary>
+    public static void Refresh(FrameworkElement element) => Apply(element, new Windows.Foundation.Size(element.ActualWidth, element.ActualHeight));
+
     private static void Apply(FrameworkElement element, Windows.Foundation.Size size)
     {
         if (size.Width <= 0) return;
@@ -56,6 +59,13 @@ public static class ShellLayout
             // Scrolling page: the content runs under the dock and leaves its band free at the end.
             shell.Padding = new Thickness(0, top, 0, 0);
             content.Padding = new Thickness(side, 0, side, bottom);
+            return;
+        }
+        if (element is Grid { Children: [ListViewBase list, ..] } listShell)
+        {
+            // The page is a list with everything else in its header: it scrolls whole and the rows stay virtualised.
+            listShell.Padding = new Thickness(0, top, 0, 0);
+            list.Padding = new Thickness(side, 0, side, bottom);
             return;
         }
         switch (element)

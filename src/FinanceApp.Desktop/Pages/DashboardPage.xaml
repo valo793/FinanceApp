@@ -19,11 +19,11 @@
 
                 <Grid x:Name="Header" Margin="0,0,0,18">
                     <StackPanel Spacing="2">
-                        <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="12" CharacterSpacing="0" Text="FINANCEAPP / DASHBOARD" />
+                        <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="12" FontFamily="{StaticResource FaFontMono}" CharacterSpacing="0" Text="FINANCEAPP / DASHBOARD" />
                         <TextBlock x:Name="Headline" Style="{StaticResource FaTitleText}" Text="Visão geral" />
                         <TextBlock x:Name="Subtitle" Style="{StaticResource FaMutedText}" FontSize="15" />
                     </StackPanel>
-                    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,0,0" Padding="12,7" CornerRadius="10" Background="{StaticResource FaDarkBrush}">
+                    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,0,0" Padding="12,7" CornerRadius="8" Background="{StaticResource FaDarkBrush}">
                         <TextBlock x:Name="MonthText" Style="{StaticResource FaEyebrowText}" FontSize="12" CharacterSpacing="0" AutomationProperties.Name="Mês atual" />
                     </Border>
                 </Grid>
@@ -44,7 +44,7 @@
                             <Grid>
                                 <fa:WaveLines x:Name="SaldoWaves" Margin="21,0,28,24" Height="110" VerticalAlignment="Bottom" LineCount="16" />
                                 <StackPanel x:Name="SaldoContent" Padding="21,30,21,0" Spacing="10">
-                                    <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="13" CharacterSpacing="20" Text="SALDO DISPONÍVEL" />
+                                    <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="13" FontFamily="{StaticResource FaFontMono}" CharacterSpacing="20" Text="SALDO DISPONÍVEL" />
                                     <TextBlock x:Name="BalanceText" Style="{StaticResource FaDisplayText}" Margin="0,14,0,0" Text="{x:Bind ViewModel.CurrentBalanceText, Mode=OneWay}"
                                                AutomationProperties.Name="Saldo disponível" />
                                     <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
@@ -64,7 +64,7 @@
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
                                 <TextBlock Style="{StaticResource FaSectionText}" Text="Para onde foi seu dinheiro" />
-                                <Grid x:Name="SpendBar" Grid.Row="1" Height="15" CornerRadius="8" Background="{StaticResource FaRaisedBrush}" Margin="0,2,0,0" />
+                                <Grid x:Name="SpendBar" Grid.Row="1" Height="10" CornerRadius="4" Background="{StaticResource FaRaisedBrush}" Margin="0,2,0,0" />
                                 <StackPanel x:Name="SpendList" Grid.Row="2" Spacing="9" />
                                 <TextBlock x:Name="SpendEmpty" Grid.Row="2" Style="{StaticResource FaMutedText}" Visibility="Collapsed"
                                            Text="Nenhum gasto registrado neste mês." />
@@ -75,11 +75,11 @@
                         <Border x:Name="RecurringCard" Grid.Column="2" Style="{StaticResource FaCard}" Padding="21,22,21,20" fa:Motion.HoverLift="True">
                             <StackPanel x:Name="RecurringStack" Spacing="14">
                                 <fa:LineIcon Kind="calendar" Width="22" Height="22" HorizontalAlignment="Left" />
-                                <TextBlock x:Name="RecurringTitle" Margin="0,10,0,0" FontFamily="{StaticResource FaFontDisplay}" FontSize="27"
+                                <TextBlock x:Name="RecurringTitle" Margin="0,10,0,0" FontFamily="{StaticResource FaFontDisplay}" FontSize="20" FontWeight="SemiBold"
                                            Foreground="{StaticResource FaInkBrush}" Text="Um horizonte livre." TextWrapping="Wrap" />
                                 <TextBlock x:Name="RecurringBody" Style="{StaticResource FaMutedText}" FontSize="15"
                                            Text="Nenhuma recorrência pendente. Seus próximos compromissos aparecem aqui." />
-                                <Button Content="Ver recorrências" fa:MicroFx.Hover="Icon" Style="{StaticResource FaRaisedButton}" Height="46" Padding="20,0" Margin="0,4,0,0"
+                                <Button Content="Ver recorrências" fa:MicroFx.Hover="Icon" Style="{StaticResource FaRaisedButton}" Height="38" Padding="20,0" Margin="0,4,0,0"
                                         Click="OpenRecurring_Click" />
                             </StackPanel>
                         </Border>
@@ -90,8 +90,8 @@
         </ScrollViewer>
 
         <Border x:Name="ErrorBanner" Margin="0,0,0,130" VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                Background="{StaticResource FaRaisedBrush}" BorderBrush="{StaticResource FaLineBrush}" BorderThickness="1"
-                CornerRadius="16" Padding="18,12" Visibility="Collapsed">
+                Background="{StaticResource FaRaisedBrush}" BorderBrush="{StaticResource FaEdgeBrush}" BorderThickness="1"
+                CornerRadius="10" Padding="18,12" Visibility="Collapsed">
             <TextBlock x:Name="ErrorText" Foreground="{StaticResource FaSoftBrush}" TextWrapping="Wrap" MaxWidth="560" />
         </Border>
     </Grid>

@@ -30,6 +30,7 @@
     <Compile Include="..\..\src\FinanceApp.Desktop\Controls\Charts\AnalyticsText.cs" Link="Desktop\AnalyticsText.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\PortfolioQuery.cs" Link="Desktop\PortfolioQuery.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Studio\Model\*.cs" LinkBase="Desktop\Studio" />
+    <Compile Include="..\..\src\FinanceApp.Desktop\Services\EntryFigures.cs" Link="Desktop\EntryFigures.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />

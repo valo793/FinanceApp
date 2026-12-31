@@ -28,7 +28,7 @@
             </StackPanel>
 
             <!-- Preview -->
-            <Border Grid.Column="1" Background="{StaticResource FaBgBrush}" CornerRadius="24" Padding="24,28,24,24" VerticalAlignment="Top" MinHeight="276">
+            <Border Grid.Column="1" Background="{StaticResource FaBgBrush}" CornerRadius="12" Padding="24,28,24,24" VerticalAlignment="Top" MinHeight="276">
                 <StackPanel Spacing="0">
                     <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="11" Text="PRÉVIA" />
                     <fa:LineIcon x:Name="PreviewIcon" Margin="0,28,0,0" Kind="food" Width="26" Height="26" HorizontalAlignment="Left" />

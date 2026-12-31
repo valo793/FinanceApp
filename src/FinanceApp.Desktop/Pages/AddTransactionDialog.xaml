@@ -17,7 +17,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- Value panel -->
-            <Border x:Name="ValuePanel" Background="{StaticResource FaValueGlowBrush}" CornerRadius="22" Padding="24,26,24,24" VerticalAlignment="Top" MinHeight="334">
+            <Border x:Name="ValuePanel" Background="{StaticResource FaValueGlowBrush}" CornerRadius="12" Padding="24,26,24,24" VerticalAlignment="Top" MinHeight="334">
                 <StackPanel Spacing="0">
                     <fa:LineIcon x:Name="KindIcon" Kind="transfer" Width="22" Height="22" HorizontalAlignment="Left" Foreground="{StaticResource FaInkBrush}" />
                     <TextBlock x:Name="ValueEyebrow" Margin="0,24,0,0" Style="{StaticResource FaEyebrowText}" FontSize="11" Text="VALOR DO GASTO" />

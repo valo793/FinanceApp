@@ -238,7 +238,9 @@ foreach ($step in $Steps) {
             $el.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         }
         'scroll' {
-            $el = Find-Element 'Página' -Pattern ([System.Windows.Automation.AutomationElement]::IsScrollPatternAvailableProperty)
+            # Movimentos has no page scroller: the list of entries is the page.
+            $scrollable = [System.Windows.Automation.AutomationElement]::IsScrollPatternAvailableProperty
+            $el = try { Find-Element 'Página' -Pattern $scrollable } catch { Find-Element 'Lançamentos' -Pattern $scrollable }
             $p = $el.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
             if ($p.Current.VerticallyScrollable) { $p.SetScrollPercent(-1, [double]$arg) } else { 'page does not scroll' }
         }

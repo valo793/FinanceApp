@@ -31,8 +31,8 @@ internal sealed class FilterPill<T>
         _flyout.Opening += (_, _) => _flyout.Content = List();
         Element = new Button
         {
-            Style = Parts.Style("FaRaisedButton"), BorderBrush = Parts.Brush("FaLineBrush"), BorderThickness = new Thickness(1), FontWeight = Microsoft.UI.Text.FontWeights.Normal,
-            MinHeight = 34, Height = 34, Padding = new Thickness(13, 0, 11, 0), CornerRadius = new CornerRadius(11), Content = content, Flyout = _flyout
+            Style = Parts.Style("FaRaisedButton"), BorderBrush = Parts.Brush("FaEdgeBrush"), BorderThickness = new Thickness(1), FontWeight = Microsoft.UI.Text.FontWeights.Normal,
+            MinHeight = 34, Height = 34, Padding = new Thickness(13, 0, 11, 0), CornerRadius = new CornerRadius(8), Content = content, Flyout = _flyout
         };
         SetOptions([new(allLabel, all)]);
     }
@@ -92,7 +92,7 @@ internal sealed class FilterPill<T>
             var hint = Parts.Text(chosen && option.Hint.Length == 0 ? "Filtro ativo" : option.Hint, "FaLabelText", 12);
             var row = new Button
             {
-                Style = Parts.Style("FaButtonBase"), MinHeight = 36, Padding = new Thickness(12, 0, 12, 0), CornerRadius = new CornerRadius(10), FontWeight = Microsoft.UI.Text.FontWeights.Normal,
+                Style = Parts.Style("FaButtonBase"), MinHeight = 36, Padding = new Thickness(12, 0, 12, 0), CornerRadius = new CornerRadius(8), FontWeight = Microsoft.UI.Text.FontWeights.Normal,
                 Background = Parts.Brush(chosen ? "FaDarkBrush" : "FaSurfaceBrush"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Content = Parts.Columns(16, (1, Parts.Text(option.Label, "FaLabelText", 14, chosen ? "FaSoftBrush" : "FaInkBrush")), (0, hint))
             };
@@ -121,18 +121,20 @@ internal sealed class FilterPill<T>
 internal sealed class Segmented
 {
     private readonly Button[] _choices;
-    private readonly Border _highlight = new() { Background = Parts.Brush("FaDarkBrush"), CornerRadius = new CornerRadius(8), HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly Border _highlight = new() { Background = Parts.Brush("FaDarkBrush"), CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Grid _layout = new();
 
-    public Segmented(string first, string second, int selected, Action changed)
+    public Segmented(string first, string second, int selected, Action changed) : this([first, second], selected, changed) { }
+
+    public Segmented(string[] labels, int selected, Action changed)
     {
         SelectedIndex = selected;
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        _choices = new[] { first, second }.Select((label, index) =>
+        _choices = labels.Select((label, index) =>
         {
             var choice = new Button
             {
-                Style = Parts.Style("FaChipButton"), Content = label, FontSize = 13, MinHeight = 26, Padding = new Thickness(11, 0, 11, 1), CornerRadius = new CornerRadius(8)
+                Style = Parts.Style("FaChipButton"), Content = label, FontSize = 13, MinHeight = 26, Padding = new Thickness(11, 0, 11, 1), CornerRadius = new CornerRadius(6)
             };
             AutomationProperties.SetName(choice, label);
             choice.Click += (_, _) =>
@@ -150,7 +152,7 @@ internal sealed class Segmented
         _layout.SizeChanged += (_, _) => Place(animate: false);
         Element = new Border
         {
-            Background = Parts.Brush("FaBgBrush"), BorderBrush = Parts.Brush("FaLineBrush"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11),
+            Background = Parts.Brush("FaBgBrush"), BorderBrush = Parts.Brush("FaEdgeBrush"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
             Padding = new Thickness(3), Height = 34, Child = _layout
         };
         Place(animate: false);
@@ -163,7 +165,7 @@ internal sealed class Segmented
     /// <summary>Chooses without raising a change (a widget's saved filters).</summary>
     public void Set(int index)
     {
-        if (index == SelectedIndex || index is < 0 or > 1) return;
+        if (index == SelectedIndex || index < 0 || index >= _choices.Length) return;
         SelectedIndex = index;
         Place(animate: false);
     }
@@ -178,7 +180,7 @@ internal sealed class Segmented
         var target = _choices[SelectedIndex];
         if (target.ActualWidth <= 0) return;
         var from = (float)_highlight.Margin.Left;
-        var to = SelectedIndex == 0 ? 0 : _choices[0].ActualWidth;
+        var to = _choices.Take(SelectedIndex).Sum(c => c.ActualWidth);
         _highlight.Width = target.ActualWidth;
         _highlight.Margin = new Thickness(to, 0, 0, 0);
         ElementCompositionPreview.SetIsTranslationEnabled(_highlight, true);

@@ -229,7 +229,7 @@ Notas da validação:
   página sem a translação habilitada (só aparecia agora, porque o Soft Dissolve troca a página de forma diferente); e animar a rotação do
   glifo do ComboBox derrubava o app ao abrir a lista (E_ACCESSDENIED nativo). O chevron agora gira por um `RotateTransform` num glifo próprio.
 - Novos comandos do probe DEBUG: `hover:`/`unhover:`, `field:`/`unfield:`, `open:`/`close:` (ComboBox), `switch:` (ToggleSwitch),
-  `tooltip:`, `dock`, `privacy`, `toast-stack`, `savesync`, `roll`, `shuffle`. Todos mudam só a tela: nada é salvo e a API não é chamada.
+  `tooltip:`, `dock`, `privacy`, `toast-stack`, `savesync`, `roll`, `card`. Todos mudam só a tela: nada é salvo e a API não é chamada.
   O `switch:` foi usado duas vezes seguidas, e o formulário voltou a "Salvo" sem salvar.
 - Digit Roll, Save Sync e Toast Stack foram mostrados pelo probe porque, com os dados reais, os valores não mudam durante a captura (0 pendentes
   nos dois meses; o histórico da Carteira é o mesmo em todos os períodos). No uso normal eles só rodam com mudança real.

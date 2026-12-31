@@ -19,21 +19,21 @@
 
         <Grid x:Name="Header" Margin="0,0,0,20">
             <StackPanel Spacing="2">
-                <TextBlock x:Name="EyebrowText" Style="{StaticResource FaEyebrowText}" FontSize="12" CharacterSpacing="0" Text="INVESTIMENTOS / CONSTRUIR" />
+                <TextBlock x:Name="EyebrowText" Style="{StaticResource FaEyebrowText}" FontSize="12" FontFamily="{StaticResource FaFontMono}" CharacterSpacing="0" Text="INVESTIMENTOS / CONSTRUIR" />
                 <TextBlock x:Name="Headline" Style="{StaticResource FaTitleText}" Text="Patrimônio em movimento." />
                 <TextBlock x:Name="Subtitle" Style="{StaticResource FaMutedText}" FontSize="15" Visibility="Collapsed" />
             </StackPanel>
-            <Button x:Name="AddButton" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Height="46" Padding="20,0"
+            <Button x:Name="AddButton" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Height="38" Padding="20,0"
                     Style="{StaticResource FaPrimaryButton}" fa:MotionFx.Magnetic="True" Content="+ Novo investimento" Click="AddInvestment_Click" />
         </Grid>
 
         <fa:OrganicTabs x:Name="Tabs" Grid.Row="1" />
-        <TextBlock x:Name="TabNote" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,24,0" FontSize="11" CharacterSpacing="20"
+        <TextBlock x:Name="TabNote" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,24,0" FontSize="11" FontFamily="{StaticResource FaFontMono}" CharacterSpacing="20"
                    Foreground="{StaticResource FaMutedBrush}" Text="POSIÇÃO CONSOLIDADA" />
 
         <!-- Continuous Track: the panels of the tabs share one horizontal rail (MotionFx.TrackSwap). -->
         <Grid x:Name="TrackHost" Grid.Row="2">
-        <Border x:Name="Container" Style="{StaticResource FaCard}" CornerRadius="22" Padding="24,18,24,20">
+        <Border x:Name="Container" Style="{StaticResource FaCard}" CornerRadius="12" Padding="24,18,24,20">
             <Grid>
                 <!-- ───────── Carteira real ───────── -->
                 <Grid x:Name="PortfolioView">
@@ -51,17 +51,17 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2">
-                            <TextBlock Text="PATRIMÔNIO ATUAL" FontSize="11" CharacterSpacing="20" Foreground="{StaticResource FaMutedBrush}" />
+                            <TextBlock Text="PATRIMÔNIO ATUAL" FontSize="11" FontFamily="{StaticResource FaFontMono}" CharacterSpacing="20" Foreground="{StaticResource FaMutedBrush}" />
                             <TextBlock x:Name="CurrentText" Style="{StaticResource FaNumberText}" Text="R$ 0,00" />
                             <TextBlock Style="{StaticResource FaMutedText}" FontSize="14" Text="Carteira real" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="2">
-                            <TextBlock Text="CAPITAL APORTADO" FontSize="11" CharacterSpacing="20" Foreground="{StaticResource FaMutedBrush}" />
+                            <TextBlock Text="CAPITAL APORTADO" FontSize="11" FontFamily="{StaticResource FaFontMono}" CharacterSpacing="20" Foreground="{StaticResource FaMutedBrush}" />
                             <TextBlock x:Name="InvestedText" Style="{StaticResource FaNumberText}" Text="R$ 0,00" />
                             <TextBlock Style="{StaticResource FaMutedText}" FontSize="14" Text="Total investido" />
                         </StackPanel>
                         <StackPanel Grid.Column="2" Spacing="2">
-                            <TextBlock Text="RENTABILIDADE" FontSize="11" CharacterSpacing="20" Foreground="{StaticResource FaMutedBrush}" />
+                            <TextBlock Text="RENTABILIDADE" FontSize="11" FontFamily="{StaticResource FaFontMono}" CharacterSpacing="20" Foreground="{StaticResource FaMutedBrush}" />
                             <TextBlock x:Name="ReturnText" Style="{StaticResource FaNumberText}" Foreground="{StaticResource FaGreenBrush}" Text="+0,00%" />
                             <TextBlock Style="{StaticResource FaMutedText}" FontSize="14" Text="Acumulada" />
                         </StackPanel>
@@ -73,19 +73,19 @@
                             <ColumnDefinition Width="525*" />
                         </Grid.ColumnDefinitions>
 
-                        <Border x:Name="CapitalCard" Background="{StaticResource FaRaisedBrush}" CornerRadius="20" Padding="20,14,20,14" fa:Motion.HoverLift="True">
+                        <Border x:Name="CapitalCard" Background="{StaticResource FaRaisedBrush}" CornerRadius="12" Padding="20,14,20,14" fa:Motion.HoverLift="True">
                             <StackPanel Spacing="10">
                                 <Grid>
                                     <TextBlock Style="{StaticResource FaSectionText}" Text="Capital e valorização" />
                                     <TextBlock x:Name="AppreciationText" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource FaGreenBrush}" Text="+ R$ 0,00" />
                                 </Grid>
-                                <Grid x:Name="CapitalBar" Height="24" CornerRadius="12" Background="{StaticResource FaGreenBrush}"
+                                <Grid x:Name="CapitalBar" Height="16" CornerRadius="5" Background="{StaticResource FaGreenBrush}"
                                       AutomationProperties.Name="Capital aportado e valorização">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition x:Name="CapitalPart" Width="1*" />
                                         <ColumnDefinition x:Name="GainPart" Width="0*" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Background="{StaticResource FaPinkBrush}" CornerRadius="12" />
+                                    <Border Background="{StaticResource FaPinkBrush}" CornerRadius="5" />
                                 </Grid>
                                 <Grid>
                                     <TextBlock x:Name="InvestedCaption" Style="{StaticResource FaMutedText}" FontSize="14" Text="R$ 0,00 aportados" />
@@ -101,7 +101,7 @@
                             </StackPanel>
                         </Border>
 
-                        <Border x:Name="AllocationCard" Grid.Column="1" Background="{StaticResource FaRaisedBrush}" CornerRadius="20" Padding="26,14,20,14" fa:Motion.HoverLift="True">
+                        <Border x:Name="AllocationCard" Grid.Column="1" Background="{StaticResource FaRaisedBrush}" CornerRadius="12" Padding="26,14,20,14" fa:Motion.HoverLift="True">
                             <Grid ColumnSpacing="28">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -118,7 +118,7 @@
 
                     <Grid x:Name="AssetsHeader" Grid.Row="2" Margin="0,16,0,8">
                         <TextBlock Style="{StaticResource FaSectionText}" VerticalAlignment="Center" Text="Meus ativos" />
-                        <Button HorizontalAlignment="Right" Height="44" Padding="20,0" Style="{StaticResource FaRaisedButton}" Content="Rebalanceamento" Click="Rebalance_Click" />
+                        <Button HorizontalAlignment="Right" Height="38" Padding="20,0" Style="{StaticResource FaRaisedButton}" Content="Rebalanceamento" Click="Rebalance_Click" />
                     </Grid>
 
                     <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -143,7 +143,7 @@
                             <ColumnDefinition Width="508*" />
                             <ColumnDefinition Width="720*" />
                         </Grid.ColumnDefinitions>
-                        <Border x:Name="OrbitPanel" Background="{StaticResource FaBgBrush}" CornerRadius="24">
+                        <Border x:Name="OrbitPanel" Background="{StaticResource FaBgBrush}" CornerRadius="12">
                             <Grid>
                                 <Viewbox Margin="40,30,40,46" Stretch="Uniform">
                                     <Canvas x:Name="Orbit" Width="330" Height="220" />
@@ -158,7 +158,7 @@
                             </TextBlock>
                             <TextBlock Margin="0,18,0,0" Style="{StaticResource FaMutedText}" FontSize="15" TextWrapping="Wrap"
                                        Text="Acompanhe preço e histórico dos ativos que interessam a você, sem misturar com seu patrimônio real." />
-                            <Button x:Name="HeroButton" Margin="0,20,0,0" Height="46" Padding="20,0" Style="{StaticResource FaPrimaryButton}" Content="Adicionar primeiro ativo" Click="AddWatch_Click" />
+                            <Button x:Name="HeroButton" Margin="0,20,0,0" Height="38" Padding="20,0" Style="{StaticResource FaPrimaryButton}" Content="Adicionar primeiro ativo" Click="AddWatch_Click" />
                         </StackPanel>
                     </Grid>
 

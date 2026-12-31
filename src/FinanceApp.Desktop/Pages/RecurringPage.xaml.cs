@@ -69,16 +69,16 @@ public sealed partial class RecurringPage : Page
     private void ApplyDensity(Windows.Foundation.Size size)
     {
         var compact = size.Width < 1360 || size.Height < 800;
-        Headline.FontSize = compact ? 30 : 40;
+        Headline.FontSize = compact ? 24 : 28;
         Header.Margin = new Thickness(0, 0, 0, compact ? 14 : 24);
         CalendarCard.Padding = compact ? new Thickness(20, 16, 20, 18) : new Thickness(25, 24, 25, 25);
         WeekdayRow.Margin = new Thickness(0, compact ? 8 : 14, 0, compact ? 8 : 12);
         DayGrid.RowSpacing = compact ? 8 : 12;
         SummaryCard.Padding = compact ? new Thickness(20, 16, 20, 14) : new Thickness(24, 24, 24, 22);
         DayCard.Padding = compact ? new Thickness(20, 16, 20, 14) : new Thickness(24, 24, 24, 20);
-        DayEmptyTitle.FontSize = compact ? 28 : 34;
+        DayEmptyTitle.FontSize = compact ? 22 : 26;
         DayEmptyTitle.LineHeight = compact ? 32 : 38;
-        PendingText.FontSize = compact ? 28 : 36;
+        PendingText.FontSize = compact ? 24 : 28;
         Side.RowSpacing = compact ? 16 : 22;
     }
 
@@ -91,7 +91,7 @@ public sealed partial class RecurringPage : Page
             {
                 Text = Weekdays[i],
                 FontSize = 11,
-                CharacterSpacing = 20,
+                CharacterSpacing = 20, FontFamily = (FontFamily)Application.Current.Resources["FaFontMono"],
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Foreground = (Brush)Application.Current.Resources["FaMutedBrush"]
             };
@@ -244,7 +244,7 @@ public sealed partial class RecurringPage : Page
             Background = (Brush)res[isToday ? "FaPinkBrush" : "FaBgBrush"],
             BorderBrush = isSelected && !isToday ? (Brush)res["FaInkBrush"] : (Brush)res["FaTransparentBrush"],
             BorderThickness = new Thickness(isSelected && !isToday ? 1.5 : 0),
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = new CornerRadius(8),
             Padding = new Thickness(12, 10, 10, 8),
             MinHeight = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -328,7 +328,7 @@ public sealed partial class RecurringPage : Page
         var border = new Border
         {
             Background = (Brush)res["FaBgBrush"],
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = new CornerRadius(8),
             Child = grid,
             IsTabStop = true,
             UseSystemFocusVisuals = true
@@ -387,7 +387,7 @@ public sealed partial class RecurringPage : Page
 
         foreach (var t in templates)
         {
-            var row = new Grid { ColumnSpacing = 16, Padding = new Thickness(16, 12, 16, 12), Background = (Brush)res["FaBgBrush"], CornerRadius = new CornerRadius(12) };
+            var row = new Grid { ColumnSpacing = 16, Padding = new Thickness(16, 12, 16, 12), Background = (Brush)res["FaBgBrush"], CornerRadius = new CornerRadius(8) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

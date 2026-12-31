@@ -100,9 +100,9 @@ public sealed partial class SettingsPage : Page
     private void ApplyDensity(Windows.Foundation.Size size)
     {
         var compact = size.Width < 1360 || size.Height < 800;
-        Headline.FontSize = compact ? 30 : 40;
+        Headline.FontSize = compact ? 24 : 28;
         Header.Margin = new Thickness(0, 0, 0, compact ? 14 : 24);
-        IndexTitle.FontSize = compact ? 28 : 34;
+        IndexTitle.FontSize = compact ? 22 : 26;
         var pad = compact ? new Thickness(22, 16, 22, 16) : new Thickness(25, 24, 25, 24);
         AppearanceCard.Padding = DashboardCard.Padding = SecurityCard.Padding = pad;
         var gap = new Thickness(0, compact ? 12 : 22, 0, 0);
@@ -111,7 +111,7 @@ public sealed partial class SettingsPage : Page
         foreach (var card in new[] { AppearanceCard, DashboardCard, SecurityCard })
         {
             var title = (card.Child as Panel)?.Children.OfType<TextBlock>().FirstOrDefault(t => (t.Tag as string) == "section");
-            if (title is not null) title.FontSize = compact ? 20 : 23;
+            if (title is not null) title.FontSize = compact ? 16 : 17;
         }
         Row1.MinHeight = Row2.MinHeight = compact ? 0 : 176;
         Row3.MinHeight = compact ? 0 : 140;
@@ -279,7 +279,7 @@ public sealed partial class SettingsPage : Page
             var secretBox = new TextBox { Text = setup.SecretKey, IsReadOnly = true, FontFamily = new FontFamily("Consolas") };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(secretBox, "Chave do autenticador");
             secretGrid.Children.Add(secretBox);
-            var copyBtn = new Button { Content = "Copiar", Style = (Style)res["FaRaisedButton"], Height = 47 };
+            var copyBtn = new Button { Content = "Copiar", Style = (Style)res["FaRaisedButton"], Height = 38 };
             copyBtn.Click += (_, _) =>
             {
                 var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
@@ -339,7 +339,7 @@ public sealed partial class SettingsPage : Page
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(list, "Códigos de recuperação");
         panel.Children.Add(list);
-        var copy = new Button { Content = "Copiar códigos", Style = (Style)res["FaRaisedButton"], Height = 47 };
+        var copy = new Button { Content = "Copiar códigos", Style = (Style)res["FaRaisedButton"], Height = 38 };
         copy.Click += (_, _) =>
         {
             var package = new Windows.ApplicationModel.DataTransfer.DataPackage();

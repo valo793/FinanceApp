@@ -51,7 +51,7 @@ internal static class StyleApplier
         else if (body is TextWidget text) Text(text, style);
 
         var radius = Number(style, "card.radius");
-        frame.SetCornerRadius(new CornerRadius(radius ?? 22));
+        frame.SetCornerRadius(new CornerRadius(radius ?? 12));
     }
 
     // ───────────────────────── parts ─────────────────────────

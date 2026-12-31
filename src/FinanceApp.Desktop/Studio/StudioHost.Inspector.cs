@@ -1,4 +1,6 @@
+using FinanceApp.Desktop.Controls;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 
 namespace FinanceApp.Desktop.Studio;
 
@@ -22,11 +24,29 @@ internal sealed partial class StudioHost
         };
         Loaded += (_, _) =>
         {
-            if (_inspector.Page(_surface) is { } page) page.ViewChanged += (_, _) => Follow();
+            if (_inspector.Page(_surface) is not { } page) return;
+            page.ViewChanged += (_, _) => Follow();
+            page.SizeChanged += (_, _) => Fit();
         };
-        _surface.SizeChanged += (_, _) => Follow();
+        _editBar.SizeChanged += (_, _) => Fit();
+        _surface.SizeChanged += (_, _) => { Follow(); if (IsEditing) _overlay.Redraw(); };
         _inspector.SizeChanged += (_, _) => Follow();
 
         void Follow() { if (IsEditing) _inspector.Follow(_surface); }
+    }
+
+    private const double MinWorkspace = 320;
+
+    /// <summary>
+    /// While editing, the workspace (dot grid) fills the window and the property panel is never taller than it, so
+    /// both end on the same line however few widgets there are.
+    /// </summary>
+    private void Fit()
+    {
+        if (!IsEditing || _inspector.Page(_surface) is not { Content: FrameworkElement content } page) return;
+        var above = _surface.TransformToVisual(content).TransformPoint(default).Y;
+        var room = Math.Max(MinWorkspace, page.ActualHeight - above - ShellLayout.SideMargin(page.ActualWidth) / 2);
+        _surface.MinHeight = room;
+        _inspector.Follow(_surface);
     }
 }
