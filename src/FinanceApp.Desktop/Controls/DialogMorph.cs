@@ -67,7 +67,7 @@ public static class DialogMorph
     private static Windows.Foundation.Rect Bounds(FrameworkElement e) =>
         e.TransformToVisual(null).TransformBounds(new Windows.Foundation.Rect(0, 0, e.ActualWidth, e.ActualHeight));
 
-    private static Color FillOf(Button b) => b.Background is SolidColorBrush s ? s.Color : Color.FromArgb(0xFF, 0x25, 0x26, 0x30);
+    private static Color FillOf(Button b) => b.Background is SolidColorBrush s ? s.Color : Color.FromArgb(0xFF, 0x1F, 0x21, 0x29);
 
     // The morph runs on the DialogFrame (the dialog's content), never on the card around it: merely taking the
     // Composition visual of the ContentDialog's BackgroundElement makes XAML hit-test the dialog at a shifted

@@ -30,8 +30,7 @@ public sealed partial class MainWindow : Window
     private static readonly (string Tag, Type Page, string Label, string Icon)[] Destinations =
     [
         ("dashboard", typeof(DashboardPage), "Visão geral", "home"),
-        ("transactions", typeof(TransactionsPage), "Transações", "transfer"),
-        ("accounts", typeof(AccountsPage), "Contas", "card"),
+        ("transactions", typeof(TransactionsPage), "Movimentos", "transfer"),
         ("recurring", typeof(RecurringPage), "Recorrências", "recurring"),
         ("investments", typeof(InvestmentsPage), "Investimentos", "trend"),
         ("settings", typeof(SettingsPage), "Configurações", "settings"),
@@ -81,6 +80,8 @@ public sealed partial class MainWindow : Window
         Dock.Loaded += (_, _) => AttachDockShadow();
         DockItems.SizeChanged += (_, _) => MoveDockIndicator(animate: false);
         MicroFx.AttachDockMagnify(DockItems);
+        // Customizing a dashboard takes the whole window: the dock would cover the widgets being edited.
+        Studio.StudioHost.FocusChanged += editing => DockHost.Visibility = editing ? Visibility.Collapsed : Visibility.Visible;
         // Dialog morph: remember which button the user is pressing (on press, before its Click opens a dialog;
         // handled events included, since buttons handle them).
         RootGrid.AddHandler(UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, a) => DialogMorph.NotePress(a.OriginalSource)), true);
@@ -104,10 +105,10 @@ public sealed partial class MainWindow : Window
         var titleBar = AppWindow.TitleBar;
         titleBar.ButtonBackgroundColor = Colors.Transparent;
         titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-        titleBar.ButtonForegroundColor = ColorHelper.FromArgb(0xFF, 0xB1, 0xAB, 0xB8);
-        titleBar.ButtonHoverBackgroundColor = ColorHelper.FromArgb(0xFF, 0x25, 0x26, 0x30);
+        titleBar.ButtonForegroundColor = ColorHelper.FromArgb(0xFF, 0xA0, 0xA2, 0xAE);
+        titleBar.ButtonHoverBackgroundColor = ColorHelper.FromArgb(0xFF, 0x1F, 0x21, 0x29);
         titleBar.ButtonHoverForegroundColor = ColorHelper.FromArgb(0xFF, 0xF4, 0xEF, 0xE7);
-        titleBar.ButtonPressedBackgroundColor = ColorHelper.FromArgb(0xFF, 0x31, 0x26, 0x33);
+        titleBar.ButtonPressedBackgroundColor = ColorHelper.FromArgb(0xFF, 0x2D, 0x20, 0x29);
         titleBar.ButtonInactiveForegroundColor = ColorHelper.FromArgb(0xFF, 0x6E, 0x69, 0x76);
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
@@ -447,8 +448,11 @@ public sealed partial class MainWindow : Window
             case "roll":
                 (RootFrame.Content as RecurringPage)?.ProbeRoll();
                 break;
-            case "shuffle":
-                (RootFrame.Content as AccountsPage)?.ProbeShuffle();
+            case "month":
+                (RootFrame.Content as TransactionsPage)?.ProbeMonth(arg);
+                break;
+            case "card":
+                (RootFrame.Content as TransactionsPage)?.ProbeCard(int.TryParse(arg, out var card) ? card : -1);
                 break;
             case "savesync":
                 if (RootFrame.Content is SettingsPage settings)
@@ -551,12 +555,12 @@ public sealed partial class MainWindow : Window
     {
         // Short, subtle drop shadow: at most ~5 px past the dock edge (leo, 11/12: no big halo, no flat cut). A SpriteVisual's DropShadow is not clipped
         // to the visual's bounds (a LayerVisual's is, which produced the hard rectangle); its mask is the dock's own
-        // rounded shape rendered through a visual surface, so the shadow follows the 30 px corners.
+        // rounded shape rendered through a visual surface, so the shadow follows the 16 px corners.
         var compositor = ElementCompositionPreview.GetElementVisual(Dock).Compositor;
         var geometry = compositor.CreateRoundedRectangleGeometry();
-        geometry.CornerRadius = new Vector2(30, 30);
+        geometry.CornerRadius = new Vector2(16, 16);
         var shape = compositor.CreateSpriteShape(geometry);
-        shape.FillBrush = compositor.CreateColorBrush(ColorHelper.FromArgb(0xFF, 0x25, 0x26, 0x30));
+        shape.FillBrush = compositor.CreateColorBrush(ColorHelper.FromArgb(0xFF, 0x1F, 0x21, 0x29));
         var shapeVisual = compositor.CreateShapeVisual();
         shapeVisual.Shapes.Add(shape);
         var surface = compositor.CreateVisualSurface();
@@ -633,9 +637,9 @@ public sealed partial class MainWindow : Window
         var flyout = new Flyout();
         var presenterStyle = new Style(typeof(FlyoutPresenter));
         presenterStyle.Setters.Add(new Setter(FlyoutPresenter.BackgroundProperty, Application.Current.Resources["FaRaisedBrush"]));
-        presenterStyle.Setters.Add(new Setter(FlyoutPresenter.BorderBrushProperty, Application.Current.Resources["FaLineBrush"]));
+        presenterStyle.Setters.Add(new Setter(FlyoutPresenter.BorderBrushProperty, Application.Current.Resources["FaRaisedEdgeBrush"]));
         presenterStyle.Setters.Add(new Setter(FlyoutPresenter.BorderThicknessProperty, new Thickness(1)));
-        presenterStyle.Setters.Add(new Setter(FlyoutPresenter.CornerRadiusProperty, new CornerRadius(24)));
+        presenterStyle.Setters.Add(new Setter(FlyoutPresenter.CornerRadiusProperty, new CornerRadius(12)));
         presenterStyle.Setters.Add(new Setter(FlyoutPresenter.PaddingProperty, new Thickness(0)));
         presenterStyle.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, width));
         flyout.FlyoutPresenterStyle = presenterStyle;
@@ -674,8 +678,7 @@ public sealed partial class MainWindow : Window
     {
         var tag = kind switch
         {
-            "income" or "expense" => "transactions",
-            "account" => "accounts",
+            "income" or "expense" or "account" => "transactions",
             "investment" => "investments",
             _ => "transactions",
         };
@@ -683,11 +686,8 @@ public sealed partial class MainWindow : Window
         await Task.Delay(Motion.FadesEnabled ? 260 : 30);
         switch (RootFrame.Content)
         {
-            case TransactionsPage transactions when kind is "income" or "expense":
+            case TransactionsPage transactions:
                 await transactions.OpenCreateAsync(kind);
-                break;
-            case AccountsPage accounts:
-                await accounts.OpenCreateAsync();
                 break;
             case InvestmentsPage investments:
                 await investments.OpenCreateAsync();
@@ -703,7 +703,7 @@ public sealed partial class MainWindow : Window
         var rows = new (string, string)[]
         {
             ("Buscar em tudo", "Ctrl K"), ("Novo movimento", "Ctrl N"), ("Visão geral", "Ctrl D"),
-            ("Transações", "Ctrl T"), ("Contas", "Ctrl A"), ("Recorrências", "Ctrl R"),
+            ("Movimentos e contas", "Ctrl T"), ("Recorrências", "Ctrl R"),
             ("Investimentos", "Ctrl I"), ("Configurações", "Ctrl S"), ("Ocultar valores", "Ctrl H"),
             ("Tela cheia", "F11"), ("Sair", "Ctrl Q"),
         };
@@ -735,6 +735,7 @@ public sealed partial class MainWindow : Window
             _paletteEntries.Add(new PaletteEntry(d.Label, d.Icon, (i + 1).ToString(), "NAVEGAÇÃO", () => Navigate(d.Tag)));
         }
 
+        _paletteEntries.Add(new PaletteEntry("Contas e cartões", "card", "", "NAVEGAÇÃO", () => Navigate("transactions")));
         _paletteEntries.Add(new PaletteEntry("Nova receita", "plus", "", "COMANDOS", () => _ = OpenCreateAsync("income")));
         _paletteEntries.Add(new PaletteEntry("Novo gasto", "plus", "", "COMANDOS", () => _ = OpenCreateAsync("expense")));
         _paletteEntries.Add(new PaletteEntry("Nova conta", "plus", "", "COMANDOS", () => _ = OpenCreateAsync("account")));
@@ -840,7 +841,7 @@ public sealed partial class MainWindow : Window
                 if (_visibleEntries.Count > 0) RunPaletteEntry(_visibleEntries[_paletteIndex]);
                 e.Handled = true;
                 break;
-            case >= Windows.System.VirtualKey.Number1 and <= Windows.System.VirtualKey.Number6 when string.IsNullOrEmpty(PaletteQuery.Text):
+            case >= Windows.System.VirtualKey.Number1 and <= Windows.System.VirtualKey.Number5 when string.IsNullOrEmpty(PaletteQuery.Text):
                 var index = e.Key - Windows.System.VirtualKey.Number1;
                 HidePalette();
                 Navigate(Destinations[index].Tag);
@@ -863,7 +864,7 @@ public sealed partial class MainWindow : Window
         {
             Windows.System.VirtualKey.D => "dashboard",
             Windows.System.VirtualKey.T => "transactions",
-            Windows.System.VirtualKey.A => "accounts",
+            Windows.System.VirtualKey.A => "transactions", // the accounts are in the same screen
             Windows.System.VirtualKey.R => "recurring",
             Windows.System.VirtualKey.I => "investments",
             Windows.System.VirtualKey.S => "settings",

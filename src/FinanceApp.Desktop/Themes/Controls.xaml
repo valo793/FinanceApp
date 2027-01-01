@@ -11,13 +11,13 @@
          the ContentDialog template resolves this key with ThemeResource from the theme scope. -->
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Default">
-            <SolidColorBrush x:Key="ContentDialogSmokeFill" Color="#B8090A0E" />
+            <SolidColorBrush x:Key="ContentDialogSmokeFill" Color="#B8060709" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-            <SolidColorBrush x:Key="ContentDialogSmokeFill" Color="#B8090A0E" />
+            <SolidColorBrush x:Key="ContentDialogSmokeFill" Color="#B8060709" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
-            <SolidColorBrush x:Key="ContentDialogSmokeFill" Color="#B8090A0E" />
+            <SolidColorBrush x:Key="ContentDialogSmokeFill" Color="#B8060709" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
@@ -26,117 +26,128 @@
     <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#F34E9C" />
     <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#F566AB" />
     <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#D9438A" />
-    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#101116" />
-    <SolidColorBrush x:Key="FocusStrokeColorOuterBrush" Color="#F4EFE7" />
-    <SolidColorBrush x:Key="FocusStrokeColorInnerBrush" Color="#101116" />
+    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#0C0D11" />
+    <SolidColorBrush x:Key="FocusStrokeColorOuterBrush" Color="#F34E9C" />
+    <SolidColorBrush x:Key="FocusStrokeColorInnerBrush" Color="#0C0D11" />
 
     <!-- Text fields: well background (#101116), 1px line border, pink focus outline. -->
-    <SolidColorBrush x:Key="TextControlBackground" Color="#101116" />
-    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#13141A" />
-    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#101116" />
-    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#16171D" />
-    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#3D3B46" />
-    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#55525F" />
+    <SolidColorBrush x:Key="TextControlBackground" Color="#0C0D11" />
+    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#111217" />
+    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#0C0D11" />
+    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#14151A" />
+    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#2B2D35" />
+    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#464954" />
     <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#F34E9C" />
-    <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#2C2B33" />
+    <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#22242B" />
     <SolidColorBrush x:Key="TextControlForeground" Color="#F4EFE7" />
     <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#F4EFE7" />
     <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F4EFE7" />
     <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#C9C3CC" />
     <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#C9C3CC" />
-    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#8E8896" />
-    <SolidColorBrush x:Key="TextControlHeaderForeground" Color="#B1ABB8" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#8A8D99" />
+    <SolidColorBrush x:Key="TextControlHeaderForeground" Color="#A0A2AE" />
     <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#99F34E9C" />
-    <SolidColorBrush x:Key="TextControlButtonForeground" Color="#B1ABB8" />
+    <SolidColorBrush x:Key="TextControlButtonForeground" Color="#A0A2AE" />
     <SolidColorBrush x:Key="TextControlButtonForegroundPointerOver" Color="#F4EFE7" />
-    <SolidColorBrush x:Key="TextControlButtonBackgroundPointerOver" Color="#252630" />
-    <SolidColorBrush x:Key="TextControlButtonBackgroundPressed" Color="#312633" />
+    <SolidColorBrush x:Key="TextControlButtonBackgroundPointerOver" Color="#1F2129" />
+    <SolidColorBrush x:Key="TextControlButtonBackgroundPressed" Color="#2D2029" />
     <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
     <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
-    <Thickness x:Key="TextControlThemePadding">16,13,16,13</Thickness>
-    <x:Double x:Key="TextControlThemeMinHeight">47</x:Double>
+    <Thickness x:Key="TextControlThemePadding">12,9,12,9</Thickness>
+    <x:Double x:Key="TextControlThemeMinHeight">40</x:Double>
+
+    <!-- Slider -->
+    <SolidColorBrush x:Key="SliderTrackValueFill" Color="#F34E9C" />
+    <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#F566AB" />
+    <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#F34E9C" />
+    <SolidColorBrush x:Key="SliderTrackFill" Color="#2B2D35" />
+    <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#464954" />
+    <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#464954" />
+    <SolidColorBrush x:Key="SliderThumbBackground" Color="#F34E9C" />
+    <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#F566AB" />
+    <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#D9438A" />
 
     <!-- ComboBox -->
-    <SolidColorBrush x:Key="ComboBoxBackground" Color="#101116" />
-    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#13141A" />
-    <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#101116" />
-    <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="#101116" />
-    <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#101116" />
-    <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#16171D" />
-    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#3D3B46" />
-    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#55525F" />
+    <SolidColorBrush x:Key="ComboBoxBackground" Color="#0C0D11" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#111217" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#0C0D11" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="#0C0D11" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#0C0D11" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#14151A" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#2B2D35" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#464954" />
     <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#F34E9C" />
     <SolidColorBrush x:Key="ComboBoxBorderBrushFocused" Color="#F34E9C" />
     <SolidColorBrush x:Key="ComboBoxForeground" Color="#F4EFE7" />
     <SolidColorBrush x:Key="ComboBoxForegroundFocused" Color="#F4EFE7" />
     <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#C9C3CC" />
     <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="#F4EFE7" />
-    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#252630" />
-    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#3D3B46" />
-    <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#2E2F3A" />
-    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#312633" />
-    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#3A2C3C" />
+    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#1F2129" />
+    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#2B2D35" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#292C36" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#2D2029" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#38283A" />
     <SolidColorBrush x:Key="ComboBoxItemPillFillBrush" Color="#F34E9C" />
     <SolidColorBrush x:Key="ComboBoxFocusedDropDownBackgroundPointerOver" Color="Transparent" />
-    <Thickness x:Key="ComboBoxPadding">16,13,16,13</Thickness>
-    <x:Double x:Key="ComboBoxMinHeight">47</x:Double>
+    <Thickness x:Key="ComboBoxPadding">12,9,12,9</Thickness>
+    <x:Double x:Key="ComboBoxMinHeight">40</x:Double>
 
     <!-- Calendar / date pickers -->
-    <SolidColorBrush x:Key="CalendarDatePickerBackground" Color="#101116" />
-    <SolidColorBrush x:Key="CalendarDatePickerBackgroundPointerOver" Color="#13141A" />
-    <SolidColorBrush x:Key="CalendarDatePickerBackgroundPressed" Color="#101116" />
-    <SolidColorBrush x:Key="CalendarDatePickerBorderBrush" Color="#3D3B46" />
-    <SolidColorBrush x:Key="CalendarDatePickerBorderBrushPointerOver" Color="#55525F" />
+    <SolidColorBrush x:Key="CalendarDatePickerBackground" Color="#0C0D11" />
+    <SolidColorBrush x:Key="CalendarDatePickerBackgroundPointerOver" Color="#111217" />
+    <SolidColorBrush x:Key="CalendarDatePickerBackgroundPressed" Color="#0C0D11" />
+    <SolidColorBrush x:Key="CalendarDatePickerBorderBrush" Color="#2B2D35" />
+    <SolidColorBrush x:Key="CalendarDatePickerBorderBrushPointerOver" Color="#464954" />
     <SolidColorBrush x:Key="CalendarDatePickerBorderBrushPressed" Color="#F34E9C" />
     <SolidColorBrush x:Key="CalendarDatePickerTextForeground" Color="#C9C3CC" />
     <SolidColorBrush x:Key="CalendarDatePickerTextForegroundSelected" Color="#F4EFE7" />
-    <SolidColorBrush x:Key="CalendarDatePickerCalendarGlyphForeground" Color="#B1ABB8" />
-    <SolidColorBrush x:Key="CalendarViewBackground" Color="#252630" />
+    <SolidColorBrush x:Key="CalendarDatePickerCalendarGlyphForeground" Color="#A0A2AE" />
+    <SolidColorBrush x:Key="CalendarViewBackground" Color="#1F2129" />
     <SolidColorBrush x:Key="CalendarViewSelectedBorderBrush" Color="#F34E9C" />
     <SolidColorBrush x:Key="CalendarViewTodayBackground" Color="#F34E9C" />
-    <SolidColorBrush x:Key="CalendarViewTodayForeground" Color="#101116" />
+    <SolidColorBrush x:Key="CalendarViewTodayForeground" Color="#0C0D11" />
 
     <!-- Check box / toggle -->
-    <SolidColorBrush x:Key="CheckBoxForegroundUnchecked" Color="#B1ABB8" />
-    <SolidColorBrush x:Key="CheckBoxForegroundChecked" Color="#B1ABB8" />
+    <SolidColorBrush x:Key="CheckBoxForegroundUnchecked" Color="#A0A2AE" />
+    <SolidColorBrush x:Key="CheckBoxForegroundChecked" Color="#A0A2AE" />
     <SolidColorBrush x:Key="CheckBoxForegroundUncheckedPointerOver" Color="#F4EFE7" />
     <SolidColorBrush x:Key="CheckBoxForegroundCheckedPointerOver" Color="#F4EFE7" />
-    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="#F4EFE7" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="#747784" />
     <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUncheckedPointerOver" Color="#F5B6D6" />
     <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillUnchecked" Color="Transparent" />
     <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillUncheckedPointerOver" Color="#1AF4EFE7" />
     <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#F34E9C" />
     <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#F566AB" />
     <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#D9438A" />
-    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#101116" />
-    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#101116" />
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#0C0D11" />
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#0C0D11" />
     <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#F34E9C" />
     <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#F566AB" />
     <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#D9438A" />
-    <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#101116" />
-    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#101116" />
-    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#101116" />
-    <SolidColorBrush x:Key="ToggleSwitchFillOff" Color="#101116" />
-    <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="#3D3B46" />
-    <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="#B1ABB8" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#0C0D11" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#0C0D11" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#0C0D11" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOff" Color="#0C0D11" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="#2B2D35" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="#A0A2AE" />
 
     <!-- Flyouts, menus, tooltips: raised graphite with large radius (Menu de perfil / Ações contextuais / Tooltip). -->
-    <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#252630" />
-    <SolidColorBrush x:Key="FlyoutBorderThemeBrush" Color="#3D3B46" />
-    <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#252630" />
-    <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#3D3B46" />
-    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#2E2F3A" />
-    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#312633" />
+    <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#1F2129" />
+    <SolidColorBrush x:Key="FlyoutBorderThemeBrush" Color="#2B2D35" />
+    <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#1F2129" />
+    <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#2B2D35" />
+    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#292C36" />
+    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#2D2029" />
     <SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="#F4EFE7" />
-    <SolidColorBrush x:Key="ToolTipBackground" Color="#252630" />
+    <SolidColorBrush x:Key="ToolTipBackground" Color="#1F2129" />
     <SolidColorBrush x:Key="ToolTipForeground" Color="#F4EFE7" />
-    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#3D3B46" />
+    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#2B2D35" />
     <Style TargetType="ToolTip">
         <Setter Property="Background" Value="{StaticResource FaRaisedBrush}" />
         <Setter Property="Foreground" Value="{StaticResource FaInkBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource FaLineBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource FaEdgeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="15" />
+        <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="16,6,16,7" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontFamily" Value="{StaticResource FaFontText}" />
@@ -144,27 +155,27 @@
     </Style>
     <Style TargetType="FlyoutPresenter">
         <Setter Property="Background" Value="{StaticResource FaRaisedBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource FaLineBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource FaEdgeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="20" />
+        <Setter Property="CornerRadius" Value="12" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="MaxWidth" Value="720" />
         <Setter Property="MaxHeight" Value="760" />
     </Style>
     <Style x:Key="FaFlyoutPresenterStyle" TargetType="FlyoutPresenter">
         <Setter Property="Background" Value="{StaticResource FaRaisedBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource FaLineBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource FaEdgeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="20" />
+        <Setter Property="CornerRadius" Value="12" />
         <Setter Property="Padding" Value="20" />
     </Style>
     <StaticResource x:Key="RecurringFlyoutStyle" ResourceKey="FaFlyoutPresenterStyle" />
 
     <!-- ContentDialog: confirmations keep the native template but use the FinanceApp palette. -->
-    <SolidColorBrush x:Key="ContentDialogBackground" Color="#1C1D25" />
+    <SolidColorBrush x:Key="ContentDialogBackground" Color="#17191F" />
     <SolidColorBrush x:Key="ContentDialogForeground" Color="#F4EFE7" />
-    <SolidColorBrush x:Key="ContentDialogBorderBrush" Color="#3D3B46" />
-    <SolidColorBrush x:Key="ContentDialogTopOverlay" Color="#1C1D25" />
+    <SolidColorBrush x:Key="ContentDialogBorderBrush" Color="#2B2D35" />
+    <SolidColorBrush x:Key="ContentDialogTopOverlay" Color="#17191F" />
 
     <x:Double x:Key="ContentDialogMaxWidth">1240</x:Double>
     <x:Double x:Key="ContentDialogMaxHeight">900</x:Double>
@@ -242,7 +253,7 @@
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="{StaticResource FaRadiusControl}" />
-        <Setter Property="Padding" Value="20,0" />
+        <Setter Property="Padding" Value="16,0" />
         <Setter Property="MinHeight" Value="{StaticResource FaControlHeight}" />
         <Setter Property="FontFamily" Value="{StaticResource FaFontText}" />
         <Setter Property="FontSize" Value="15" />
@@ -251,32 +262,39 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualMargin" Value="-3" />
-        <Setter Property="FocusVisualPrimaryBrush" Value="{StaticResource FaInkBrush}" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{StaticResource FaPinkBrush}" />
         <Setter Property="FocusVisualSecondaryBrush" Value="{StaticResource FaBgBrush}" />
     </Style>
     <!-- Figma "Continuar" variants: pink (primary), soft, pink, dark plum (disabled), raised (secondary). -->
     <Style x:Key="FaPrimaryButton" TargetType="Button" BasedOn="{StaticResource FaButtonBase}">
         <Setter Property="Background" Value="{StaticResource FaPinkBrush}" />
         <Setter Property="Foreground" Value="{StaticResource FaBgBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource FaPinkEdgeBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style x:Key="FaSoftButton" TargetType="Button" BasedOn="{StaticResource FaButtonBase}">
         <Setter Property="Background" Value="{StaticResource FaSoftBrush}" />
         <Setter Property="Foreground" Value="{StaticResource FaBgBrush}" />
     </Style>
-    <Style x:Key="FaRaisedButton" TargetType="Button" BasedOn="{StaticResource FaButtonBase}" />
+    <Style x:Key="FaRaisedButton" TargetType="Button" BasedOn="{StaticResource FaButtonBase}">
+        <Setter Property="BorderBrush" Value="{StaticResource FaRaisedEdgeBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
     <Style x:Key="FaIconButton" TargetType="Button" BasedOn="{StaticResource FaButtonBase}">
-        <Setter Property="Width" Value="46" />
-        <Setter Property="Height" Value="46" />
+        <Setter Property="Width" Value="38" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="BorderBrush" Value="{StaticResource FaRaisedEdgeBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="CornerRadius" Value="10" />
     </Style>
     <Style x:Key="FaAvatarButton" TargetType="Button" BasedOn="{StaticResource FaIconButton}">
-        <Setter Property="CornerRadius" Value="23" />
+        <Setter Property="CornerRadius" Value="10" />
     </Style>
     <Style x:Key="FaCloseButton" TargetType="Button" BasedOn="{StaticResource FaIconButton}">
-        <Setter Property="Width" Value="48" />
-        <Setter Property="Height" Value="48" />
-        <Setter Property="CornerRadius" Value="18" />
+        <Setter Property="Width" Value="38" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="CornerRadius" Value="10" />
     </Style>
     <Style x:Key="FaLinkButton" TargetType="Button" BasedOn="{StaticResource FaButtonBase}">
         <Setter Property="Background" Value="Transparent" />
@@ -284,7 +302,7 @@
         <Setter Property="FontWeight" Value="Normal" />
         <Setter Property="MinHeight" Value="32" />
         <Setter Property="Padding" Value="8,4" />
-        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="CornerRadius" Value="8" />
     </Style>
     <Style x:Key="FaChipButton" TargetType="Button" BasedOn="{StaticResource FaButtonBase}">
         <Setter Property="Background" Value="Transparent" />
@@ -293,7 +311,7 @@
         <Setter Property="FontSize" Value="12" />
         <Setter Property="MinHeight" Value="24" />
         <Setter Property="Padding" Value="6,2" />
-        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="CornerRadius" Value="6" />
     </Style>
 
     <!-- Legacy button keys mapped to the new styles -->
@@ -304,30 +322,30 @@
     <!-- Implicit styles -->
     <Style TargetType="Button" BasedOn="{StaticResource FaRaisedButton}" />
     <Style TargetType="TextBox">
-        <Setter Property="MinHeight" Value="47" />
+        <Setter Property="MinHeight" Value="40" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontFamily" Value="{StaticResource FaFontText}" />
         <Setter Property="CornerRadius" Value="{StaticResource FaRadiusField}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="Padding" Value="16,12,16,12" />
+        <Setter Property="Padding" Value="12,9,12,9" />
         <Setter Property="fa:MicroFx.FieldTrace" Value="True" />
     </Style>
     <Style TargetType="PasswordBox">
-        <Setter Property="MinHeight" Value="47" />
+        <Setter Property="MinHeight" Value="40" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontFamily" Value="{StaticResource FaFontText}" />
         <Setter Property="CornerRadius" Value="{StaticResource FaRadiusField}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="Padding" Value="16,12,16,12" />
+        <Setter Property="Padding" Value="12,9,12,9" />
         <Setter Property="fa:MicroFx.FieldTrace" Value="True" />
     </Style>
     <Style TargetType="NumberBox">
-        <Setter Property="MinHeight" Value="47" />
+        <Setter Property="MinHeight" Value="40" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="CornerRadius" Value="{StaticResource FaRadiusField}" />
     </Style>
     <Style TargetType="ComboBox">
-        <Setter Property="MinHeight" Value="47" />
+        <Setter Property="MinHeight" Value="40" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontFamily" Value="{StaticResource FaFontText}" />
         <Setter Property="CornerRadius" Value="{StaticResource FaRadiusField}" />
@@ -339,7 +357,7 @@
         <Setter Property="fa:MicroFx.Dropdown" Value="True" />
     </Style>
     <Style TargetType="CalendarDatePicker">
-        <Setter Property="MinHeight" Value="47" />
+        <Setter Property="MinHeight" Value="40" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="CornerRadius" Value="{StaticResource FaRadiusField}" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -395,13 +413,13 @@
                                         <DoubleAnimationUsingKeyFrames Storyboard.TargetName="KnobTranslateTransform" Storyboard.TargetProperty="X"><SplineDoubleKeyFrame KeyTime="0:0:0.24" Value="22" KeySpline="0.22,1 0.36,1" /></DoubleAnimationUsingKeyFrames>
                                         <DoubleAnimationUsingKeyFrames Storyboard.TargetName="KnobScale" Storyboard.TargetProperty="ScaleX"><SplineDoubleKeyFrame KeyTime="0:0:0.09" Value="1.4" KeySpline="0.22,1 0.36,1" /><SplineDoubleKeyFrame KeyTime="0:0:0.28" Value="1" KeySpline="0.22,1 0.36,1" /></DoubleAnimationUsingKeyFrames><DoubleAnimationUsingKeyFrames Storyboard.TargetName="KnobScale" Storyboard.TargetProperty="ScaleY"><SplineDoubleKeyFrame KeyTime="0:0:0.09" Value="0.86" KeySpline="0.22,1 0.36,1" /><SplineDoubleKeyFrame KeyTime="0:0:0.28" Value="1" KeySpline="0.22,1 0.36,1" /></DoubleAnimationUsingKeyFrames>
                                         <DoubleAnimationUsingKeyFrames Storyboard.TargetName="TrackOn" Storyboard.TargetProperty="Opacity"><SplineDoubleKeyFrame KeyTime="0:0:0.24" Value="1" KeySpline="0.22,1 0.36,1" /></DoubleAnimationUsingKeyFrames>
-                                        <ColorAnimationUsingKeyFrames Storyboard.TargetName="KnobFill" Storyboard.TargetProperty="Color"><SplineColorKeyFrame KeyTime="0:0:0.24" Value="#101116" KeySpline="0.22,1 0.36,1" /></ColorAnimationUsingKeyFrames>
+                                        <ColorAnimationUsingKeyFrames Storyboard.TargetName="KnobFill" Storyboard.TargetProperty="Color"><SplineColorKeyFrame KeyTime="0:0:0.24" Value="#0C0D11" KeySpline="0.22,1 0.36,1" /></ColorAnimationUsingKeyFrames>
                                     </Storyboard></VisualTransition>
                                     <VisualTransition To="Off"><Storyboard>
                                         <DoubleAnimationUsingKeyFrames Storyboard.TargetName="KnobTranslateTransform" Storyboard.TargetProperty="X"><SplineDoubleKeyFrame KeyTime="0:0:0.24" Value="0" KeySpline="0.22,1 0.36,1" /></DoubleAnimationUsingKeyFrames>
                                         <DoubleAnimationUsingKeyFrames Storyboard.TargetName="KnobScale" Storyboard.TargetProperty="ScaleX"><SplineDoubleKeyFrame KeyTime="0:0:0.09" Value="1.4" KeySpline="0.22,1 0.36,1" /><SplineDoubleKeyFrame KeyTime="0:0:0.28" Value="1" KeySpline="0.22,1 0.36,1" /></DoubleAnimationUsingKeyFrames><DoubleAnimationUsingKeyFrames Storyboard.TargetName="KnobScale" Storyboard.TargetProperty="ScaleY"><SplineDoubleKeyFrame KeyTime="0:0:0.09" Value="0.86" KeySpline="0.22,1 0.36,1" /><SplineDoubleKeyFrame KeyTime="0:0:0.28" Value="1" KeySpline="0.22,1 0.36,1" /></DoubleAnimationUsingKeyFrames>
                                         <DoubleAnimationUsingKeyFrames Storyboard.TargetName="TrackOn" Storyboard.TargetProperty="Opacity"><SplineDoubleKeyFrame KeyTime="0:0:0.24" Value="0" KeySpline="0.22,1 0.36,1" /></DoubleAnimationUsingKeyFrames>
-                                        <ColorAnimationUsingKeyFrames Storyboard.TargetName="KnobFill" Storyboard.TargetProperty="Color"><SplineColorKeyFrame KeyTime="0:0:0.24" Value="#B1ABB8" KeySpline="0.22,1 0.36,1" /></ColorAnimationUsingKeyFrames>
+                                        <ColorAnimationUsingKeyFrames Storyboard.TargetName="KnobFill" Storyboard.TargetProperty="Color"><SplineColorKeyFrame KeyTime="0:0:0.24" Value="#A0A2AE" KeySpline="0.22,1 0.36,1" /></ColorAnimationUsingKeyFrames>
                                     </Storyboard></VisualTransition>
                                 </VisualStateGroup.Transitions>
                                 <VisualState x:Name="Dragging" />
@@ -410,7 +428,7 @@
                                     <Storyboard>
                                         <DoubleAnimation Storyboard.TargetName="KnobTranslateTransform" Storyboard.TargetProperty="X" To="22" Duration="0" />
                                         <DoubleAnimation Storyboard.TargetName="TrackOn" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
-                                        <ColorAnimation Storyboard.TargetName="KnobFill" Storyboard.TargetProperty="Color" To="#101116" Duration="0" />
+                                        <ColorAnimation Storyboard.TargetName="KnobFill" Storyboard.TargetProperty="Color" To="#0C0D11" Duration="0" />
                                     </Storyboard>
                                 </VisualState>
                             </VisualStateGroup>
@@ -426,7 +444,7 @@
                         </VisualStateManager.VisualStateGroups>
                         <Grid x:Name="SwitchArea" Width="48" Height="26" HorizontalAlignment="Left">
                             <Rectangle x:Name="FocusRing" Margin="-3" RadiusX="16" RadiusY="16" Stroke="#F34E9C" StrokeThickness="1.5" Opacity="0" />
-                            <Rectangle x:Name="TrackOff" RadiusX="13" RadiusY="13" Fill="#101116" Stroke="#3D3B46" StrokeThickness="1" />
+                            <Rectangle x:Name="TrackOff" RadiusX="13" RadiusY="13" Fill="#0C0D11" Stroke="#2B2D35" StrokeThickness="1" />
                             <Rectangle x:Name="TrackOn" RadiusX="13" RadiusY="13" Fill="#F34E9C" Opacity="0" />
                             <Grid x:Name="SwitchKnobBounds" Margin="3">
                                 <Grid x:Name="SwitchKnob" Width="20" Height="20" HorizontalAlignment="Left" RenderTransformOrigin="0.5,0.5">
@@ -438,7 +456,7 @@
                                     </Grid.RenderTransform>
                                     <Ellipse>
                                         <Ellipse.Fill>
-                                            <SolidColorBrush x:Name="KnobFill" Color="#B1ABB8" />
+                                            <SolidColorBrush x:Name="KnobFill" Color="#A0A2AE" />
                                         </Ellipse.Fill>
                                     </Ellipse>
                                 </Grid>
@@ -460,14 +478,14 @@
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="MinHeight" Value="0" />
-        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="CornerRadius" Value="8" />
     </Style>
 
     <Style TargetType="ContentDialog" BasedOn="{StaticResource DefaultContentDialogStyle}">
         <Setter Property="Background" Value="{StaticResource FaSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource FaLineBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource FaEdgeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="24" />
+        <Setter Property="CornerRadius" Value="12" />
         <Setter Property="RequestedTheme" Value="Dark" />
         <Setter Property="PrimaryButtonStyle" Value="{StaticResource FaPrimaryButton}" />
         <Setter Property="SecondaryButtonStyle" Value="{StaticResource FaRaisedButton}" />
@@ -476,7 +494,7 @@
     <!-- Designed modals (Modal/*.png): the DialogFrame control draws header, body and footer itself. -->
     <Style x:Key="FaDesignedDialogStyle" TargetType="ContentDialog" BasedOn="{StaticResource DefaultContentDialogStyle}">
         <Setter Property="Background" Value="{StaticResource FaSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource FaLineBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource FaEdgeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource FaRadiusDialog}" />
         <Setter Property="RequestedTheme" Value="Dark" />

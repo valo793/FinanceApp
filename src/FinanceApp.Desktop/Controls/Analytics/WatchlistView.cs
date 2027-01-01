@@ -63,7 +63,7 @@ public sealed partial class WatchlistView : AnalyticsView
             Parts.Text("01  Confirmar série, liquidez e volatilidade", "FaBodyText", 14.5),
             Parts.Text("02  Ler tendência, médias e fundamentos", "FaBodyText", 14.5),
             Parts.Text("03  Relacionar o risco ao prazo da meta", "FaBodyText", 14.5),
-            Parts.Text("SEM DADOS SUFICIENTES: NÃO RANQUEAR.", "FaMicroText"));
+            Parts.Text("SEM DADOS SUFICIENTES: NÃO RANQUEAR.", "FaTickText"));
         return
         [
             [Widget("kpi.followed", _followed), Widget("kpi.useful", _useful), Widget("kpi.alerts", _alerts), Widget("kpi.short", _short)],

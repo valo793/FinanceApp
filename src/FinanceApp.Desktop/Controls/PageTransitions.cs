@@ -71,7 +71,7 @@ public static class PageTransitions
 
     private static readonly Color Pink = Color.FromArgb(0xFF, 0xF3, 0x4F, 0x99);
     private static readonly Color PinkDeep = Color.FromArgb(0xFF, 0xCE, 0x31, 0x77);
-    private static readonly Color Ink = Color.FromArgb(0xFF, 0x0D, 0x0F, 0x14);
+    private static readonly Color Ink = Color.FromArgb(0xFF, 0x0C, 0x0D, 0x11);
     private static readonly Color Tile = Color.FromArgb(0xFF, 0x11, 0x12, 0x19);
     private static readonly Color Paper = Color.FromArgb(0xFF, 0xF6, 0xF3, 0xEE);
 

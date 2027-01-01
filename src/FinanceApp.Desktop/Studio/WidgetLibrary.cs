@@ -69,7 +69,7 @@ internal sealed partial class WidgetLibrary : Grid
             var row = new Button
             {
                 Style = Parts.Style("FaButtonBase"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Background = Parts.Brush(on ? "FaDarkBrush" : "FaTransparentBrush"), Padding = new Thickness(12, 7, 12, 7), MinHeight = 0, CornerRadius = new CornerRadius(10),
+                Background = Parts.Brush(on ? "FaDarkBrush" : "FaTransparentBrush"), Padding = new Thickness(12, 7, 12, 7), MinHeight = 0, CornerRadius = new CornerRadius(8),
                 Content = Parts.Columns(8, (1, Parts.Text(category, "FaLabelText", 13.5, on ? "FaSoftBrush" : "FaInkBrush")), (0, Parts.Text(count.ToString(), "FaLabelText", 12)))
             };
             AutomationProperties.SetName(row, $"{category}, {count} widgets");
@@ -111,13 +111,13 @@ internal sealed partial class WidgetLibrary : Grid
         description.MaxLines = 2;
         description.TextTrimming = TextTrimming.CharacterEllipsis;
         description.Height = 34;
-        var meta = Parts.Text($"{where} · {kind.DefaultW}×{kind.DefaultH}", "FaMicroText", 11, "FaMutedBrush");
+        var meta = Parts.Text($"{where} · {kind.DefaultW}×{kind.DefaultH}", "FaTickText", 11, "FaMutedBrush");
         meta.TextTrimming = TextTrimming.CharacterEllipsis;
         var action = restores ? "Restaurar" : onLayout ? "Adicionar outro" : "Adicionar";
         var add = new Button
         {
             Content = action, Style = Parts.Style(restores ? "FaPrimaryButton" : "FaRaisedButton"), MinHeight = 28, Height = 28, Padding = new Thickness(12, 0, 12, 0),
-            CornerRadius = new CornerRadius(9), FontSize = 12.5, HorizontalAlignment = HorizontalAlignment.Left
+            CornerRadius = new CornerRadius(7), FontSize = 12.5, HorizontalAlignment = HorizontalAlignment.Left
         };
         AutomationProperties.SetName(add, $"{action} {kind.Name}");
         ToolTipService.SetToolTip(add, restores ? "Volta o card original da tela ao layout" :
@@ -128,7 +128,7 @@ internal sealed partial class WidgetLibrary : Grid
         if (kind.Source is not null && kind.Source != _host.Screen)
             preview.Children.Add(new Border
             {
-                Background = Parts.Brush("FaRaisedBrush"), CornerRadius = new CornerRadius(7), Padding = new Thickness(7, 2, 7, 3), Margin = new Thickness(6),
+                Background = Parts.Brush("FaRaisedBrush"), CornerRadius = new CornerRadius(5), Padding = new Thickness(7, 2, 7, 3), Margin = new Thickness(6),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
                 Child = Parts.Text($"De {Screens.Name(kind.Source)}", "FaMicroText", 10.5, "FaInkBrush")
             });
@@ -136,7 +136,7 @@ internal sealed partial class WidgetLibrary : Grid
         var card = new Border
         {
             Background = Parts.Brush("FaSurfaceBrush"), BorderBrush = Parts.Brush(restores ? "FaPinkBrush" : "FaLineBrush"), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(14), Padding = new Thickness(12), Margin = new Thickness(0, 0, 10, 10), Child = stack
+            CornerRadius = new CornerRadius(10), Padding = new Thickness(12), Margin = new Thickness(0, 0, 10, 10), Child = stack
         };
         ToolTipService.SetToolTip(card, $"{kind.Name}\n{kind.Description}\nCategoria: {kind.Category}\nTamanho recomendado: {kind.DefaultW} colunas × {kind.DefaultH * StudioGrid.RowUnit} px; mínimo {kind.MinW}×{kind.MinH}");
         return card;
@@ -188,6 +188,6 @@ internal sealed partial class WidgetLibrary : Grid
                 else for (var i = 0; i < 3; i++) Bar(8, 10 + i * 13, w - 30 - i * 40, 5, ink);
                 break;
         }
-        return new Border { Background = Parts.Brush("FaBgBrush"), CornerRadius = new CornerRadius(10), Padding = new Thickness(0, 4, 0, 4), Child = canvas };
+        return new Border { Background = Parts.Brush("FaBgBrush"), CornerRadius = new CornerRadius(8), Padding = new Thickness(0, 4, 0, 4), Child = canvas };
     }
 }

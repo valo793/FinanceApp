@@ -17,18 +17,21 @@ namespace FinanceApp.Desktop.Studio;
 internal sealed class StudioOverlay
 {
     private readonly StudioCanvas _canvas;
-    private readonly Path _dots = new() { Fill = Parts.Brush("FaLineBrush"), IsHitTestVisible = false };
+    private readonly FrameworkElement _area;
+    private readonly Path _dots = new() { Fill = Parts.Brush("FaGridDotBrush"), IsHitTestVisible = false };
     private readonly Border _drop = new()
     {
-        CornerRadius = new CornerRadius(22), BorderThickness = new Thickness(1.5), BorderBrush = Parts.Brush("FaPinkBrush"),
+        CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1.5), BorderBrush = Parts.Brush("FaPinkBrush"),
         Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x1C, 0xF2, 0x5C, 0x9B)), Visibility = Visibility.Collapsed, IsHitTestVisible = false
     };
     private readonly List<Line> _guides = [];
     private bool _gridShown;
 
-    public StudioOverlay(StudioCanvas canvas)
+    /// <param name="area">The whole workspace: the grid covers it, also where there are no widgets.</param>
+    public StudioOverlay(StudioCanvas canvas, FrameworkElement area)
     {
         _canvas = canvas;
+        _area = area;
         Back.Children.Add(_dots);
         Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(_dots).Opacity = 0;
         Front.Children.Add(_drop);
@@ -56,11 +59,14 @@ internal sealed class StudioOverlay
         StudioMotion.After(Motion.AnimationsEnabled ? 900 : 400, () => { if (_gridShown) StudioMotion.FadeTo(_dots, .9f, MotionTokens.Short); });
     }
 
+    /// <summary>The workspace changed size.</summary>
+    public void Redraw() { if (_gridShown) DrawDots(); }
+
     /// <summary>One dot at every snap step (at least every two columns and rows), in a single shape: the grid shows where widgets land.</summary>
     private void DrawDots()
     {
         var width = _canvas.ActualWidth;
-        var height = Math.Max(_canvas.ActualHeight, 200) + 64;
+        var height = Math.Max(_canvas.ActualHeight, _area.ActualHeight);
         if (width <= 0) return;
         var group = new GeometryGroup();
         var pitch = _canvas.ColumnPitch;

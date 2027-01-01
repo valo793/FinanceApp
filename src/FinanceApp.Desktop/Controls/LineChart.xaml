@@ -35,10 +35,10 @@
             <!-- Tooltip Overlay -->
             <Border x:Name="TooltipBorder" 
                     Background="{StaticResource BgElevatedBrush}" 
-                    BorderBrush="{StaticResource BorderSubtleBrush}" 
+                    BorderBrush="{StaticResource FaEdgeBrush}" 
                     BorderThickness="1" 
                     Padding="10,6" 
-                    CornerRadius="6" 
+                    CornerRadius="5" 
                     Visibility="Collapsed" 
                     Canvas.ZIndex="10">
                 <StackPanel>

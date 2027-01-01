@@ -4,7 +4,7 @@ using FinanceApp.Contracts.Accounts;
 namespace FinanceApp.Desktop.Services;
 
 /// <summary>
-/// The consolidated balance of the Contas screen (FI16, SIM-17): reais are added up, and each other currency is kept
+/// The consolidated balance of the wallet in Movimentos (FI16, SIM-17): reais are added up, and each other currency is kept
 /// apart, never added to reais as if it were the same money. No WinUI dependencies: the unit tests compile this file.
 /// </summary>
 public static class AccountTotals

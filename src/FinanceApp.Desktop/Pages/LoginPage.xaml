@@ -28,7 +28,7 @@
                                Foreground="{StaticResource FaInkBrush}" VerticalAlignment="Center" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="16">
                         <TextBlock x:Name="SwitchPrompt" Text="Ainda não tem conta?" FontSize="16" Foreground="{StaticResource FaMutedBrush}" VerticalAlignment="Center" />
-                        <Button x:Name="SwitchButton" Content="Criar conta" Style="{StaticResource FaRaisedButton}" Height="46" Padding="20,0"
+                        <Button x:Name="SwitchButton" Content="Criar conta" Style="{StaticResource FaRaisedButton}" Height="38" Padding="20,0"
                                     Click="SwitchMode_Click" />
                 </StackPanel>
             </Grid>
@@ -37,7 +37,7 @@
                 <ScrollViewer Grid.Row="1" HorizontalAlignment="Center" Width="471" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
                     <!-- 4 px each side: room for the 3 px focus halo (ScrollViewer clips its content). -->
                     <StackPanel x:Name="Form" VerticalAlignment="Center" Spacing="0" Padding="4,8">
-                        <TextBlock x:Name="FormEyebrow" Text="BEM-VINDO DE VOLTA" Style="{StaticResource FaEyebrowText}" FontSize="11" CharacterSpacing="10" />
+                        <TextBlock x:Name="FormEyebrow" Text="BEM-VINDO DE VOLTA" Style="{StaticResource FaEyebrowText}" FontSize="11" FontFamily="{StaticResource FaFontMono}" CharacterSpacing="10" />
                         <TextBlock x:Name="FormTitle" Text="Seu espaço espera." Margin="0,13,0,0" FontFamily="{StaticResource FaFontDisplay}" FontSize="40"
                                    CharacterSpacing="-6" Foreground="{StaticResource FaInkBrush}" TextWrapping="Wrap" />
                         <TextBlock Text="Gestão pessoal, com uma visão completa." Margin="0,14,0,0" FontSize="16" Foreground="{StaticResource FaMutedBrush}" />
@@ -71,7 +71,7 @@
                                   Checked="Terms_Changed" Unchecked="Terms_Changed" />
 
                         <Button x:Name="SubmitButton" Margin="0,16,0,0" Content="Entrar" Style="{StaticResource FaPrimaryButton}"
-                                HorizontalAlignment="Stretch" Height="46" CornerRadius="16" Click="Submit_Click" />
+                                HorizontalAlignment="Stretch" Height="38" CornerRadius="10" Click="Submit_Click" />
 
                         <ProgressBar x:Name="Busy" Margin="0,12,0,0" IsIndeterminate="True" Foreground="{StaticResource FaPinkBrush}"
                                      Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
@@ -92,7 +92,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock x:Name="ArtEyebrow" Text="01 / FINANÇAS, EM PERSPECTIVA" FontSize="11" CharacterSpacing="10"
+                    <TextBlock x:Name="ArtEyebrow" Text="01 / FINANÇAS, EM PERSPECTIVA" FontSize="11" FontFamily="{StaticResource FaFontMono}" CharacterSpacing="10"
                                Foreground="{StaticResource FaOnPaperBrush}" />
                     <!-- One TextBlock per line: the Editorial Type Wipe masks each line on its own (MotionFx.TypeWipe). -->
                     <StackPanel x:Name="ArtHeadline" Grid.Row="1" Margin="0,22,0,0">

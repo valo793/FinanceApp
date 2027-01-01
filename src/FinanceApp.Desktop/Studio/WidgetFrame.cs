@@ -36,16 +36,16 @@ internal sealed partial class WidgetFrame : Grid
         Children.Add(_shadow);
         Children.Add(content);
 
-        _outline = new Border { CornerRadius = new CornerRadius(22), BorderThickness = new Thickness(1.5), IsHitTestVisible = false };
+        _outline = new Border { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1.5), IsHitTestVisible = false };
         _tagText = new TextBlock { Style = Parts.Style("FaMicroText"), Foreground = Parts.Brush("FaBgBrush"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
         _tag = new Border
         {
-            Background = Parts.Brush("FaPinkBrush"), CornerRadius = new CornerRadius(7), Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(14, -11, 0, 0),
+            Background = Parts.Brush("FaPinkBrush"), CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(14, -11, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = _tagText, IsHitTestVisible = false, Visibility = Visibility.Collapsed
         };
         _hiddenNote = new Border
         {
-            Background = Parts.Brush("FaSmokeBrush"), CornerRadius = new CornerRadius(22), IsHitTestVisible = false, Visibility = Visibility.Collapsed,
+            Background = Parts.Brush("FaSmokeBrush"), CornerRadius = new CornerRadius(12), IsHitTestVisible = false, Visibility = Visibility.Collapsed,
             Child = Parts.Stack(4, Parts.Text("OCULTO", "FaEyebrowText", 13, "FaInkBrush"), Parts.Text("Some quando o dashboard for travado", "FaLabelText", 12))
         };
         Surface = new MoveSurface();

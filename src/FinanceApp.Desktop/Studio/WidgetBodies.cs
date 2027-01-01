@@ -39,7 +39,7 @@ internal sealed partial class TextWidget : Grid
         {
             Card = new Border
             {
-                Padding = role == Role.Title ? new Thickness(4, 6, 4, 6) : new Thickness(20, 18, 20, 18), CornerRadius = new CornerRadius(22),
+                Padding = role == Role.Title ? new Thickness(4, 6, 4, 6) : new Thickness(20, 18, 20, 18), CornerRadius = new CornerRadius(12),
                 Background = role == Role.Note ? Parts.Brush("FaSurfaceBrush") : Parts.Brush("FaTransparentBrush"), Child = Text
             };
             Children.Add(Card);

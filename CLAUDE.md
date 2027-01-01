@@ -3,6 +3,9 @@
 ## Desktop UI (WinUI 3, .NET 10, WindowsAppSDK 1.8)
 
 - **The Figma in `docs/design/figma/` is the spec** (PNG exports at 2×: 2880×1800 → 1440×900 DIP). Code is the functional reference only. No SVG exports exist.
+- **Visual language (31/12/2026, the owner's request, wins over the Figma on these points):** same family as the owner's AI Lab. Near-black background, radii of 6–12 (dialog and dock 16), 38 px buttons, SemiBold headings, Cascadia Mono for short technical labels only. Layout and content still follow the Figma.
+  - Card and field borders use `FaEdgeBrush`: a slightly lighter tone of the surface, brighter at the top. Never a white or ink border.
+  - `FaEyebrowText` and `FaTickText` are mono; `FaMicroText` is running text. Do not put sentences in mono.
 - Progress and known divergences: `docs/design/progress.md`, `docs/design/divergence-matrix.md`. Before/after captures: `docs/design/validation/`.
 - Do not change API contracts, backend, DB, auth or financial rules as part of visual work. ViewModel changes only for presentation.
 
@@ -41,11 +44,20 @@ dotnet publish .\src\FinanceApp.Desktop\FinanceApp.Desktop.csproj -c Release -r 
 - `AssetChart` is the monthly chart of every asset detail. It draws market quotes or the return of an indexed asset, never the `candlesticks` answer of an asset without a ticker (the API interpolates it). With an API older than the conversion of `XXX-BRL` crypto, it does that conversion itself.
 - With an API that lacks `/analytics`, the views show an error card and the Watchlist falls back to the plain list. Keep that working.
 
+### Movimentos (accounts and entries)
+
+- `TransactionsPage` holds both; there is no accounts page. Account dialogs live in `Pages/AccountActions.cs`, the overlapping cards in `Controls/CardFan.cs`, the daily bars in `Controls/FlowStrip.cs`.
+- The page is a grouped `ListView` with everything else in its header, so it scrolls whole and the rows stay virtualised (`ShellLayout` handles that shape). `scroll:` finds the list by its name.
+- Totals of all accounts come from the server. With an account selected they are the sum of its confirmed entries (`EntryFigures.FlowOf`), in its currency: the API has no figure per account.
+- After writing an entry, reload the accounts too: their balances are on the same screen.
+- Probes: `probe:card:<index>` selects a card (`-1` clears), `probe:month:all|yyyy-MM`.
+
 ### Dashboard Studio (customizable dashboards)
 
 - Code in `Studio/` (host split in `StudioHost.*.cs`), pure model in `Studio/Model/` (grid engine, history, catalog, styles, JSON), tested in `tests/FinanceApp.UnitTests/Studio/`. Evidence per stage in `docs/design/validation/studio/ds01…ds05`.
 - Widget kind ids (`WidgetCatalog`) and style keys (`PropertySchema`) are stored in users' layout files: never rename one. Layout files are versioned (`LayoutJson`, format `financeapp.dashboard-studio`), hold no figures or credentials, and live in `%LOCALAPPDATA%\FinanceApp\studio\<hash of the JWT sub>\<screen>.json`.
 - Styling goes through `StyleApplier`, which stores each element's original value (attached property) so undo restores it. Appearance changes never fetch; a widget's own data filters (`data.*`, `data.scope=local`) do.
+- While editing, `EditingFocus` hides what cannot be edited (header, tabs, filters, month cards, dock) and `StudioHost.Fit` makes the dotted grid and the property panel end at the same line. A page that hosts a studio passes its non-editable elements to `EditingFocus`. The bar's exit button reads "Concluir" when clean and "Cancelar" when there are changes.
 - Probe commands: `probe:studio:<cmd>` (see `StudioHost.Probe.cs`). '#' starts a comment in the probe file: pass colours as bare hex, and select duplicates (`kind#2`) through commands that act on the selection. `closewindow:` in the capture script closes the window through UIA.
 
 ### Visual validation
@@ -71,7 +83,7 @@ dotnet publish .\src\FinanceApp.Desktop\FinanceApp.Desktop.csproj -c Release -r 
 - Effects that mirror the COMPOSE HTML live in `Controls/MotionFx.cs` (decode, scramble, type wipe, curtain, track, shared highlight, skeleton…), `PointerFx.cs` (spotlight, tilt) and `SuccessMark.cs`; per-item status in `docs/motion/audit.md`. Use a dispatcher timer, not `CompositionTarget.Rendering`, for per-frame code that must finish (the render tick pauses while the window is occluded).
 - Dock page transitions: `Controls/PageTransitions.cs` (catalogue, default Diagonal Wipe; chosen in Configurações › Aparência, stored in `%LOCALAPPDATA%\FinanceApp\transition.txt`). Probe: `probe:go:<Kind>:<tag>`.
 - Micro-interactions live in `Controls/MicroFx.cs`: `fa:MicroFx.Hover="Fill|Underline|Border|Icon"`, `FieldTrace`, `DrawCheck`, `Dropdown`, `TooltipReveal` (set in the `Fa*` styles), dock magnification, Soft Dissolve (dock navigation), Palette Dissolve (privacy), `RollText`, FLIP. Toasts stack (max 3) in `InfoBarService`. Don't animate `UIElement.Rotation`/facades on template parts that you also touch via `GetElementVisual` (native crash); the ComboBox chevron uses its own glyph with a `RotateTransform`.
-- Dynamic evidence: `burst:name:count[:ms]` (~12–20 ms/frame + 8-frame strip). Pointer effects are validated with `probe:sweep[:name]` / `probe:leave` / `probe:magnet:<text>` (DEBUG-only `MotionProbe`, no OS input); also `probe:curtain`, `probe:login-success`, `probe:toast-success`, `probe:skeleton`, `hover:`/`unhover:`, `field:`, `open:`/`close:` (ComboBox; UIA Expand is refused when the window is not foreground), `switch:`, `tooltip:`, `dock`, `privacy`, `toast-stack`, `savesync`, `roll`, `shuffle`. Leave a `wait:` between two probe steps (the probe file is locked briefly). Bursts include popup windows.
+- Dynamic evidence: `burst:name:count[:ms]` (~12–20 ms/frame + 8-frame strip). Pointer effects are validated with `probe:sweep[:name]` / `probe:leave` / `probe:magnet:<text>` (DEBUG-only `MotionProbe`, no OS input); also `probe:curtain`, `probe:login-success`, `probe:toast-success`, `probe:skeleton`, `hover:`/`unhover:`, `field:`, `open:`/`close:` (ComboBox; UIA Expand is refused when the window is not foreground), `switch:`, `tooltip:`, `dock`, `privacy`, `toast-stack`, `savesync`, `roll`. Leave a `wait:` between two probe steps (the probe file is locked briefly). Bursts include popup windows.
 - Dialog morph (`Controls/DialogMorph.cs`) animates the `DialogFrame`, never the ContentDialog template parts: taking the Composition visual of `BackgroundElement` breaks pointer hit-testing in the dialog (UIA Invoke still works, so captures miss it). After motion changes in dialogs run `probe:hittest` and check `%LOCALAPPDATA%\FinanceApp\Logs\probe-hittest.txt`. For the morph in captures use `focus:<button>` then `invoke:<button>`.
 - Capture steps also include `select:Name` (ComboBox items via SelectionItemPattern). A capture run that throws leaves its app instance open: stop it by its process id.
 - Repository files are CRLF; when scripting replacements, normalise line endings or use the Edit tool.

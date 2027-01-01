@@ -16,16 +16,16 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Spacing="0">
-                <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="12" CharacterSpacing="0" Text="01 / PRÉVIA DO CARTÃO" />
+                <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="12" FontFamily="{StaticResource FaFontMono}" CharacterSpacing="0" Text="01 / PRÉVIA DO CARTÃO" />
                 <fa:AccountCard x:Name="Preview" Margin="0,24,0,0" Height="250" Title="Minha conta" Balance="R$ 0,00"
                                 TypeLabel="Conta corrente" Meta="BRL · Ativa" />
-                <Button x:Name="ReplaceButton" Margin="0,20,0,0" Height="46" Padding="20,0" Style="{StaticResource FaRaisedButton}"
+                <Button x:Name="ReplaceButton" Margin="0,20,0,0" Height="38" Padding="20,0" Style="{StaticResource FaRaisedButton}"
                         Content="Substituir logo ou imagem" Flyout="{x:Bind ArtMenu}" />
                 <TextBlock Margin="0,26,0,0" Style="{StaticResource FaMutedText}" FontSize="14" Text="Imagem do cartão · opcional" />
             </StackPanel>
 
             <StackPanel Grid.Column="1" Spacing="0">
-                <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="12" CharacterSpacing="0" Text="02 / DADOS DA CONTA" />
+                <TextBlock Style="{StaticResource FaEyebrowText}" FontSize="12" FontFamily="{StaticResource FaFontMono}" CharacterSpacing="0" Text="02 / DADOS DA CONTA" />
 
                 <TextBlock Margin="0,22,0,8" Style="{StaticResource FaLabelText}" FontSize="14" Text="Nome da conta *" />
                 <TextBox x:Name="NameInput" PlaceholderText="Ex.: Banco do Brasil" AutomationProperties.Name="Nome da conta" TextChanged="Input_Changed" />
@@ -60,8 +60,8 @@
                 </Grid>
 
                 <TextBlock Margin="0,20,0,8" Style="{StaticResource FaLabelText}" FontSize="14" Text="Identidade visual" />
-                <Button x:Name="IdentityField" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="47" Padding="16,0"
-                        Background="{StaticResource FaBgBrush}" BorderBrush="{StaticResource FaLineBrush}" BorderThickness="1" CornerRadius="14"
+                <Button x:Name="IdentityField" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="38" Padding="16,0"
+                        Background="{StaticResource FaBgBrush}" BorderBrush="{StaticResource FaEdgeBrush}" BorderThickness="1" CornerRadius="10"
                         Flyout="{x:Bind ArtMenu}" AutomationProperties.Name="Identidade visual">
                     <TextBlock x:Name="IdentityText" Text="Adicionar logo ou imagem do cartão" FontSize="15" Foreground="{StaticResource FaInkBrush}" />
                 </Button>

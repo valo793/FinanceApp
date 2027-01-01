@@ -11,7 +11,7 @@ namespace FinanceApp.Desktop.Controls;
 
 /// <summary>
 /// Tab strip whose selected tab is one outline with the panel below it: the fillets melt into the panel's top edge.
-/// The panel needs a 22 px corner and a 1 px border; the strip overlaps it by 1 px.
+/// The panel needs a 12 px corner and a 1 px border; the strip overlaps it by 1 px.
 /// Both must be children of the same Grid: the strip's z-index only lifts it above its siblings.
 /// </summary>
 public sealed partial class OrganicTabs : Grid
@@ -19,7 +19,7 @@ public sealed partial class OrganicTabs : Grid
     // The panel's top stroke is centred 0.5 px above the strip's bottom, so the outline's baseline sits there; the
     // fill reaches the bottom to cover the stroke under the tab. 3 px of headroom keep the tab's own top stroke
     // inside the strip. Inset - Fillet puts the first fillet past the panel's corner, on a straight edge.
-    private const double TabWidth = 210, NarrowTabWidth = 176, Gap = 8, Inset = 34, Radius = 16, Fillet = 12, StripHeight = 55, TabHeight = 52;
+    private const double TabWidth = 178, NarrowTabWidth = 160, Gap = 8, Inset = 24, Radius = 10, Fillet = 8, StripHeight = 47, TabHeight = 44;
 
     private readonly Path _fill = Shape(), _outline = Shape();
     private readonly TranslateTransform _fillShift = new(), _outlineShift = new();
@@ -35,7 +35,7 @@ public sealed partial class OrganicTabs : Grid
         Canvas.SetZIndex(this, 1);
         _fill.Fill = Brush("FaSurfaceBrush");
         _fill.RenderTransform = _fillShift;
-        _outline.Stroke = Brush("FaLineBrush");
+        _outline.Stroke = Brush("FaEdgeTopBrush");
         _outline.RenderTransform = _outlineShift;
         Children.Add(_fill);
         Children.Add(_outline);
@@ -68,9 +68,9 @@ public sealed partial class OrganicTabs : Grid
         foreach (var (label, icon) in tabs)
         {
             var index = _tabs.Count;
-            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
-            content.Children.Add(new LineIcon { Kind = icon, Width = 20, Height = 20 });
-            content.Children.Add(new TextBlock { Text = label, FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            content.Children.Add(new LineIcon { Kind = icon, Width = 17, Height = 17 });
+            content.Children.Add(new TextBlock { Text = label, FontSize = 14.5, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
             var tab = new Button
             {
                 Width = _tabWidth, Height = TabHeight, MinHeight = 0, CornerRadius = new CornerRadius(Radius, Radius, 0, 0),

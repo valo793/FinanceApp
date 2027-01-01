@@ -71,7 +71,7 @@ internal static class Parts
         heading.TextWrapping = TextWrapping.Wrap;
         return new Border
         {
-            Background = Brush("FaRaisedBrush"), CornerRadius = new CornerRadius(14), Padding = new Thickness(14, 11, 14, 13),
+            Background = Brush("FaRaisedBrush"), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 11, 14, 13),
             Child = Stack(5, heading, Text(AnalyticsText.Prose(text), "FaBodyText", 14))
         };
     }
@@ -136,7 +136,7 @@ internal sealed class KpiCard
         var paper = cardStyle == "FaPaperCard";
         _title = Parts.Text("", "FaEyebrowText", 11, paper ? "FaOnPaperBrush" : cardStyle == "FaPlumCard" ? "FaSoftBrush" : "FaMutedBrush");
         _title.TextTrimming = TextTrimming.CharacterEllipsis;
-        _value = Parts.Text(AnalyticsText.Missing, "FaNumberText", 32, paper ? "FaOnPaperBrush" : null);
+        _value = Parts.Text(AnalyticsText.Missing, "FaNumberText", 28, paper ? "FaOnPaperBrush" : null);
         _caption = Parts.Text("", "FaLabelText", 13, paper ? "FaOnPaperBrush" : null);
         _caption.TextTrimming = TextTrimming.CharacterEllipsis;
         var heading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
@@ -232,7 +232,7 @@ internal sealed class SectionCard
 
     public SectionCard(string title, string subtitle = "", UIElement? body = null, double height = 0)
     {
-        _title = Parts.Text(title, "FaSectionText", 21);
+        _title = Parts.Text(title, "FaSectionText", 17);
         _subtitle = Parts.Text(subtitle, "FaLabelText", 12.5);
         _subtitle.TextTrimming = TextTrimming.CharacterEllipsis;
         var layout = Layout = new Grid { RowSpacing = 11 };
@@ -289,7 +289,13 @@ internal sealed class DataTable
     public DataTable(params (string Header, double Stars)[] columns)
     {
         _stars = columns.Select(x => x.Stars).ToArray();
-        Header = Cells(columns.Select(x => (UIElement)Parts.Text(x.Header, "FaEyebrowText", 10.5, "FaMutedBrush")));
+        Header = Cells(columns.Select(x =>
+        {
+            var header = Parts.Text(x.Header, "FaEyebrowText", 10, "FaMutedBrush");
+            header.CharacterSpacing = 0;
+            header.TextTrimming = TextTrimming.CharacterEllipsis;
+            return (UIElement)header;
+        }));
         Header.Margin = new Thickness(12, 0, 12, 0);
         Element = Parts.Stack(8, Header, _rows);
         Element.Tag = this;
@@ -310,7 +316,7 @@ internal sealed class DataTable
             row.MinHeight = look.RowHeight ?? 34;
             row.Background = look.Stripes == false ? Parts.Brush("FaTransparentBrush")
                 : index % 2 == 0 ? look.StripeColor ?? Parts.Brush("FaRaisedBrush") : Parts.Brush("FaTransparentBrush");
-            row.BorderBrush = Parts.Brush("FaLineBrush");
+            row.BorderBrush = Parts.Brush("FaEdgeBrush");
             row.BorderThickness = new Thickness(0, 0, 0, look.Separators ? 1 : 0);
             row.Visibility = look.MaxRows is > 0 and var max && index >= max ? Visibility.Collapsed : Visibility.Visible;
             if (row.Content is Grid cells) Columns(cells, look);
@@ -337,7 +343,7 @@ internal sealed class DataTable
     {
         var row = new Button
         {
-            Style = Parts.Style("FaButtonBase"), MinHeight = 34, Padding = new Thickness(12, 0, 12, 0), CornerRadius = new CornerRadius(10), FontWeight = Microsoft.UI.Text.FontWeights.Normal,
+            Style = Parts.Style("FaButtonBase"), MinHeight = 34, Padding = new Thickness(12, 0, 12, 0), CornerRadius = new CornerRadius(8), FontWeight = Microsoft.UI.Text.FontWeights.Normal,
             Background = Parts.Brush(_rows.Children.Count % 2 == 0 ? "FaRaisedBrush" : "FaTransparentBrush"),
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Content = Cells(cells.Select((cell, i) =>

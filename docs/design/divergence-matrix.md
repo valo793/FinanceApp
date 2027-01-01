@@ -17,6 +17,9 @@ Prioridade: **P1** afeta função ou leitura · **P2** visível ao comparar lado
 | 9 | P3 | Rebalanceamento | — (não desenhado) | Diálogo de simulação no padrão DialogFrame; cripto fora das classes-alvo | Lógica existente do ViewModel; nada é registrado. |
 | 10 | P3 | Diálogos | Botão "Fechar" sem foco | Foco inicial em "Cancelar" | Evita tooltip sobre a moldura e Enter confirmando ação destrutiva. |
 | 11 | P3 | 720 px de altura | Layout 1440×900 | Densidade compacta (< 1360 × < 800): títulos e paddings menores, corpo dos diálogos rolável | Evita corte de conteúdo em 1280×720. |
+| 12 | — | Todas | Raios de 16 a 24, bordas brancas translúcidas, títulos grandes | Raios de 6 a 12, bordas em tom mais claro do fundo, títulos menores em SemiBold, rótulos técnicos em Cascadia Mono | Pedido do usuário em 31/12/2026: mesma família visual do AI Lab. |
+| 13 | — | Dashboard e Investimentos, modo de edição | Página inteira visível | Só a barra, a grade e o painel de propriedades | Pedido do usuário em 31/12/2026. |
+| 14 | 04, 05 | Transações e Contas | Duas telas | Uma tela, Movimentos: carteira em camadas, totais e barras por dia no topo, lançamentos agrupados por dia abaixo | Pedido do usuário (31/12/2026) |
 
 ## Problemas pré-existentes mantidos (não alterei regra de negócio)
 

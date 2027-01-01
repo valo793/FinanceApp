@@ -41,7 +41,12 @@ public sealed partial class InvestmentsPage : Page
         Tabs.Requested += SelectTab;
         _watchlist.Menu = id => Find(id) is { } item ? BuildAssetMenu(item) : null;
         _watchlist.Manage = id => { if (Find(id) is { } item) _ = ShowDetailsAsync(item); };
-        foreach (var view in Analytics) TrackHost.Children.Add(view);
+        var focus = new Studio.EditingFocus(Root, Scroller, Header, Tabs, TabNote);
+        foreach (var view in Analytics)
+        {
+            TrackHost.Children.Add(view);
+            view.EditingChanged += focus.Set;
+        }
         ApplyTab(animate: false);
         BuildOrbit();
 
@@ -102,10 +107,10 @@ public sealed partial class InvestmentsPage : Page
     private void ApplyDensity(Windows.Foundation.Size size)
     {
         var compact = size.Width < 1360 || size.Height < 800;
-        Headline.FontSize = compact ? 30 : 40;
+        Headline.FontSize = compact ? 24 : 28;
         Header.Margin = new Thickness(0, 0, 0, compact ? 12 : 20);
         Container.Padding = compact ? new Thickness(20, 12, 20, 14) : new Thickness(24, 18, 24, 20);
-        foreach (var t in new[] { CurrentText, InvestedText, ReturnText }) t.FontSize = compact ? 28 : 36;
+        foreach (var t in new[] { CurrentText, InvestedText, ReturnText }) t.FontSize = compact ? 24 : 28;
         CardsRow.Margin = new Thickness(0, compact ? 10 : 14, 0, 0);
         AssetsHeader.Margin = new Thickness(0, compact ? 10 : 16, 0, compact ? 4 : 8);
         CapitalCard.Padding = AllocationCard.Padding = compact ? new Thickness(18, 10, 18, 10) : new Thickness(20, 14, 20, 14);
@@ -355,8 +360,8 @@ public sealed partial class InvestmentsPage : Page
         var badgeText = new string(ticker.Where(char.IsLetterOrDigit).Take(3).ToArray()).ToUpperInvariant();
         var badge = new Border
         {
-            Width = 36, Height = 36, CornerRadius = new CornerRadius(10), Background = Res("FaRaisedBrush"),
-            Child = new TextBlock { Text = badgeText, FontSize = 10, CharacterSpacing = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Res("FaMutedBrush") }
+            Width = 36, Height = 36, CornerRadius = new CornerRadius(8), Background = Res("FaRaisedBrush"),
+            Child = new TextBlock { Text = badgeText, FontFamily = (FontFamily)Application.Current.Resources["FaFontMono"], FontSize = 10, CharacterSpacing = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Res("FaMutedBrush") }
         };
         grid.Children.Add(badge);
 
@@ -379,7 +384,7 @@ public sealed partial class InvestmentsPage : Page
             Background = Res("FaTransparentBrush"),
             Padding = new Thickness(0, 2, 8, 2),
             MinHeight = 40,
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = new CornerRadius(8),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Content = grid,
@@ -455,7 +460,7 @@ public sealed partial class InvestmentsPage : Page
         {
             if (i % 3 == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var cell = new StackPanel { Spacing = 4 };
-            cell.Children.Add(new TextBlock { Text = facts[i].Label, FontSize = 11, CharacterSpacing = 20, Foreground = Res("FaMutedBrush") });
+            cell.Children.Add(new TextBlock { Text = facts[i].Label, FontFamily = (FontFamily)Application.Current.Resources["FaFontMono"], FontSize = 11, CharacterSpacing = 20, Foreground = Res("FaMutedBrush") });
             cell.Children.Add(new TextBlock { Text = facts[i].Value, FontFamily = (FontFamily)res["FaFontDisplay"], FontSize = 20, Foreground = facts[i].Brush ?? Res("FaInkBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
             Grid.SetRow(cell, i / 3);
             Grid.SetColumn(cell, i % 3);
@@ -539,7 +544,7 @@ public sealed partial class InvestmentsPage : Page
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(aporte, "Aporte");
         aporte.ValueChanged += (_, a) => { if (!double.IsNaN(a.NewValue)) ViewModel.AporteValue = a.NewValue; };
         left.Children.Add(aporte);
-        left.Children.Add(new TextBlock { Text = "CLASSE · ATUAL · META", Margin = new Thickness(0, 12, 0, 0), FontSize = 11, CharacterSpacing = 20, Foreground = Res("FaMutedBrush") });
+        left.Children.Add(new TextBlock { Text = "CLASSE · ATUAL · META", Margin = new Thickness(0, 12, 0, 0), FontFamily = (FontFamily)Application.Current.Resources["FaFontMono"], FontSize = 11, CharacterSpacing = 20, Foreground = Res("FaMutedBrush") });
         foreach (var item in ViewModel.RebalanceItems)
         {
             var row = new Grid { ColumnSpacing = 12 };
@@ -570,7 +575,7 @@ public sealed partial class InvestmentsPage : Page
 
         var right = new StackPanel { Spacing = 8 };
         Grid.SetColumn(right, 1);
-        right.Children.Add(new TextBlock { Text = "PLANO DE AÇÃO", FontSize = 11, CharacterSpacing = 20, Foreground = Res("FaMutedBrush") });
+        right.Children.Add(new TextBlock { Text = "PLANO DE AÇÃO", FontFamily = (FontFamily)Application.Current.Resources["FaFontMono"], FontSize = 11, CharacterSpacing = 20, Foreground = Res("FaMutedBrush") });
         var plan = new StackPanel { Spacing = 6 };
         right.Children.Add(plan);
         var projected = new TextBlock { Margin = new Thickness(0, 10, 0, 0), Style = (Style)res["FaMutedText"], FontSize = 14, TextWrapping = TextWrapping.Wrap };
@@ -582,12 +587,12 @@ public sealed partial class InvestmentsPage : Page
             plan.Children.Clear();
             foreach (var p in ViewModel.ActionPlanItems)
             {
-                var g = new Grid { Padding = new Thickness(14, 10, 14, 10), CornerRadius = new CornerRadius(12), Background = Res("FaBgBrush") };
+                var g = new Grid { Padding = new Thickness(14, 10, 14, 10), CornerRadius = new CornerRadius(8), Background = Res("FaBgBrush") };
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 var key = p.ActionType switch { "APORTAR" => "FaGreenBrush", "EXCESSO" => "FaSoftBrush", _ => "FaMutedBrush" };
                 var l = new StackPanel { Spacing = 2 };
-                l.Children.Add(new TextBlock { Text = p.ActionType, FontSize = 11, CharacterSpacing = 20, Foreground = Res(key) });
+                l.Children.Add(new TextBlock { Text = p.ActionType, FontFamily = (FontFamily)Application.Current.Resources["FaFontMono"], FontSize = 11, CharacterSpacing = 20, Foreground = Res(key) });
                 l.Children.Add(new TextBlock { Text = p.ClassName, FontSize = 15, Foreground = Res("FaInkBrush") });
                 g.Children.Add(l);
                 var v = new TextBlock { Text = Money(p.Value), FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Foreground = Res(key) };
@@ -616,7 +621,7 @@ public sealed partial class InvestmentsPage : Page
 
     private void BuildOrbit()
     {
-        var grey = new SolidColorBrush(Windows.UI.Color.FromArgb(0x66, 0xB1, 0xAB, 0xB8));
+        var grey = new SolidColorBrush(Windows.UI.Color.FromArgb(0x66, 0xA0, 0xA2, 0xAE));
         var plum = new SolidColorBrush(Windows.UI.Color.FromArgb(0x99, 0xB0, 0x3C, 0x78));
         Ellipse Ring(double w, double h, double x, double y, Brush b, double angle = 0)
         {

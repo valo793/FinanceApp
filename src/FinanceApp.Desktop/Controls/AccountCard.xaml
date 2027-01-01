@@ -6,15 +6,15 @@
 
     <!-- Figma 05 Contas / Modal Nova conta: financial card with a replaceable LOGO slot and an
          optional full-card image. Three surfaces: plum (gradient), raised (graphite) and paper. -->
-    <Border x:Name="Surface" CornerRadius="24" BorderThickness="1" BorderBrush="{StaticResource FaLineBrush}"
+    <Border x:Name="Surface" CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource FaEdgeBrush}"
             Background="{StaticResource FaPlumCardBrush}">
         <Grid>
-            <Border x:Name="CardImageHost" CornerRadius="23" Visibility="Collapsed">
+            <Border x:Name="CardImageHost" CornerRadius="11" Visibility="Collapsed">
                 <Border.Background>
                     <ImageBrush x:Name="CardImageBrush" Stretch="UniformToFill" />
                 </Border.Background>
             </Border>
-            <Border x:Name="ImageScrim" CornerRadius="23" Visibility="Collapsed">
+            <Border x:Name="ImageScrim" CornerRadius="11" Visibility="Collapsed">
                 <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                         <GradientStop Color="#40101116" Offset="0" />
@@ -37,21 +37,21 @@
                 </Grid.RowDefinitions>
 
                 <!-- LOGO slot -->
-                <Border x:Name="LogoSlot" HorizontalAlignment="Left" Height="36" MinWidth="64" CornerRadius="10" Padding="16,0"
+                <Border x:Name="LogoSlot" HorizontalAlignment="Left" Height="36" MinWidth="64" CornerRadius="8" Padding="16,0"
                         Background="{StaticResource FaRaisedBrush}" AutomationProperties.Name="Logo da instituição">
                     <Grid>
-                        <TextBlock x:Name="LogoPlaceholder" Text="LOGO" FontSize="11" CharacterSpacing="20" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        <TextBlock x:Name="LogoPlaceholder" Text="LOGO" FontSize="11" FontFamily="{StaticResource FaFontMono}" CharacterSpacing="20" VerticalAlignment="Center" HorizontalAlignment="Center"
                                    Foreground="{StaticResource FaMutedBrush}" />
                         <Image x:Name="LogoImage" Stretch="Uniform" Height="26" Visibility="Collapsed" />
                     </Grid>
                 </Border>
                 <fa:LineIcon x:Name="CardIcon" Kind="card" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,7,0,0" />
 
-                <TextBlock x:Name="TitleText" Grid.Row="1" Margin="0,22,0,0" FontFamily="{StaticResource FaFontDisplay}" FontSize="23"
+                <TextBlock x:Name="TitleText" FontWeight="SemiBold" Grid.Row="1" Margin="0,22,0,0" FontFamily="{StaticResource FaFontDisplay}" FontSize="23"
                            TextTrimming="CharacterEllipsis" Text="Minha conta" />
 
-                <TextBlock x:Name="BalanceLabel" Grid.Row="3" Text="SALDO DISPONÍVEL" FontSize="11" CharacterSpacing="20" />
-                <TextBlock x:Name="BalanceText" Grid.Row="4" Margin="0,8,0,0" FontFamily="{StaticResource FaFontDisplay}" FontSize="32"
+                <TextBlock x:Name="BalanceLabel" Grid.Row="3" Text="SALDO DISPONÍVEL" FontSize="11" FontFamily="{StaticResource FaFontMono}" CharacterSpacing="20" />
+                <TextBlock x:Name="BalanceText" FontWeight="SemiBold" Grid.Row="4" Margin="0,8,0,0" FontFamily="{StaticResource FaFontDisplay}" FontSize="32"
                            CharacterSpacing="-4" TextTrimming="CharacterEllipsis" Text="R$ 0,00" />
 
                 <Grid x:Name="FooterRow" Grid.Row="5" Margin="0,22,0,0">

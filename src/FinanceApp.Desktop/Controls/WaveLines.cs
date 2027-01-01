@@ -22,7 +22,7 @@ public sealed class WaveLines : Grid
         nameof(LineCount), typeof(int), typeof(WaveLines), new PropertyMetadata(14, (d, _) => ((WaveLines)d).Rebuild()));
 
     public static readonly DependencyProperty LineColorProperty = DependencyProperty.Register(
-        nameof(LineColor), typeof(Color), typeof(WaveLines), new PropertyMetadata(Color.FromArgb(0x55, 0xB1, 0xAB, 0xB8), (d, _) => ((WaveLines)d).Rebuild()));
+        nameof(LineColor), typeof(Color), typeof(WaveLines), new PropertyMetadata(Color.FromArgb(0x55, 0xA0, 0xA2, 0xAE), (d, _) => ((WaveLines)d).Rebuild()));
 
     public static readonly DependencyProperty AccentColorProperty = DependencyProperty.Register(
         nameof(AccentColor), typeof(Color), typeof(WaveLines), new PropertyMetadata(Color.FromArgb(0xB0, 0xC9, 0x7A, 0xA6), (d, _) => ((WaveLines)d).Rebuild()));

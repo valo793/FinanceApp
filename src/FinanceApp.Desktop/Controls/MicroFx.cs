@@ -27,7 +27,7 @@ namespace FinanceApp.Desktop.Controls;
 public static class MicroFx
 {
     private static readonly Color Pink = Color.FromArgb(0xFF, 0xF3, 0x4F, 0x99);
-    private static readonly Color Ink = Color.FromArgb(0xFF, 0x10, 0x11, 0x17);
+    private static readonly Color Ink = Color.FromArgb(0xFF, 0x0C, 0x0D, 0x11);
 
     // ───────────────────────── Hover states ─────────────────────────
     // Reference (theme/hover lab, CSS):

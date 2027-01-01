@@ -162,10 +162,12 @@ public sealed partial class OverviewView : AnalyticsView
             return;
         }
 
-        var table = new DataTable(("ATIVO", 1.9), ("GANHO", 1.15), ("DETALHE", .7));
+        var table = new DataTable(("ATIVO", 1.95), ("GANHO", 1.1), ("DETALHE", .9));
         foreach (var (mover, position) in data.Movers.Take(4).Select((x, i) => (x, i + 1)))
             table.Add($"{mover.Name}: {Signed(mover.NetGain)}. Ver detalhe", () => _ = Details.ShowAssetAsync(this, mover.InvestmentId, mover.Name, _period.Value, Hide),
                 ($"{position:00}  {mover.Name}", "FaInkBrush"), (Signed(mover.NetGain), Parts.SignBrush(mover.NetGain)), ("Ver ›", "FaMutedBrush"));
-        _moversCard.Body = Parts.Stack(8, table.Element, Parts.Text("Impacto em R$ considera o tamanho da posição.", "FaMicroText"));
+        var note = Parts.Text("Impacto em R$ considera o tamanho da posição.", "FaMicroText");
+        note.TextWrapping = TextWrapping.Wrap;
+        _moversCard.Body = Parts.Stack(8, table.Element, note);
     }
 }

@@ -216,7 +216,7 @@ public sealed partial class ComparisonView : AnalyticsView
                     (1, Parts.Text(AnalyticsText.Points(reference.Excess), "FaLabelText", 13.5, Parts.SignBrush(reference.Excess))));
             var row = new Button
             {
-                Style = Parts.Style("FaButtonBase"), MinHeight = 33, Padding = new Thickness(11, 0, 11, 0), CornerRadius = new CornerRadius(9), FontWeight = Microsoft.UI.Text.FontWeights.Normal,
+                Style = Parts.Style("FaButtonBase"), MinHeight = 33, Padding = new Thickness(11, 0, 11, 0), CornerRadius = new CornerRadius(7), FontWeight = Microsoft.UI.Text.FontWeights.Normal,
                 Background = Parts.Brush(code == Cdi ? "FaDarkBrush" : "FaRaisedBrush"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Content = cells, IsHitTestVisible = reference is not null, IsTabStop = reference is not null
             };

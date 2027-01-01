@@ -31,6 +31,8 @@ public sealed partial class DashboardPage : Page
         OverviewPanel.Children.Insert(0, _overview);
         TrackHost.Children.Add(_projections);
         ApplyTab(animate: false);
+        var focus = new Studio.EditingFocus(Root, Scroller, Header, Tabs, MonthCards);
+        foreach (var view in new AnalyticsView[] { _overview, _projections }) view.EditingChanged += focus.Set;
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         Unloaded += (_, _) => MotionFx.HideSkeleton(this);
         Root.SizeChanged += (_, e) => ApplyDensity(e.NewSize);
@@ -128,8 +130,8 @@ public sealed partial class DashboardPage : Page
     private void ApplyDensity(Size size)
     {
         var compact = size.Width < 1360 || size.Height < 800;
-        Headline.FontSize = compact ? 30 : 40;
-        BalanceText.FontSize = compact ? 40 : 52;
+        Headline.FontSize = compact ? 24 : 28;
+        BalanceText.FontSize = compact ? 34 : 42;
         Header.Margin = new Thickness(0, 0, 0, compact ? 12 : 18);
         SpendCard.Padding = RecurringCard.Padding = compact ? new Thickness(17, 15, 17, 14) : new Thickness(21, 22, 21, 20);
         SaldoContent.Padding = compact ? new Thickness(17, 20, 17, 0) : new Thickness(21, 24, 21, 0);
@@ -188,7 +190,7 @@ public sealed partial class DashboardPage : Page
         {
             var brush = (Brush)Application.Current.Resources[SpendColorKeys[i % SpendColorKeys.Length]];
             SpendBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength((double)segments[i].Amount, GridUnitType.Star) });
-            var seg = new Border { Background = brush, CornerRadius = new CornerRadius(8), Margin = new Thickness(i == 0 ? 0 : -8, 0, 0, 0) };
+            var seg = new Border { Background = brush, CornerRadius = new CornerRadius(4), Margin = new Thickness(i == 0 ? 0 : -4, 0, 0, 0) };
             Canvas.SetZIndex(seg, segments.Count - i);
             Grid.SetColumn(seg, i);
             SpendBar.Children.Add(seg);

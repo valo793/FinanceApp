@@ -110,7 +110,7 @@ entries = [] if empty else [
     {"id": ident(f"entry{i}"), "transactionType": "income" if i % 6 == 0 else "expense", "status": "planned" if i < 4 else "confirmed",
      "description": "Salário" if i % 6 == 0 else ("Aluguel", "Mercado do bairro", "Ônibus", "Feira", "Conta de luz")[i % 5], "competenceDate": (TODAY - timedelta(days=i * 362 // 246)).isoformat(),
      "amountExpected": 8650 if i % 6 == 0 else 40 + (i * 37) % 600, "amountActual": None if i < 4 else (8650 if i % 6 == 0 else 40 + (i * 37) % 600),
-     "currencyCode": "BRL", "lockVersion": 1, "accountId": ident("account"),
+     "currencyCode": "BRL", "lockVersion": 1, "accountId": ident("account" if i % 6 == 0 else ("account-card", "account", "account-card", "account-save", "account-old")[i % 5]),
      "incomeCategoryId": INCOME_CATEGORIES[0]["id"] if i % 6 == 0 else None, "expenseCategoryId": None if i % 6 == 0 else EXPENSE_CATEGORIES[i % 3]["id"]}
     for i in range(246)]
 listed = sorted(entries + trades, key=lambda x: x["competenceDate"], reverse=True)
@@ -119,8 +119,12 @@ for page in range(max(1, (len(listed) + 99) // 100)):
           {"items": listed[page * 100:(page + 1) * 100], "page": page + 1, "pageSize": 100, "totalCount": len(listed)})
 write("accounts", [{"id": ident("account"), "name": "Banco Atlas", "accountType": "checking", "currencyCode": "BRL", "openingBalance": 0,
                     "currentBalanceCached": 0 if empty else 20240, "includeInNetWorth": True, "isManual": True, "isActive": True, "lockVersion": 1}]
-      + ([] if empty else [{"id": ident("account-usd"), "name": "Conta Global", "accountType": "checking", "currencyCode": "USD", "openingBalance": 0,
-                            "currentBalanceCached": 1250, "includeInNetWorth": True, "isManual": True, "isActive": True, "lockVersion": 1}]))
+      + ([] if empty else [
+          {"id": ident(key), "name": name, "accountType": kind, "currencyCode": currency, "openingBalance": 0, "currentBalanceCached": balance,
+           "includeInNetWorth": True, "isManual": True, "isActive": active, "lockVersion": 1}
+          for key, name, kind, currency, balance, active in (
+              ("account-usd", "Conta Global", "checking", "USD", 1250, True), ("account-card", "Cartão Aurora", "credit_card", "BRL", -1840.35, True),
+              ("account-save", "Reserva Brisa", "savings", "BRL", 12600, True), ("account-old", "Carteira antiga", "cash", "BRL", 35, False))]))
 write("categories/expense", EXPENSE_CATEGORIES)
 write("categories/income", INCOME_CATEGORIES)
 write("wallets", [])
@@ -177,7 +181,7 @@ write("analytics/overview", {
 # The "Período padrão" of the preferences (6 months) asks for this one (FI16).
 with open(os.path.join(out, "analytics", "overview.json"), encoding="utf-8") as f:
     overview = json.load(f)
-write("analytics/overview-6", overview | {"from": overview["months"][-6]["from"], "months": overview["months"][-6:]})
+write("analytics/overview-6", overview | {"from": overview["months"][-6:][0]["from"], "months": overview["months"][-6:]})
 
 assets = [] if empty else [{
     "investmentId": ident(a[0]), "name": a[0], "ticker": a[1], "assetType": a[2], "institution": a[3], "priceSource": "market", "value": a[4],

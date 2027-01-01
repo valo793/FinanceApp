@@ -9,11 +9,13 @@ namespace FinanceApp.Desktop.Pages;
 public sealed partial class AddAccountDialog : ContentDialog
 {
     private static readonly CultureInfo PtBr = new("pt-BR");
-    private string _variant = "plum";
+    private readonly string _variant;
     private bool _ready;
 
-    public AddAccountDialog()
+    /// <param name="variant">Surface of the new card, so that accounts created in a row do not look alike.</param>
+    public AddAccountDialog(string variant = "plum")
     {
+        _variant = variant;
         ArtMenu = BuildArtMenu();
         InitializeComponent();
         Frame.Owner = this;

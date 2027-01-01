@@ -47,7 +47,7 @@ internal sealed partial class StudioHost : Grid
         _factory = Factory(rows);
         _saved = LoadSaved();
         _history = new EditHistory<DashboardLayout>(_saved);
-        _overlay = new StudioOverlay(_canvas);
+        _overlay = new StudioOverlay(_canvas, _surface);
         _canvas.Arranged += Follow;
 
         foreach (var widget in _saved.Widgets) AddFrame(widget);
@@ -81,8 +81,8 @@ internal sealed partial class StudioHost : Grid
         content.Children.Add(_lockText);
         _lock = new Button
         {
-            Style = Parts.Style("FaRaisedButton"), BorderBrush = Parts.Brush("FaLineBrush"), BorderThickness = new Thickness(1), FontWeight = Microsoft.UI.Text.FontWeights.Normal,
-            MinHeight = 34, Height = 34, Padding = new Thickness(11, 0, 13, 0), CornerRadius = new CornerRadius(11), Content = content
+            Style = Parts.Style("FaRaisedButton"), BorderBrush = Parts.Brush("FaEdgeBrush"), BorderThickness = new Thickness(1), FontWeight = Microsoft.UI.Text.FontWeights.Normal,
+            MinHeight = 34, Height = 34, Padding = new Thickness(11, 0, 13, 0), CornerRadius = new CornerRadius(8), Content = content
         };
         AutomationProperties.SetName(_lock, "Personalizar dashboard");
         ToolTipService.SetToolTip(_lock, "Desbloqueia o dashboard para mover, redimensionar e personalizar os widgets (Ctrl E)");
@@ -212,7 +212,9 @@ internal sealed partial class StudioHost : Grid
         _lockText.Foreground = _glyph.Foreground = Parts.Brush("FaSoftBrush");
         AutomationProperties.SetName(_lock, "Bloquear dashboard");
         Reveal(_editBar, true);
-        EditingChanged?.Invoke(true);
+        AnnounceEditing();
+        // The padlock left with the rest of the screen: the keyboard goes on inside the editor.
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => { if (IsEditing) { Fit(); _library.Focus(FocusState.Programmatic); } });
     }
 
     /// <summary>Locks again. With unsaved changes, asks whether to save or discard them first; false when the person keeps editing.</summary>
@@ -239,11 +241,21 @@ internal sealed partial class StudioHost : Grid
         _lockText.Foreground = _glyph.Foreground = Parts.Brush("FaInkBrush");
         AutomationProperties.SetName(_lock, "Personalizar dashboard");
         Reveal(_editBar, false);
-        EditingChanged?.Invoke(false);
+        _surface.MinHeight = 0;
+        AnnounceEditing();
         return true;
     }
 
     public event Action<bool>? EditingChanged;
+
+    /// <summary>Any studio of the app was unlocked or locked: the window hides what is not part of the editor.</summary>
+    public static event Action<bool>? FocusChanged;
+
+    private void AnnounceEditing()
+    {
+        EditingChanged?.Invoke(IsEditing);
+        FocusChanged?.Invoke(IsEditing);
+    }
 
     private enum Unsaved { Save, Discard, KeepEditing }
 

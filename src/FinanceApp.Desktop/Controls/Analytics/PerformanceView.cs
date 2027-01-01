@@ -178,7 +178,7 @@ public sealed partial class PerformanceView : AnalyticsView
         foreach (var group in groups)
         {
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(group.Share, .01), GridUnitType.Star) });
-            var part = new Border { Background = Parts.Brush(BrushOfType(group.Key)), CornerRadius = new CornerRadius(5), Opacity = group.NetGain < 0 ? .45 : 1 };
+            var part = new Border { Background = Parts.Brush(BrushOfType(group.Key)), CornerRadius = new CornerRadius(4), Opacity = group.NetGain < 0 ? .45 : 1 };
             ToolTipService.SetToolTip(part, $"{AnalyticsText.AssetType(group.Key)}: {Signed(group.NetGain)}");
             Grid.SetColumn(part, bar.ColumnDefinitions.Count - 1);
             bar.Children.Add(part);
@@ -235,7 +235,7 @@ public sealed partial class PerformanceView : AnalyticsView
         Put(Parts.Text("ATIVO", "FaEyebrowText", 10.5, "FaMutedBrush"), 0, 0);
         for (var m = 0; m < months.Count; m++)
         {
-            var label = Parts.Text(AnalyticsText.Month(months[m].From), "FaMicroText");
+            var label = Parts.Text(AnalyticsText.Month(months[m].From), "FaTickText");
             label.HorizontalAlignment = HorizontalAlignment.Center;
             Put(label, 0, m + 1);
         }
@@ -271,7 +271,7 @@ public sealed partial class PerformanceView : AnalyticsView
         var label = Parts.Text(AnalyticsText.SignedPercent(value).TrimEnd('%'), "FaMicroText", 10.5, value is null ? "FaMutedBrush" : value < 0 ? "FaSoftBrush" : "FaInkBrush");
         label.HorizontalAlignment = HorizontalAlignment.Center;
         label.VerticalAlignment = VerticalAlignment.Center;
-        var cell = new Border { CornerRadius = new CornerRadius(6), Background = value is { } known ? HeatBrush(known, peak) : Parts.Brush("FaRaisedBrush"), Child = label };
+        var cell = new Border { CornerRadius = new CornerRadius(5), Background = value is { } known ? HeatBrush(known, peak) : Parts.Brush("FaRaisedBrush"), Child = label };
         ToolTipService.SetToolTip(cell, $"{name} · {AnalyticsText.Month(month, year: true)}: {AnalyticsText.SignedPercent(value)}");
         return cell;
     }
@@ -285,7 +285,7 @@ public sealed partial class PerformanceView : AnalyticsView
             return;
         }
 
-        var table = new DataTable(("ATIVO / CLASSE", 2.1), ("INSTITUIÇÃO", 1.2), ("GANHO ↓", 1.15), ("RETORNO", .9), ("POS. %", .6));
+        var table = new DataTable(("ATIVO / CLASSE", 2.1), ("INSTITUIÇÃO", 1.2), ("GANHO ↓", 1.15), ("RETORNO", .9), ("POS. %", .75));
         foreach (var asset in data.Assets)
             table.Add($"{asset.Name}: {Signed(asset.Period.NetGain)}. Ver detalhe", () => _ = Details.ShowAssetAsync(this, asset.InvestmentId, asset.Name, _filters.Period.Value, Hide),
                 ($"{asset.Name} · {AnalyticsText.AssetType(asset.AssetType)}", "FaInkBrush"), (asset.Institution == WithoutInstitution ? AnalyticsText.Missing : asset.Institution, "FaMutedBrush"),
