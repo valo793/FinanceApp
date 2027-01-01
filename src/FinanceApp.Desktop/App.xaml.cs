@@ -68,6 +68,9 @@ public partial class App : Application
             await Host.StartAsync();
             LogStartup("Host started; creating main window.");
             MainWindow = new MainWindow();
+            // Nothing is left to do once the window is gone, and tearing XAML down crashed the process: pages unloading and
+            // animations still running call back into a window that no longer exists.
+            MainWindow.Closed += (_, _) => Environment.Exit(0);
             LogStartup("Main window created; activating.");
             MainWindow.Activate();
             LogStartup("Main window activated.");
