@@ -15,6 +15,7 @@ public sealed partial class PerformanceView : AnalyticsView
     /// <summary>Text of the API for an asset without a linked account.</summary>
     private const string WithoutInstitution = "Sem custódia vinculada";
     private const int MaxLines = 4, MaxHeatRows = 7, HeatMonths = 12;
+    private const double RankingHeight = 208; // the card ends level with a full heat map
     private static readonly string[] AssetBrushes = ["FaBlueBrush", "FaVioletBrush", "FaAmberBrush", "FaGreenBrush"];
 
     private readonly PortfolioFilters _filters;
@@ -285,7 +286,7 @@ public sealed partial class PerformanceView : AnalyticsView
             return;
         }
 
-        var table = new DataTable(("ATIVO / CLASSE", 2.1), ("INSTITUIÇÃO", 1.2), ("GANHO ↓", 1.15), ("RETORNO", .9), ("POS. %", .75));
+        var table = new DataTable(RankingHeight, ("ATIVO / CLASSE", 2.1), ("INSTITUIÇÃO", 1.2), ("GANHO ↓", 1.15), ("RETORNO", .9), ("POS. %", .75));
         foreach (var asset in data.Assets)
             table.Add($"{asset.Name}: {Signed(asset.Period.NetGain)}. Ver detalhe", () => _ = Details.ShowAssetAsync(this, asset.InvestmentId, asset.Name, _filters.Period.Value, Hide),
                 ($"{asset.Name} · {AnalyticsText.AssetType(asset.AssetType)}", "FaInkBrush"), (asset.Institution == WithoutInstitution ? AnalyticsText.Missing : asset.Institution, "FaMutedBrush"),
@@ -293,6 +294,12 @@ public sealed partial class PerformanceView : AnalyticsView
                 (asset.ReturnRank is { } rank ? $"{rank}º" : AnalyticsText.Missing, "FaMutedBrush"));
         var institutions = Parts.Text("Por instituição: " + string.Join(" · ", data.ByInstitution.Select(x => $"{x.Key} {Signed(x.NetGain)}")) + ".", "FaMicroText");
         institutions.TextWrapping = TextWrapping.Wrap;
-        _rankingCard.Body = Parts.Stack(9, table.Element, institutions);
+        var body = new Grid { RowSpacing = 9 };
+        body.RowDefinitions.Add(new RowDefinition());
+        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetRow(institutions, 1);
+        body.Children.Add(table.Element);
+        body.Children.Add(institutions);
+        _rankingCard.Body = body;
     }
 }

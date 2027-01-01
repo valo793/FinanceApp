@@ -138,36 +138,19 @@
                         <RowDefinition x:Name="WatchListRow" Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <Grid x:Name="Hero" Margin="0,22,0,0" ColumnSpacing="32">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="508*" />
-                            <ColumnDefinition Width="720*" />
-                        </Grid.ColumnDefinitions>
-                        <Border x:Name="OrbitPanel" Background="{StaticResource FaBgBrush}" CornerRadius="12">
-                            <Grid>
-                                <Viewbox Margin="40,30,40,46" Stretch="Uniform">
-                                    <Canvas x:Name="Orbit" Width="330" Height="220" />
-                                </Viewbox>
-                                <TextBlock VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,26" FontSize="11" CharacterSpacing="20"
-                                           Foreground="{StaticResource FaMutedBrush}" Text="ESPAÇO PARA NOVAS POSSIBILIDADES" />
-                            </Grid>
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
-                            <TextBlock x:Name="HeroTitle" Style="{StaticResource FaDisplayText}" LineHeight="70" TextWrapping="Wrap">
-                                <Run Text="Sem pressa." /><LineBreak /><Run Text="Com perspectiva." />
-                            </TextBlock>
-                            <TextBlock Margin="0,18,0,0" Style="{StaticResource FaMutedText}" FontSize="15" TextWrapping="Wrap"
-                                       Text="Acompanhe preço e histórico dos ativos que interessam a você, sem misturar com seu patrimônio real." />
-                            <Button x:Name="HeroButton" Margin="0,20,0,0" Height="38" Padding="20,0" Style="{StaticResource FaPrimaryButton}" Content="Adicionar primeiro ativo" Click="AddWatch_Click" />
-                        </StackPanel>
-                    </Grid>
+                    <StackPanel x:Name="Hero" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="0,0,0,12">
+                        <fa:LetterStar x:Name="Star" Margin="0,0,0,20" />
+                        <TextBlock Style="{StaticResource FaTitleText}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Text="Nada no radar ainda" />
+                        <TextBlock Margin="0,8,0,0" MaxWidth="440" Style="{StaticResource FaMutedText}" FontSize="15" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                                   Text="Acompanhe o preço e o histórico de um ativo antes de decidir. Nada aqui entra no seu patrimônio." />
+                        <Button x:Name="HeroButton" Margin="0,24,0,0" Height="38" Padding="20,0" HorizontalAlignment="Center" Style="{StaticResource FaPrimaryButton}" Content="Acompanhar um ativo" Click="AddWatch_Click" />
+                    </StackPanel>
 
-                    <Grid Grid.Row="1" Margin="0,20,0,8">
+                    <Grid x:Name="WatchHeader" Grid.Row="1" Margin="0,20,0,8">
                         <TextBlock Style="{StaticResource FaSectionText}" Text="Ativos acompanhados" />
                         <TextBlock x:Name="WatchCountText" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource FaMutedText}" FontSize="14" Text="0 ativos" />
                     </Grid>
                     <Grid Grid.Row="2">
-                        <TextBlock x:Name="WatchEmptyText" Style="{StaticResource FaMutedText}" FontSize="15" Text="Nenhum ativo acompanhado ainda." />
                         <ScrollViewer x:Name="WatchScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
                             <StackPanel x:Name="WatchList" Spacing="4" />
                         </ScrollViewer>

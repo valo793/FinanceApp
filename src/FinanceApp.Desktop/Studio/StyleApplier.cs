@@ -79,7 +79,7 @@ internal static class StyleApplier
         Role(section.SubtitleText, style, "subtitle");
         if (section.Content is not FrameworkElement content) return;
 
-        var table = Find<StackPanel>(content, x => x.Tag is DataTable).FirstOrDefault()?.Tag as DataTable;
+        var table = Find<Grid>(content, x => x.Tag is DataTable).FirstOrDefault()?.Tag as DataTable;
         if (chart is not null) Chart(chart, style);
         if (table is not null) table.Apply(Table(style));
 

@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Desktop is a WinUI project; these files have no UI dependencies and are compiled in directly. -->
+    <Compile Include="..\..\src\FinanceApp.Desktop\Controls\StarDrawing.cs" Link="Desktop\StarDrawing.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\SessionRestorePolicy.cs" Link="Desktop\SessionRestorePolicy.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\LocalProtection.cs" Link="Desktop\LocalProtection.cs" />
     <Compile Include="..\..\src\FinanceApp.Desktop\Services\TokenSubject.cs" Link="Desktop\TokenSubject.cs" />
