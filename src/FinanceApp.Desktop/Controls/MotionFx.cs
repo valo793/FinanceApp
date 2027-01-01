@@ -396,17 +396,12 @@ public static class MotionFx
 
     private static readonly ConditionalWeakTable<FrameworkElement, FrameworkElement> Tracks = new();
 
-    /// <summary>Height of the floating dock and its margin, from the bottom of the window.</summary>
-    public const double DockBand = 96;
-
-    /// <param name="scroller">The page that holds a host taller than the window, in a Grid shared with its tabs. It returns to the top, and the leaving panel travels under the tabs and the dock.</param>
-    public static async void TrackSwap(FrameworkElement host, Action swap, int direction, int d = PageTransition, ScrollViewer? scroller = null)
+    public static async void TrackSwap(FrameworkElement host, Action swap, int direction, int d = PageTransition)
     {
         var layer = Layer;
         if (layer is null || !Motion.AnimationsEnabled || host.ActualWidth <= 0 || host.XamlRoot is null)
         {
             swap();
-            scroller?.ChangeView(null, 0, null, disableAnimation: true);
             if (Motion.FadesEnabled && !Motion.AnimationsEnabled) FadeIn(host);
             return;
         }
@@ -414,7 +409,7 @@ public static class MotionFx
 
         var rtb = new RenderTargetBitmap();
         try { await rtb.RenderAsync(host); }
-        catch (Exception) { swap(); scroller?.ChangeView(null, 0, null, disableAnimation: true); return; }
+        catch (Exception) { swap(); return; }
 
         var w = (float)host.ActualWidth;
         var hh = (float)host.ActualHeight;
@@ -427,21 +422,8 @@ public static class MotionFx
         };
         var shot = new Image { Source = rtb, Width = w, Height = hh, Stretch = Stretch.Fill };
         box.Children.Add(shot);
-        // Beside the host the bitmap stays below the tabs, which hide the panel's top line under the selected one; the
-        // window's layer is above everything. The canvas takes no space, whatever the height of the leaving panel.
-        var page = scroller is null ? null : host.Parent as Grid;
-        FrameworkElement carrier = box;
-        if (page is null)
-        {
-            layer.Children.Add(box);
-        }
-        else
-        {
-            carrier = new Canvas { IsHitTestVisible = false, Children = { box } };
-            Grid.SetRow(carrier, Grid.GetRow(host));
-            page.Children.Add(carrier);
-        }
-        Tracks.AddOrUpdate(host, carrier);
+        layer.Children.Add(box);
+        Tracks.AddOrUpdate(host, box);
 
         swap();
 
@@ -449,16 +431,6 @@ public static class MotionFx
         host.UpdateLayout();
         var top = host.TransformToVisual(layer).TransformPoint(new Point(0, 0)).Y;
         box.Margin = new Thickness(origin.X, top, 0, 0);
-        if (scroller is { Content: UIElement content } && page is not null)
-        {
-            // The new panel starts at the top of the page. The bitmap keeps the rows that were on screen and is cut
-            // to the area below the tabs and above the dock.
-            var settled = scroller.TransformToVisual(layer).TransformPoint(new Point(0, 0)).Y + host.TransformToVisual(content).TransformPoint(new Point(0, 0)).Y;
-            var bottom = host.XamlRoot.Size.Height - DockBand;
-            box.Margin = new Thickness(0, top - settled, 0, 0);
-            box.Clip.Rect = new Rect(0, Math.Max(0, settled - top), w, Math.Max(0, bottom - Math.Max(settled, top)));
-            scroller.ChangeView(null, 0, null, disableAnimation: true);
-        }
 
         var dir = direction >= 0 ? 1f : -1f;
         var hv = ElementCompositionPreview.GetElementVisual(host);
@@ -480,10 +452,22 @@ public static class MotionFx
         batch.End();
         batch.Completed += (_, _) =>
         {
-            Detach(carrier);
-            if (Tracks.TryGetValue(host, out var b) && b == carrier) Tracks.Remove(host);
+            Detach(box);
+            if (Tracks.TryGetValue(host, out var b) && b == box) Tracks.Remove(host);
             if (hv.Clip == clip) hv.Clip = null;
         };
+    }
+
+    /// <summary>
+    /// The panel of a tab that was just opened settles in from the side of its tab. The content is already swapped and
+    /// takes clicks at once: nothing waits for a picture of the panel that left, which took up to 190 ms on a large window.
+    /// </summary>
+    public static void PanelIn(UIElement panel, int direction)
+    {
+        if (!Motion.FadesEnabled) return;
+        if (!Motion.AnimationsEnabled) { FadeIn(panel); return; }
+        Translate(panel, new Vector3(direction >= 0 ? 28 : -28, 0, 0), Vector3.Zero, MotionTokens.Fast);
+        FadeInOver(panel, MotionTokens.Fast);
     }
 
     private static void Detach(FrameworkElement element) => (element.Parent as Panel)?.Children.Remove(element);

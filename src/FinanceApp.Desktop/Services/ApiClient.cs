@@ -77,6 +77,35 @@ public sealed class ApiClient
         _httpClient = new HttpClient(handler) { BaseAddress = baseUri };
     }
 
+    // ── Freshness ────────────────────────────────────────────────
+    /// <summary>When an answer was asked for.</summary>
+    public readonly record struct Stamp(int Changes, long At);
+
+    private static readonly long FreshFor = (long)TimeSpan.FromMinutes(1).TotalMilliseconds;
+    private int _changes;
+
+    public Stamp Now => new(_changes, Environment.TickCount64);
+
+    /// <summary>
+    /// An answer can be shown again without asking while nothing was saved since, in any screen, and it is less than
+    /// a minute old (prices and imports change on the server too).
+    /// </summary>
+    public bool IsFresh(Stamp? asked) =>
+        asked is { } stamp && stamp.Changes == _changes && Environment.TickCount64 - stamp.At < FreshFor;
+
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _httpClient.SendAsync(request, cancellationToken);
+        }
+        finally
+        {
+            // Also when it failed: the server may have saved before the answer was lost.
+            if (request.Method != HttpMethod.Get) Interlocked.Increment(ref _changes);
+        }
+    }
+
     // ── Session Restore ──────────────────────────────────────────
     /// <summary>
     /// Attempts to restore a previously saved session (auto-login).
@@ -735,6 +764,7 @@ public sealed class ApiClient
 
     private void ApplyTokens(LoginResponse response)
     {
+        Interlocked.Increment(ref _changes); // what one person saw is never fresh for the next
         AccessToken = response.AccessToken;
         _refreshToken = response.RefreshToken;
         MfaEnabled = response.User?.MfaEnabled ?? false;
@@ -750,7 +780,7 @@ public sealed class ApiClient
     {
         var sentWith = AccessToken;
         var request = requestFactory();
-        var response = await _httpClient.SendAsync(request, cancellationToken);
+        var response = await SendAsync(request, cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
@@ -765,7 +795,7 @@ public sealed class ApiClient
 
         // Retry original request with new token
         var retry = requestFactory();
-        var retryResponse = await _httpClient.SendAsync(retry, cancellationToken);
+        var retryResponse = await SendAsync(retry, cancellationToken);
         if (retryResponse.StatusCode == HttpStatusCode.Conflict)
         {
             await ThrowConflictAsync(retry.Method, retryResponse, cancellationToken);

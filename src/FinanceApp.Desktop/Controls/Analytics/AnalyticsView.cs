@@ -145,11 +145,21 @@ public abstract partial class AnalyticsView : UserControl
         Applied?.Invoke();
     }
 
-    public async Task LoadAsync()
+    private ApiClient.Stamp? _asked;
+    private Task _running = Task.CompletedTask;
+
+    /// <summary>The screen was opened: what it has stays on display, and is asked for again only when it may have changed.</summary>
+    public Task OpenAsync() => Api.IsFresh(_asked) ? _running : _running = LoadAsync(dim: false);
+
+    /// <summary>Asks for the data again; what is on display dims until it is replaced.</summary>
+    public Task LoadAsync() => _running = LoadAsync(dim: true);
+
+    private async Task LoadAsync(bool dim)
     {
         _loading?.Cancel();
         var loading = _loading = new CancellationTokenSource();
-        if (_hasData) Fade(.55f);
+        _asked = Api.Now;
+        if (_hasData) { if (dim) Fade(.55f); }
         else ShowPlaceholders();
         try
         {
@@ -168,11 +178,13 @@ public abstract partial class AnalyticsView : UserControl
         }
         catch (OperationCanceledException) when (loading.IsCancellationRequested)
         {
+            if (_loading == loading) _asked = null;
         }
         catch (Exception ex)
         {
             if (loading.IsCancellationRequested) return;
             _hasData = false;
+            _asked = null;
             HasFailed = true;
             Footnote(null);
             Show(Message("ANÁLISES INDISPONÍVEIS", "Não foi possível carregar esta tela.", ex is ApiProblemException ? ex.Message : "Verifique sua conexão e tente de novo. Seus dados continuam salvos.",

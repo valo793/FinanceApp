@@ -138,7 +138,7 @@ public sealed partial class OrganicTabs : Grid
     private void Morph(double toLeft)
     {
         StopMorph();
-        const double duration = 640, lag = .22;
+        const double duration = 260, lag = .22;
         double resting = _tabWidth + 2 * Fillet, fromLeft = _left, fromRight = _left + _width, toRight = toLeft + resting;
         var right = toLeft > fromLeft;
         var clock = Stopwatch.StartNew();

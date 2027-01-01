@@ -48,7 +48,19 @@ public partial class InvestmentsViewModel(ApiClient apiClient, InfoBarService in
     private readonly RebalanceTargets _targets = new(sessionStorage.Folder, () => apiClient.AccessToken);
     private int _historyRequest;
 
-    partial void OnIsWatchlistModeChanged(bool value) => _ = LoadAsync();
+    // The last list of each mode and when it was asked for; the key is IsWatchlistMode.
+    private readonly Dictionary<bool, List<InvestmentDto>> _lists = [];
+    private readonly Dictionary<bool, ApiClient.Stamp> _asked = [];
+
+    partial void OnIsWatchlistModeChanged(bool value)
+    {
+        Investments = new ObservableCollection<InvestmentDto>(_lists.GetValueOrDefault(value) ?? []);
+        _ = OpenAsync();
+    }
+
+    /// <summary>Loads the list of this mode unless the one on display is still good.</summary>
+    public Task OpenAsync() =>
+        _asked.TryGetValue(IsWatchlistMode, out var asked) && apiClient.IsFresh(asked) ? Task.CompletedTask : LoadAsync();
 
     partial void OnSelectedRangeChanged(string value) => _ = LoadHistoryAsync();
 
@@ -57,37 +69,53 @@ public partial class InvestmentsViewModel(ApiClient apiClient, InfoBarService in
     [RelayCommand]
     private async Task LoadAsync()
     {
+        var watchlist = IsWatchlistMode;
         try
         {
             IsBusy = true;
             ErrorMessage = null;
 
-            var items = await apiClient.GetInvestmentsAsync(isWatchlist: IsWatchlistMode);
-            var sortedItems = items.OrderByDescending(x => x.IsPinned).ToList();
-            Investments = new ObservableCollection<InvestmentDto>(sortedItems);
+            _asked[watchlist] = apiClient.Now;
+            if (watchlist)
+            {
+                Show(watchlist, await apiClient.GetInvestmentsAsync(isWatchlist: true));
+                return;
+            }
 
-            var summary = await apiClient.GetInvestmentSummaryAsync();
+            // Asked together: none needs the answer of another.
+            var list = apiClient.GetInvestmentsAsync(isWatchlist: false);
+            var totals = apiClient.GetInvestmentSummaryAsync();
+            var history = LoadHistoryAsync();
+
+            var items = await list;
+            Show(watchlist, items);
+            // Real assets only, for the search box.
+            FilterInvestments = [new() { Id = Guid.Empty, Name = "Todos os ativos" }, .. items];
+
+            var summary = await totals;
             TotalInvested = summary?.TotalInvested ?? 0;
             CurrentValue = summary?.CurrentValue ?? 0;
             GainLossPercent = summary?.GainLossPercent ?? 0;
 
-            // Real assets only, for the search box.
-            var realAssets = IsWatchlistMode ? await apiClient.GetInvestmentsAsync(isWatchlist: false) : items;
-            var filterList = new List<InvestmentDto> { new() { Id = Guid.Empty, Name = "Todos os ativos" } };
-            filterList.AddRange(realAssets);
-            FilterInvestments = new ObservableCollection<InvestmentDto>(filterList);
-
-            await LoadHistoryAsync();
+            await history;
         }
         catch (Exception ex)
         {
             ErrorMessage = ex.Message;
+            _asked.Remove(watchlist);
             infoBarService.Error($"Falha ao carregar investimentos: {ex.Message}");
         }
         finally
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>Keeps the list, and shows it unless the other mode was opened meanwhile.</summary>
+    private void Show(bool watchlist, IEnumerable<InvestmentDto> items)
+    {
+        var sorted = _lists[watchlist] = items.OrderByDescending(x => x.IsPinned).ToList();
+        if (watchlist == IsWatchlistMode) Investments = new ObservableCollection<InvestmentDto>(sorted);
     }
 
     /// <summary>
@@ -98,13 +126,6 @@ public partial class InvestmentsViewModel(ApiClient apiClient, InfoBarService in
     public async Task LoadHistoryAsync()
     {
         var request = ++_historyRequest;
-        if (IsWatchlistMode)
-        {
-            HistoryReturn = null;
-            HistoryUnavailable = false;
-            return;
-        }
-
         try
         {
             var value = await apiClient.GetPortfolioReturnAsync(HistoryFigure.MonthsOf(SelectedRange));

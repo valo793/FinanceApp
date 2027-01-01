@@ -49,7 +49,7 @@ public sealed partial class DashboardPage : Page
                 {
                     if (ViewModel.Overview is null) MotionFx.ShowSkeleton(this, Cards);
                 });
-            var analytics = Current.LoadAsync();
+            var analytics = Current.OpenAsync();
             await ViewModel.LoadCommand.ExecuteAsync(null);
             MotionFx.HideSkeleton(this);
             await analytics;
@@ -60,19 +60,15 @@ public sealed partial class DashboardPage : Page
 
     private AnalyticsView Current => Tabs.SelectedIndex == 0 ? _overview : _projections;
 
-    private bool _trackPending;
-
     private async void SelectTab(int index)
     {
-        if (_trackPending || !await Studio.StudioHost.LeaveAsync()) return;
-        _trackPending = true;
-        MotionFx.TrackSwap(TrackHost, () =>
-        {
-            _trackPending = false;
-            Tabs.Select(index, animate: true);
-            ApplyTab(animate: true);
-            _ = Current.LoadAsync();
-        }, index > Tabs.SelectedIndex ? 1 : -1, scroller: Scroller);
+        if (!await Studio.StudioHost.LeaveAsync()) return;
+        var direction = index - Tabs.SelectedIndex;
+        Tabs.Select(index, animate: true);
+        ApplyTab(animate: true);
+        Scroller.ChangeView(null, 0, null, disableAnimation: true);
+        MotionFx.PanelIn(TrackHost, direction);
+        _ = Current.OpenAsync();
     }
 
     private void ApplyTab(bool animate)
@@ -82,7 +78,7 @@ public sealed partial class DashboardPage : Page
         Subtitle.Text = overview ? "Saúde financeira, patrimônio e fluxo de caixa." : "Metas financeiras, capacidade de aporte e poder de compra.";
         OverviewPanel.Visibility = overview ? Visibility.Visible : Visibility.Collapsed;
         _projections.Visibility = overview ? Visibility.Collapsed : Visibility.Visible;
-        if (animate) MotionFx.GlyphDecode(Headline, durationMs: 900);
+        if (animate) MotionFx.GlyphDecode(Headline, durationMs: MotionTokens.Fast);
     }
 
 #if DEBUG

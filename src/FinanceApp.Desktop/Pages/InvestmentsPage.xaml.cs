@@ -13,8 +13,8 @@ using FinanceApp.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 using Path = Microsoft.UI.Xaml.Shapes.Path;
 
@@ -28,7 +28,6 @@ public sealed partial class InvestmentsPage : Page
     private readonly PerformanceView _performance = new();
     private readonly ComparisonView _comparison = new();
     private readonly WatchlistView _watchlist = new();
-    private Storyboard? _orbitSpin;
 
     public InvestmentsViewModel ViewModel { get; }
     private DashboardViewModel Values => App.Host.Services.GetRequiredService<DashboardViewModel>();
@@ -48,7 +47,6 @@ public sealed partial class InvestmentsPage : Page
             view.EditingChanged += focus.Set;
         }
         ApplyTab(animate: false);
-        BuildOrbit();
 
         ViewModel.PropertyChanged += (_, e) =>
         {
@@ -60,7 +58,7 @@ public sealed partial class InvestmentsPage : Page
                 case nameof(InvestmentsViewModel.GainLossPercent):
                 case nameof(InvestmentsViewModel.HistoryCaption):
                 case nameof(InvestmentsViewModel.SelectedRange):
-                    DispatcherQueue.TryEnqueue(Render);
+                    QueueRender();
                     break;
             }
         };
@@ -68,7 +66,7 @@ public sealed partial class InvestmentsPage : Page
         {
             if (e.PropertyName == nameof(DashboardViewModel.HideValues))
             {
-                DispatcherQueue.TryEnqueue(Render);
+                QueueRender();
                 DispatcherQueue.TryEnqueue(() =>
                 {
                     foreach (var view in Analytics) view.Refresh();
@@ -86,15 +84,14 @@ public sealed partial class InvestmentsPage : Page
             if (App.MainWindow is { } w) { w.Activated -= Window_Activated; w.Activated += Window_Activated; }
             Motion.LevelChanged -= MotionLevel_Changed;
             Motion.LevelChanged += MotionLevel_Changed;
-            StartOrbit();
             Render();
+            TurnStar();
             var analytics = LoadAnalyticsAsync();
-            await ViewModel.LoadCommand.ExecuteAsync(null);
+            await ViewModel.OpenAsync();
             await analytics;
         };
         Unloaded += (_, _) =>
         {
-            _orbitSpin?.Stop();
             if (App.MainWindow is { } w) w.Activated -= Window_Activated;
             Motion.LevelChanged -= MotionLevel_Changed;
         };
@@ -115,9 +112,7 @@ public sealed partial class InvestmentsPage : Page
         AssetsHeader.Margin = new Thickness(0, compact ? 10 : 16, 0, compact ? 4 : 8);
         CapitalCard.Padding = AllocationCard.Padding = compact ? new Thickness(18, 10, 18, 10) : new Thickness(20, 14, 20, 14);
         Donut.Width = Donut.Height = compact ? 92 : 110;
-        HeroTitle.FontSize = compact ? 44 : 64;
-        HeroTitle.LineHeight = compact ? 50 : 70;
-        Hero.Margin = new Thickness(0, compact ? 8 : 22, 0, 0);
+        Star.Size = Math.Clamp(size.Height - 660, 144, 320);
         DrawDonut();
     }
 
@@ -133,24 +128,18 @@ public sealed partial class InvestmentsPage : Page
 
     private InvestmentDto? Find(Guid id) => ViewModel.Investments.FirstOrDefault(x => x.Id == id);
 
-    private bool _trackPending;
-
-    // Continuous Track: the current panel leaves on the rail while the other one arrives from the side of its tab;
-    // the tab outline morphs across at the same time.
+    // The panel changes with the click and settles in from the side of its tab while the outline moves across.
     private async void SelectTab(int index)
     {
-        if (_trackPending || !await Studio.StudioHost.LeaveAsync()) return;
-        _trackPending = true;
-        MotionFx.TrackSwap(TrackHost, () =>
-        {
-            _trackPending = false;
-            Tabs.Select(index, animate: true);
-            ViewModel.IsWatchlistMode = index == Watchlist; // reloads the matching list
-            ApplyTab(animate: true);
-            Render();
-            StartOrbit();
-            _ = LoadAnalyticsAsync();
-        }, index > Tabs.SelectedIndex ? 1 : -1, scroller: Scroller);
+        if (!await Studio.StudioHost.LeaveAsync()) return;
+        var direction = index - Tabs.SelectedIndex;
+        Tabs.Select(index, animate: true);
+        ViewModel.IsWatchlistMode = index == Watchlist; // shows the matching list
+        ApplyTab(animate: true);
+        Render();
+        Scroller.ChangeView(null, 0, null, disableAnimation: true);
+        MotionFx.PanelIn(TrackHost, direction);
+        _ = LoadAnalyticsAsync();
     }
 
     private void ApplyTab(bool animate)
@@ -170,8 +159,8 @@ public sealed partial class InvestmentsPage : Page
         AddButton.Content = Tabs.SelectedIndex == Watchlist ? "+ Acompanhar ativo" : "+ Novo investimento";
         ApplyPanels();
         if (!animate) return;
-        MotionFx.GlyphDecode(EyebrowText, durationMs: 700);
-        MotionFx.GlyphDecode(Headline, durationMs: 900);
+        MotionFx.GlyphDecode(EyebrowText, durationMs: MotionTokens.Fast);
+        MotionFx.GlyphDecode(Headline, durationMs: MotionTokens.Fast);
     }
 
     private void ApplyPanels()
@@ -181,7 +170,10 @@ public sealed partial class InvestmentsPage : Page
         PortfolioView.Visibility = classic ? Visibility.Collapsed : Visibility.Visible;
         ClassicWatchlist.Visibility = classic ? Visibility.Visible : Visibility.Collapsed;
         foreach (var view in Analytics) view.Visibility = view == Current && !classic ? Visibility.Visible : Visibility.Collapsed;
+        // The invitation has the same action: one primary button at a time.
+        AddButton.Visibility = classic && !_watchlist.HasFailed ? Visibility.Collapsed : Visibility.Visible;
         FitToWindow();
+        TurnStar();
     }
 
     /// <summary>Carteira and the plain Watchlist end above the dock; the analytics are as tall as they need.</summary>
@@ -190,19 +182,33 @@ public sealed partial class InvestmentsPage : Page
     private async Task LoadAnalyticsAsync()
     {
         if (Current is not { } view) return;
-        await view.LoadAsync();
+        await view.OpenAsync();
         if (view != Current) return;
         ApplyPanels();
+        if (ShowsClassicWatchlist) _outdated = true; // its count says when the analytics are missing
         Render();
-        StartOrbit();
     }
 
     // ───────────── Render ─────────────
 
+    private bool _outdated = true, _renderQueued;
+
+    /// <summary>A load changes several figures in a row: one render draws them all.</summary>
+    private void QueueRender()
+    {
+        _outdated = true;
+        if (_renderQueued) return;
+        _renderQueued = DispatcherQueue.TryEnqueue(() => { _renderQueued = false; Render(); });
+    }
+
+    /// <summary>Draws Carteira or the plain Watchlist, when it is on screen and something changed.</summary>
     private void Render()
     {
+        if (!_outdated || Container.Visibility == Visibility.Collapsed) return;
+        _outdated = false;
         if (ViewModel.IsWatchlistMode) RenderWatchlist();
         else RenderPortfolio();
+        TurnStar();
     }
 
     private void RenderPortfolio()
@@ -267,7 +273,7 @@ public sealed partial class InvestmentsPage : Page
         HeroRow.MinHeight = empty ? 180 : 0;
         HeroRow.Height = empty ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
         WatchListRow.Height = empty ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
-        WatchEmptyText.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        WatchHeader.Visibility = empty && !_watchlist.HasFailed ? Visibility.Collapsed : Visibility.Visible;
         WatchScroller.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         WatchList.Children.Clear();
         foreach (var row in ViewModel.AssetRows) WatchList.Children.Add(BuildAssetRow(row, watch: true));
@@ -392,7 +398,11 @@ public sealed partial class InvestmentsPage : Page
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{row.Name}, {row.Ticker}, {Money(value)}{(watch ? "" : ", " + row.ReturnText)}. Ver detalhes");
         button.Click += async (_, _) => await ShowDetailsAsync(row.Source);
-        button.ContextFlyout = BuildAssetMenu(row.Source);
+        button.ContextRequested += (_, e) =>
+        {
+            e.Handled = true;
+            BuildAssetMenu(row.Source).ShowAt(button, new FlyoutShowOptions { Position = e.TryGetPosition(button, out var point) ? point : null });
+        };
         return button;
     }
 
@@ -617,75 +627,21 @@ public sealed partial class InvestmentsPage : Page
         ViewModel.ActionPlanItems.CollectionChanged -= onPlan;
     }
 
-    // ───────────── Orbit (Watchlist empty state) ─────────────
+    // ───────────── Star (Watchlist empty state) ─────────────
 
-    private void BuildOrbit()
-    {
-        var grey = new SolidColorBrush(Windows.UI.Color.FromArgb(0x66, 0xA0, 0xA2, 0xAE));
-        var plum = new SolidColorBrush(Windows.UI.Color.FromArgb(0x99, 0xB0, 0x3C, 0x78));
-        Ellipse Ring(double w, double h, double x, double y, Brush b, double angle = 0)
-        {
-            var e = new Ellipse { Width = w, Height = h, Stroke = b, StrokeThickness = 1, RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5) };
-            if (angle != 0) e.RenderTransform = new RotateTransform { Angle = angle };
-            Canvas.SetLeft(e, x); Canvas.SetTop(e, y);
-            return e;
-        }
-        Orbit.Children.Add(Ring(250, 180, 30, 20, grey, 35));
-        Orbit.Children.Add(Ring(180, 180, 75, 20, grey));
-        Orbit.Children.Add(Ring(72, 72, 129, 74, Res("FaSoftBrush")));
-        var core = new Ellipse { Width = 16, Height = 16, Fill = Res("FaPinkBrush") };
-        Canvas.SetLeft(core, 157); Canvas.SetTop(core, 102);
-        Orbit.Children.Add(core);
-
-        // The tilted pink orbit carries a small planet; it turns slowly unless motion is reduced.
-        var spinner = new Canvas { Width = 330, Height = 220, RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5) };
-        spinner.Children.Add(Ring(330, 120, 0, 50, plum, -22));
-        var planet = new Ellipse { Width = 10, Height = 10, Fill = Res("FaPinkBrush") };
-        Canvas.SetLeft(planet, 300); Canvas.SetTop(planet, 52);
-        spinner.Children.Add(planet);
-        spinner.RenderTransform = new RotateTransform();
-        // Rasterise the vector art once; the sway then only transforms a cached bitmap (lower CPU per frame).
-        spinner.CacheMode = new BitmapCache();
-        Orbit.Children.Add(spinner);
-        _orbitSpinTarget = spinner;
-    }
-
-    private Canvas? _orbitSpinTarget;
-
-    // Performance: the ambient orbit only runs while the Watchlist art is on screen, the window is active and
-    // the motion level is Completo. A constant loop elsewhere cost ~16 % of a core with the page idle.
-    private void StartOrbit()
-    {
-        var shouldRun = IsLoaded && ShowsClassicWatchlist && Motion.AnimationsEnabled && _windowActive;
-        if (!shouldRun || _orbitSpinTarget?.RenderTransform is not RotateTransform rotate)
-        {
-            _orbitSpin?.Stop();
-            return;
-        }
-        _orbitSpin ??= CreateSpin(rotate);
-        _orbitSpin.Begin();
-    }
+    // It turns only while it is on screen, the window is active and the motion level is Completo.
+    private void TurnStar() =>
+        Star.Turning = IsLoaded && ShowsClassicWatchlist && Hero.Visibility == Visibility.Visible && Motion.AnimationsEnabled && _windowActive;
 
     private bool _windowActive = true;
 
     private void Window_Activated(object sender, WindowActivatedEventArgs args)
     {
         _windowActive = args.WindowActivationState != WindowActivationState.Deactivated;
-        StartOrbit();
+        TurnStar();
     }
 
-    private void MotionLevel_Changed(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(StartOrbit);
-
-    private static Storyboard CreateSpin(RotateTransform rotate)
-    {
-        var anim = new DoubleAnimation { From = -6, To = 6, Duration = TimeSpan.FromSeconds(9), AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
-            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
-        Storyboard.SetTarget(anim, rotate);
-        Storyboard.SetTargetProperty(anim, "Angle");
-        var sb = new Storyboard();
-        sb.Children.Add(anim);
-        return sb;
-    }
+    private void MotionLevel_Changed(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(TurnStar);
 
     // ───────────── Create / edit / delete (unchanged flows) ─────────────
 

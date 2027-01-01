@@ -280,13 +280,32 @@ internal sealed record TableLook(double? RowHeight = null, bool? Stripes = null,
     public IReadOnlySet<int> HiddenColumns { get; init; } = HiddenColumns ?? new HashSet<int>();
 }
 
+/// <summary>Asks for the height of its child up to a limit, and gives it whatever height the card ends up with.</summary>
+internal sealed partial class AtMost(double height) : Panel
+{
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size available)
+    {
+        Children[0].Measure(new Windows.Foundation.Size(available.Width, Math.Min(available.Height, height)));
+        return Children[0].DesiredSize;
+    }
+
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size final)
+    {
+        Children[0].Arrange(new Windows.Foundation.Rect(0, 0, final.Width, final.Height));
+        return final;
+    }
+}
+
 /// <summary>Table with striped rows. A row with an action opens its detail.</summary>
 internal sealed class DataTable
 {
     private readonly double[] _stars;
     private readonly StackPanel _rows = new() { Spacing = 5 };
 
-    public DataTable(params (string Header, double Stars)[] columns)
+    public DataTable(params (string Header, double Stars)[] columns) : this(0, columns) { }
+
+    /// <param name="height">Height the rows ask for: the rest scrolls under the header. A taller card shows more of them. 0 shows every row.</param>
+    public DataTable(double height, params (string Header, double Stars)[] columns)
     {
         _stars = columns.Select(x => x.Stars).ToArray();
         Header = Cells(columns.Select(x =>
@@ -297,11 +316,18 @@ internal sealed class DataTable
             return (UIElement)header;
         }));
         Header.Margin = new Thickness(12, 0, 12, 0);
-        Element = Parts.Stack(8, Header, _rows);
-        Element.Tag = this;
+        Element = new Grid { RowSpacing = 8, Tag = this };
+        Element.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Element.RowDefinitions.Add(new RowDefinition());
+        FrameworkElement rows = height > 0
+            ? new AtMost(height) { Children = { new ScrollViewer { Content = _rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollMode = ScrollMode.Disabled } } }
+            : _rows;
+        Grid.SetRow(rows, 1);
+        Element.Children.Add(Header);
+        Element.Children.Add(rows);
     }
 
-    public StackPanel Element { get; }
+    public Grid Element { get; }
 
     public Grid Header { get; }
 
